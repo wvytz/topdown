@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TOP DOWN — laboratorium</title>
+<!--
+  Laboratorium (gałąź `lab`, podgląd /topdown/lab/): miejsce na pomysły do ogrania, zanim trafią do gry testerów.
+  Nowy eksperyment dopisuje tu wpis do EXPERIMENTS (nazwa, opis, link względny). Wyniki z laboratorium zostają
+  lokalne (bez wspólnych tablic), zapisy mają własny przedrostek. Do `main` idzie tylko to, co właściciel zatwierdzi.
+-->
+<style>
+  :root { color-scheme: dark; --bg: #120d0e; --card: #1f1718; --line: #3a2a2b; --text: #eadfd6; --dim: #9c8c84; --accent: #e0573c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; letter-spacing: 0.08em; margin: 0 0 4px; }
+  p { color: var(--dim); margin: 0 0 18px; }
+  ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  li b { font-weight: 600; }
+  li p { margin: 4px 0 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; text-decoration: none; }
+  .links a:hover { border-color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; color: var(--dim); }
+  button { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { border-color: var(--accent); color: #fff; background: #3a1c17; }
+</style>
+</head>
+<body>
+<main>
+  <h1>LABORATORIUM</h1>
+  <p>Pomysły do ogrania przed wejściem do gry testerów. Każdy link to run testowy — wynik nie trafia na tablicę.</p>
+  <div class="row" id="heroes"><span>Bohater:</span></div>
+  <ol id="list"></ol>
+</main>
+<script>
+  // [nazwa, opis, [[podpis linku, adres względny z {hero}], …]]
+  const EXPERIMENTS = [
+    ['Ołtarz zgniatacza (krok 193)', 'Pusty pokój z ołtarzem: [E] zamyka kraty, ściany jadą do siebie, stare mury kruszą się w luki (4–6 wolnych płytek). Kto nie stoi w luce, traci 30% HP.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&crusher=1'],
+      ['piętro 4', './?hero={hero}&floor=4&crusher=1'],
+      ['z botem', './?hero={hero}&floor=2&seed=7&crusher=1&bot=1'],
+    ]],
+  ];
+  const heroes = [['barbarian', 'Barbarzyńca'], ['archer', 'Łucznik'], ['sorceress', 'Czarodziejka']];
+  let hero = 'barbarian';
+  const list = document.getElementById('list');
+  function render() {
+    list.innerHTML = '';
+    for (const [name, text, links] of EXPERIMENTS) {
+      const li = document.createElement('li');
+      li.innerHTML = `<b></b><p></p><div class="links"></div>`;
+      li.querySelector('b').textContent = name;
+      li.querySelector('p').textContent = text;
+      for (const [label, href] of links) {
+        const a = document.createElement('a');
+        a.textContent = label;
+        a.href = href.replace('{hero}', hero);
+        li.querySelector('.links').appendChild(a);
+      }
+      list.appendChild(li);
+    }
+  }
+  const row = document.getElementById('heroes');
+  for (const [id, label] of heroes) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(id === hero));
+    b.onclick = () => { hero = id; row.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); render(); };
+    row.appendChild(b);
+  }
+  render();
+</script>
+</body>
+</html>
