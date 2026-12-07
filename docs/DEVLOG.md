@@ -6716,6 +6716,19 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Weryfikacja:** `npm run build` zielony, `npm run smoke` (patrz wdrożenie).
 
+## Krok 192 — Spowolnienie z podłoża: biała smuga u stóp zamiast barwy postaci `#decyzja` `#pajeczyna`
+
+**Skąd:** prośba właściciela 7.12.2026: po wejściu w pajęczynę tracimy prędkość ruchu (bez zmian), ale status ma być oznaczony lekką białą smugą u stóp bohatera, ciągnącą się za nim, gdy się porusza — a nie barwą całej postaci.
+
+**Co weszło:**
+- `config/dragTrailConfig.ts` (liczby: żywotność 450 ms, alfa maks. 0,65, grubość 6→1 px), `systems/DragTrail.ts` (czysta logika: punkty stóp, blaknięcie, brak łączenia po przerwie, `dragTrailActive`, `showSlowTint`) i `effects/DragTrailView.ts` (jedna `Graphics` tuż nad cieniem, pod bohaterem).
+- `Player` odróżnia spowolnienie z podłoża (`applyTerrainSlow`: pajęczyny, skarbiec pająków, plamy i szlam bossów, kraty zasadzki, odłamki) od innych (wybuch kokonu, trafienie ze statusem, `applyTerrainStatus`). Tylko te drugie barwią postać (`statusTint(…, { slow })`); podłoże rysuje smugę, gdy bohater faktycznie idzie (nie stoi, nie w dashu).
+- Dotyczy każdego bohatera, drugiego gracza w co-opie, bota-partnera i wersji mobilnej (wspólna klasa `Player`). Mechanika spowolnienia bez zmian.
+
+**Testy:** `tests/systems/dragTrail.test.ts` (smuga rośnie w ruchu, stoi — nie, blaknie po zejściu, limit punktów i alfy, przerwa nie łączy odcinków, wybór barwy). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&vault=1` (skarbiec pająków), bohater idzie w lewo po jedwabiu: smuga za nim, `isTinted: false`, po puszczeniu klawisza blaknie. `#ocena`: czy smuga jest dość widoczna na jasnym jedwabiu skarbca (alfa i grubość w `DRAG_TRAIL`).
+
 ## Znane ograniczenia i backlog
 
 Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w „Archiwum backlogu” na końcu pliku.
