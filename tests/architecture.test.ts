@@ -33,6 +33,7 @@ const PURE_FILES = [
   'dungeon/SpiderVault.ts',
   'dungeon/TrapPlanner.ts',
   'dungeon/AmbushPlanner.ts',
+  'dungeon/CrusherPlanner.ts',
   'dungeon/WallDogPlanner.ts',
   'dungeon/ElevatorPlanner.ts',
   'dungeon/BossSpawnPlanner.ts',

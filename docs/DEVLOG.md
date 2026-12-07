@@ -6729,6 +6729,26 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Weryfikacja w grze:** `?floor=2&vault=1` (skarbiec pająków), bohater idzie w lewo po jedwabiu: smuga za nim, `isTinted: false`, po puszczeniu klawisza blaknie. `#ocena`: czy smuga jest dość widoczna na jasnym jedwabiu skarbca (alfa i grubość w `DRAG_TRAIL`).
 
+## Krok 193 — Ołtarz zgniatacza: ściany zbliżają się, stare mury kruszą się w luki `#decyzja` `#oltarz-zgniatacza` `#pulapki`
+
+**Skąd:** pomysł właściciela 7.12.2026 (przy ołtarzu z wyzwaniem „kilka mobów na hita”): po uruchomieniu ołtarza drzwi się zamykają, ściany drżą i zbliżają się do siebie; są stare, więc kruszą się i zostawiają luki, którymi można uniknąć zmiażdżenia; wygrywamy, gdy zostaje 4–6 płytek. Resztę dobrałem sam (zgoda właściciela na niepytanie).
+
+**Projekt (krótko):**
+- **Pokój:** zwykły pokój co najmniej 6×5 kafli (najpierw ślepe odnogi) dostaje `RoomKind.Crusher` — pusty jak pokój zasadzki, z ołtarzem pośrodku (`dungeon/CrusherPlanner.ts`, szansa wg piętra 25–45%, `?crusher=1` wymusza). Ikonka na minimapie do uruchomienia.
+- **Przebieg:** [E] przy ołtarzu → kraty opadają (partner z co-opu jest ściągany), 2,2 s drżenia kamery i pył (telegraf), potem ściany jadą ok. 11–12 s, tempo narasta (droga ∝ czas^1,5). Każdy wiersz kafli ma własną parę tłoków; w 2–3 wierszach („luki”) tłoki stają wcześniej i kruszą się, a pozostałe jadą do styku. Po zwarciu: 1,4 s przerwy, ściany się odsuwają, kraty w górę, ołtarz oddaje przedmiot (z puli aktywującego) i złoto.
+- **Wygrana = 4–6 płytek:** suma szerokości luk po zamknięciu (`niches.totalTiles`); luka ma 2–3 kafle szerokości.
+- **Luki z wyprzedzeniem:** pęknięte tłoki mają widoczne rysy i sypią pyłem od początku; 1 s przed skruszeniem rysy pogrubiają się, tłok drży, a na podłodze zapala się zielony obrys luki; pierwsza luka kruszy się dopiero po ≥35% drogi do środka (pierwsze sekundy bez schronienia).
+- **Kara:** zgniecenie (brak miejsca na ciało) = 30% maks. HP (min. 15) i przeniesienie do najbliższej luki — bez natychmiastowej śmierci; luki nigdy się nie zamykają poniżej szerokości kafla, więc stojący w luce jest bezpieczny.
+- **Co-op / bot / telefon:** każdy żywy bohater w pokoju liczony osobno; bot-partner (`PartnerBotBrain`, tryb `shelter`) ucieka do najbliższej luki i tam stoi; telefon — przycisk E z `canInteract`, zwykły drążek.
+
+**Kod:** logika bez Phasera: `systems/Crusher.ts` (układ luk, tempo, kruszenie, `CrusherState`, `resolveSqueeze`), `config/crusherConfig.ts` (wszystkie liczby), `dungeon/CrusherPlanner.ts` (dopisany do `PURE_FILES`); Phaser: `world/CrusherSite.ts` (ołtarz, kraty, zgniatanie, nagroda), `effects/CrusherView.ts` (ściany, ołtarz i znaczniki rysowane w kodzie — generator w `tools/` do rozważenia po ocenie wyglądu).
+
+**Testy:** `tests/systems/crusher.test.ts` (układ: 2–3 luki, 4–6 kafli, nieprzylegające wiersze, deterministyczność; tempo; kruszenie; przebieg faz; zgniatanie: odpychanie, zgniecenie w środku, stojący w luce nigdy nie jest zgnieciony; obrażenia), `tests/dungeon/CrusherPlanner.test.ts`, bot w `tests/ai/PartnerBotBrain.test.ts`.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&crusher=1` — stojący pośrodku traci 30 HP i ląduje w luce, stojący w luce nie traci nic, bot-partner (`&bot=1`) kryje się w luce, po wszystkim nagroda i otwarte kraty.
+
+**Do oceny** `#ocena`: tempo i czas na dojście do luki (`CRUSHER_CONFIG.timing`), czytelność luk, siła kary (`crush`), częstość pokoju (`chanceByFloor`), wygląd ścian i ołtarza.
+
 ## Znane ograniczenia i backlog
 
 Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w „Archiwum backlogu” na końcu pliku.
@@ -6750,6 +6770,7 @@ Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w
 - **U5 postacie — zrobione (kroki U5a–U5b, czeka na ocenę):** bezruch, trafienie, dash i śmierć wszystkich trzech bohaterów, akcent barwy barbarzyńcy, Totem z generatora, znaczniki P1/P2 w co-opie. Do oceny: czy ciała po śmierci i oddech w bezruchu „siedzą”.
 - **U6 bossowie — zrobione (krok U6):** karta wejścia, kreski faz na pasku HP, śmierć Pożeracza i Palacza, błysk pazurów Matki Pająków, rekwizyty aren 6–7 z `tools/arena_props.py` (czeka na ocenę). Do rozważenia: osobny okrzyk/efekt w świecie przy zmianie fazy u bossów bez ryku.
 - **U7 interfejs — zrobione (krok U7):** pikselowy krój na wszystkich ekranach, nowy HUD, karty w ramkach z rombami postępu, pauza/menu/wybór/minimapa w jednym stylu, „Moje przedmioty” i podpis runu na ekranie końca (czeka na ocenę). Do rozważenia: ikony przemian z generatora łupów zamiast samej ramki.
+- **Ołtarz zgniatacza (krok 193)** `#oltarz-zgniatacza`: czeka na ocenę — tempo, czytelność luk, kara, wygląd (rysowane w kodzie; ewentualny generator w `tools/`). Pomysły na później: zgniatacz poziomy (ściany z góry i dołu), wariant z wrogami w pokoju.
 - **U8 rozgrywka — zrobione (kroki U8a–U8g, czeka na ocenę):** wydarzenia w pokojach (pochodnia, sakiewka, ciemny pokój), przeklęta skrzynia, Rozdeptanie, skok pajączka, pomiar botem (`docs/balance/U8e-2026-11-14.md`; propozycje liczb czekają na zgodę), złapanie Uciekiniera, własni wrogowie Lustrzanej komnaty i Bocianiego Ogrodu (U8g: polerka, spryskiwacz, wiadro z pianą, Odbicie; strach na wróble, sowa, ropucha, Cierniak — weszli do `main` w kroku 189).
 - **U9 platformy — zrobione (kroki U9a–U9d):** U9a (bot goni bossa, wybiera przemianę, „Graj z botem” w menu), U9b (zmiana imienia w pauzie, filtr wulgaryzmów), U9c (usuwanie zapisów i wybór piętra dotykiem, podpowiedzi zależne od urządzenia), U9d (dźwięki ciężkiego zamachu, skoku pajączka i Rozdeptania) — etap zrobiony, czeka na ocenę.
 - **U11 system wag** (`docs/WAGI.md`, pomysł właściciela 12.11.2026, `#wagi`): wagi ataków, Oddech i automatyczna garda, Zadyszka i atak kary, Szala (Passa i Odsłonięcie), arcade'owa sygnalizacja trafień zamiast krwi. **14.11.2026 `#decyzja` właściciel wybrał wersję lekką (§11): combo, pęknięcia i atak kary; Oddech i garda odłożone.** **U11a zrobione (czeka na ocenę):** Passa, pęknięcia, atak kary Kitera i Rushera/Czyhacza, `?wagi=0|1`. **U11b zrobione, U11a–U11b przyjęte przez właściciela 14.11.2026 (`#ocena`):** „!” w ciężkim zamachu, ciężkie ciosy Passy III, kara bossów, licznik na telefonie, unik bota, `npm run bench:wagi`. Dalej: strojenie liczb po ocenie właściciela; Oddech i garda tylko, jeśli wersja lekka okaże się za łatwa.

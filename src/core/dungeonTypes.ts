@@ -19,6 +19,8 @@ export enum RoomKind {
   Secret = 'secret',
   /** Pokój zasadzki (krok 49): pusty, z przynętą na środku; kraty, mrok i fale upiorów. */
   Ambush = 'ambush',
+  /** Pokój ołtarza zgniatacza (krok 193): pusty, z ołtarzem; po uruchomieniu kraty i ściany zaczynają się zbliżać. */
+  Crusher = 'crusher',
 }
 
 /** Pozycja w siatce kafelków (nie w pikselach). */

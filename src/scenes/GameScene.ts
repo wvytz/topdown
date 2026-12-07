@@ -102,6 +102,9 @@ import { availableAffixes, eliteAnnouncement, eliteLoot, isElite, rollElites } f
 import { CURSED_CHEST_CONFIG } from '@/config/cursedChestConfig';
 import { planCursedChest } from '@/systems/CursedChest';
 import { CursedChestSite } from '@/world/CursedChestSite';
+import { CRUSHER_CONFIG } from '@/config/crusherConfig';
+import { planCrusherRoom } from '@/dungeon/CrusherPlanner';
+import { CrusherSite } from '@/world/CrusherSite';
 import { BossEncounter } from '@/combat/BossEncounter';
 import { duetForFloor } from '@/systems/BossDuet';
 import { CeilingDropManager } from '@/combat/CeilingDropManager';
@@ -265,6 +268,9 @@ const SECRET_ROOM_SEED_SALT = 0x5ec7;
 const SPIKE_SEED_SALT = 0x5b1e;
 const AMBUSH_ROOM_SEED_SALT = 0xa3b0;
 const AMBUSH_SEED_SALT = 0xa3b1;
+/** Ołtarz zgniatacza (krok 193): wybór pokoju i układ luk — własne strumienie RNG. */
+const CRUSHER_ROOM_SEED_SALT = 0xc7a0;
+const CRUSHER_SEED_SALT = 0xc7a1;
 const DART_SEED_SALT = 0xda27;
 const BREAKABLE_SEED_SALT = 0xb7ea;
 const AMBIENT_SEED_SALT = 0x11fe;
@@ -388,6 +394,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private shrine: ShrineSite | null = null;
   /** Przeklęta skrzynia (krok U8b). */
   private cursedChest: CursedChestSite | null = null;
+  /** Ołtarz zgniatacza (krok 193): pokój z ołtarzem na piętrze; null — brak albo areny bossów. */
+  private crusher: CrusherSite | null = null;
+  private crusherRoomId: number | null = null;
   private arenaGates!: ArenaGates;
   /** Krok 99: cofa gracza przepchniętego przez mur lub kratę (i poza zamkniętą arenę). */
   private containment = new Map<Player, PlayerContainment>();
@@ -450,6 +459,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.saveLock = new BossSaveLock(this.bossRushArena !== null);
     this.shrine = null;
     this.cursedChest = null;
+    this.crusher = null;
+    this.crusherRoomId = null;
     this.floorNumber = data.floor;
     this.run = new RunState(data.run);
     this.startHp = data.run.hp;
@@ -513,6 +524,21 @@ export class GameScene extends Phaser.Scene implements HudSource {
         this.ambushRoomId = plan.roomId;
       }
     }
+    // Ołtarz zgniatacza (krok 193): jeden zwykły pokój staje się pustym pokojem z ołtarzem — przed dekorowaniem (kraty).
+    this.crusherRoomId = null;
+    if (!this.bossRush) {
+      const crusherPlan = planCrusherRoom(
+        this.dungeon,
+        this.floorNumber,
+        CRUSHER_CONFIG,
+        createRng(deriveSeed(this.dungeon.seed, CRUSHER_ROOM_SEED_SALT)),
+        parseStartOverrides(window.location.search).crusher ?? false,
+      );
+      if (crusherPlan) {
+        this.dungeon = crusherPlan.floor;
+        this.crusherRoomId = crusherPlan.roomId;
+      }
+    }
     // Zmienne warunki areny (krok 160): rekwizyty i grube mury z gruzu stoją od początku piętra.
     const arenaConfig = biome.arenaConditions ?? null;
     const floorWithoutRubble = this.dungeon;
@@ -573,6 +599,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     }
     this.setupSecretRoom();
     this.setupAmbush();
+    this.setupCrusher();
     this.createStairsPrompt();
     this.stairsGlow = new StairsGlow(this, this.dungeon.stairs, tileset.colors.ash.map(hexColor));
     this.inputController = createPlayerInput(this, this.coop?.devices[0]);
@@ -790,6 +817,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.loot.update(time);
     this.shrine?.update(interactOf);
     this.cursedChest?.update(time, interactOf);
+    this.crusher?.update(time, interactOf);
     this.updateRevives(time);
 
     // Co-op: run trwa, dopóki stoi choć jeden bohater (powalonego wskrzesza partner).
@@ -817,7 +845,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       enemiesAlive: ready ? this.enemies.aliveCount : 0,
       stairsUnlocked: this.stairsUnlocked,
       onStairs: this.onStairs,
-      canInteract: ready && !this.player.isDead && (this.onStairs || (this.shrine?.canOffer ?? false) || (this.cursedChest?.canOpen ?? false)),
+      canInteract: ready && !this.player.isDead && (this.onStairs || (this.shrine?.canOffer ?? false) || (this.cursedChest?.canOpen ?? false) || (this.crusher?.canActivate ?? false)),
       isPlayerDead: ready && this.party.isDown,
       minimap: ready ? this.minimapData() : null,
       boss: ready ? this.bossFight.getStatus() : null,
@@ -893,6 +921,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         rooms: this.dungeon.rooms,
         shrine: this.shrine?.markerTile ?? null,
         ambushRoomId: this.ambush && !this.ambush.cleared ? this.ambushRoomId : null,
+        crusherRoomId: this.crusher?.markerPending ? this.crusherRoomId : null,
         elites: [...this.enemies.living].filter((e) => isElite(e.definition)).map((e) => DungeonView.worldToTile(e.x, e.y)),
       }),
     };
@@ -918,6 +947,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
       warp: (to) => this.warpBot(partner, to),
       // Krok U11b: bot zna czerwień — odskakuje z pasa ataku kary.
       threats: () => this.punish?.threats() ?? [],
+      // Krok 193: gdy ściany ołtarza zgniatacza jadą, bot chowa się w najbliższej luce.
+      refuge: (from) => this.crusher?.refugeFor(from) ?? null,
       // Krok U9a: bossa bot goni po całej arenie.
       bosses: () => this.bossFight.fightingPositions,
     });
@@ -1383,6 +1414,27 @@ export class GameScene extends Phaser.Scene implements HudSource {
       onStolen: (item) => {
         this.stolenItem = item;
       },
+    });
+  }
+
+  /** Ołtarz zgniatacza (krok 193): pokój z ołtarzem, kraty, ściany-tłoki i nagroda. */
+  private setupCrusher(): void {
+    const room = this.crusherRoomId === null ? undefined : this.dungeon.rooms[this.crusherRoomId];
+    if (!room) return;
+    this.crusher = new CrusherSite({
+      scene: this,
+      floor: this.dungeon,
+      floorNumber: this.floorNumber,
+      room,
+      config: CRUSHER_CONFIG,
+      view: this.dungeonView,
+      party: this.party,
+      effects: this.effects,
+      rng: createRng(deriveSeed(this.dungeon.seed, CRUSHER_SEED_SALT)),
+      gather: (anchor, gatherRoom) => this.gatherParty(anchor, gatherRoom),
+      poolFor: (hero) => this.usefulPoolFor(hero),
+      dropLoot: (at, drops) => this.loot.spawn(at, drops),
+      onPlayerHit: () => this.effects.playerHit(),
     });
   }
 
