@@ -38,6 +38,12 @@ Rozmawiamy i dokumentujemy **po polsku**, komentarze w kodzie też są po polsku
 - **11.11.2026 (krok 185):** pierwsza paczka (U0–U2) i zoom 1,6 scalone do `main` i wdrożone na prośbę właściciela; dalsze etapy tak samo — przez `upgrade-fable`, do `main` paczkami.
 - **14.11.2026 (krok 188):** druga paczka — wszystko z `upgrade-fable` do `4b24990` (U3–U9d, U11a–U11b) — scalona do `main` i wdrożona na prośbę właściciela.
 
+## Laboratorium — gałąź `lab` (decyzja właściciela 7.12.2026)
+
+- `lab` = miejsce na pomysły „z lotu” do ogrania, zanim trafią do gry testerów; podgląd pod `/topdown/lab/`, strona z linkami do eksperymentów: `public/lab.html` (nowy eksperyment dopisujemy do `EXPERIMENTS`).
+- Praca: gałąź robocza → PR do `lab`. Wdrożenie: `npm run deploy:pages -- --subdir lab` **bez** `.env.production` (wyniki z laboratorium nie trafiają na wspólne tablice, zapisy mają przedrostek `lab:`).
+- Do `main` tylko na wyraźne „tak” właściciela, paczkami (tak jak `upgrade-fable`). Pierwszy wpis: ołtarz zgniatacza (krok 193).
+
 ## Decyzje projektowe właściciela
 
 - **Wynik runu = złoto w chwili śmierci.**
