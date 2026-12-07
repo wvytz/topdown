@@ -34,6 +34,9 @@ import { UltimateGauge, gaugeConfigFor, ultimateActiveMs, ultimateGuardMs } from
 import { ULTIMATE_GAUGE } from '@/config/ultimateConfig';
 import { HERO_DEFINITIONS } from '@/config/heroConfig';
 import { statusTint } from '@/effects/statusTints';
+import { DragTrailView } from '@/effects/DragTrailView';
+import { DRAG_TRAIL } from '@/config/dragTrailConfig';
+import { dragTrailActive, showSlowTint } from '@/systems/DragTrail';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import { attachGroundShadow } from '@/effects/GroundShadow';
 import { JellyGuard } from '@/systems/Relics';
@@ -150,6 +153,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly knockbackStun = new Timer();
   /** Statusy na graczu: spowolnienie (kokony, pajęczyny, krok 23d), trucizna (Matka Pająków, krok 27); dash nie spowalnia. */
   private status = new StatusEffects(PLAYER_STATUS_RESISTANCE);
+  /** Do kiedy trwa spowolnienie z podłoża (pajęczyna, szlam) — wskaźnik to biała smuga, nie barwa postaci. */
+  private terrainSlowUntil = -Infinity;
+  /** Do kiedy trwa spowolnienie z innego źródła (wybuch kokonu, trafienie) — tylko ono barwi postać. */
+  private otherSlowUntil = -Infinity;
+  private dragTrail!: DragTrailView;
   private readonly aimMarker: Phaser.GameObjects.Image;
   private aimAngle = 0;
   private readonly animator: DirectionalAnimator;
@@ -207,6 +215,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(RENDER_DEPTH.player);
     this.animator = new DirectionalAnimator(this, this.visual.sheet);
     attachGroundShadow(this, this.visual.groundShadow);
+    this.dragTrail = new DragTrailView(scene);
+    this.once(Phaser.GameObjects.Events.DESTROY, () => this.dragTrail.destroy());
     this.animator.play(this.visual.idle);
 
     this.aimMarker = scene.add.image(x, y, LOOT_ATLAS.key, LOOT_FRAMES.aim[0]).setDepth(RENDER_DEPTH.aimMarker);
@@ -315,6 +325,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   applySlow(slow: NonNullable<StatusApplication['slow']>, now: number): boolean {
     if (this.isDead || this.isInvulnerable(now)) return false;
     this.status.apply({ slow }, now);
+    this.otherSlowUntil = Math.max(this.otherSlowUntil, now + slow.durationMs);
     return true;
   }
 
@@ -325,6 +336,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   applyTerrainSlow(slow: NonNullable<StatusApplication['slow']>, now: number): boolean {
     if (this.isDead || this.dash.isDashing(now)) return false;
     this.status.apply({ slow }, now);
+    this.terrainSlowUntil = Math.max(this.terrainSlowUntil, now + slow.durationMs);
     return true;
   }
 
@@ -628,6 +640,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setVelocity(hit.knockback.x, hit.knockback.y);
     // Status z trafienia (trucizna smagnięcia Matki Pająków).
     this.status.apply(hit.status, now);
+    if (hit.status?.slow) this.otherSlowUntil = Math.max(this.otherSlowUntil, now + hit.status.slow.durationMs);
     if (!this.isDead) sound.play(SoundCue.HeroHurt, this);
 
     if (this.isDead) this.die();
@@ -649,10 +662,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   applyTerrainStatus(status: StatusApplication, now: number): boolean {
     if (this.isDead || this.dash.isDashing(now)) return false;
     this.status.apply(status, now);
+    if (status.slow) this.otherSlowUntil = Math.max(this.otherSlowUntil, now + status.slow.durationMs);
     return true;
   }
 
   private die(): void {
+    this.dragTrail.clear();
     this.bloodShield = 0;
     this.weights.reset();
     sound.play(SoundCue.HeroDeath, this);
@@ -707,9 +722,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.playBase(state === 'move', now);
   }
 
+  /** Biała smuga u stóp: tylko w ruchu i tylko dopóki podłoże spowalnia (znika po zatrzymaniu i po zejściu z pajęczyny). */
+  private updateDragTrail(now: number): void {
+    const velocity = this.body?.velocity;
+    const speed = velocity ? Math.hypot(velocity.x, velocity.y) : 0;
+    const active = dragTrailActive(now < this.terrainSlowUntil && !this.isDead, this.dash.isDashing(now), speed, DRAG_TRAIL.minSpeed);
+    this.dragTrail.update(active, this.x, this.y + this.visual.groundShadow.offsetY, now);
+  }
+
   private updateVisuals(now: number): void {
     // Trucizna migocze na zielono, spowolnienie barwi na niebiesko (statusTint).
-    const tint = statusTint(this.status, now);
+    // Spowolnienie z podłoża nie barwi postaci — zamiast tego ciągnie się biała smuga u stóp (DragTrailView).
+    const tint = statusTint(this.status, now, { slow: showSlowTint(this.terrainSlowUntil, this.otherSlowUntil, now) });
+    this.updateDragTrail(now);
     // Krok U2: trafiony bohater błyska barwą ostrzegawczą (Średnia, Wysoka); Niska — jak przed upgradem.
     if (this.hurtFlash.isActive(now) && combatFeel.level.heroHurtFlash) this.setTintFill(COMBAT_FEEL_CONFIG.heroHurt.color);
     else if (tint !== null) this.setTint(tint);
