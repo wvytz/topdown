@@ -505,10 +505,10 @@ function dressStairs(ctx: DressingContext, layer: LayerBuilder): DressedStairs {
   return { anchor: floor.stairs, locked: framesOf(locked), open: framesOf(open) };
 }
 
-/** Kraty: wejścia areny bossa i pokoju zasadzki (krok 49). */
+/** Kraty: wejścia areny bossa, pokoju zasadzki (krok 49) i pokoju zgniatacza (krok 193). */
 function dressGates(ctx: DressingContext): DressedGate[] {
   const { floor, config } = ctx;
-  const rooms = floor.rooms.filter((r) => r.id === floor.bossRoomId || r.kind === RoomKind.Ambush);
+  const rooms = floor.rooms.filter((r) => r.id === floor.bossRoomId || r.kind === RoomKind.Ambush || r.kind === RoomKind.Crusher);
   return rooms.flatMap((room) =>
     findRoomEntrances(floor, room).map((point) => {
       const orientation = gateOrientation(room, point);

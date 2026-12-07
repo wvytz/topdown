@@ -22,6 +22,8 @@ export interface BotPartnerDeps {
   readonly warp: (to: Vector2) => void;
   /** Czerwone pasy ataku kary (krok U11b). */
   readonly threats?: () => readonly BotThreat[];
+  /** Luka w ścianach zgniatacza, do której bot ma uciec (krok 193); null — ściany nie jadą. */
+  readonly refuge?: (from: Vector2) => Vector2 | null;
   /** Pozycje walczących bossów (krok U9a) — te cele bot goni po całej arenie. */
   readonly bosses?: () => readonly Vector2[];
 }
@@ -72,6 +74,7 @@ export class BotPartnerInput implements PlayerInput {
       canSee: (from, to) => hasLineOfSight(floor, from, to, TILE_SIZE),
       navigate: (from, to) => nextWaypoint(floor, from, to, TILE_SIZE, halfWidth),
       threats: this.deps.threats?.() ?? [],
+      refuge: this.deps.refuge?.({ x: self.x, y: self.y }) ?? null,
     });
     this.lastDecision = decision;
     if (decision.warp) this.deps.warp(decision.warp);

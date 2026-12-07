@@ -52,6 +52,8 @@ export interface BotWorld {
   readonly navigate: (from: Vector2, to: Vector2) => Vector2 | null;
   /** Ataki kary wymierzone teraz w drużynę (krok U11b); brak — bez uników. */
   readonly threats?: readonly BotThreat[];
+  /** Luka w ścianach ołtarza zgniatacza (krok 193): punkt schronienia, gdy ściany się zbliżają; brak — null. */
+  readonly refuge?: Vector2 | null;
 }
 
 /** Akcje bohatera — ten sam kształt co `PlayerActions` gracza. */
@@ -66,7 +68,7 @@ export interface BotActions {
 }
 
 /** Co bot akurat robi — do diagnostyki i testów. */
-export type BotMode = 'downed' | 'dodge' | 'revive' | 'regroup' | 'fight' | 'follow';
+export type BotMode = 'downed' | 'shelter' | 'dodge' | 'revive' | 'regroup' | 'fight' | 'follow';
 
 export interface BotDecision {
   readonly actions: BotActions;
@@ -126,6 +128,14 @@ export class PartnerBotBrain {
     if (self.downed) {
       this.reset();
       return { actions: this.idle(here), mode: 'downed', warp: null };
+    }
+
+    if (world.refuge) {
+      // Ściany ołtarza zgniatacza jadą (krok 193): bot chowa się w luce i tam stoi — nic nie walczy w tym pokoju.
+      this.route = null;
+      const gap = dist(here, world.refuge);
+      const move = gap > 6 ? towards(here, world.refuge) : ZERO;
+      return { actions: { ...this.idle(here), move, aim: world.refuge }, mode: 'shelter', warp: null };
     }
 
     const leaderAt: Vector2 = { x: leader.x, y: leader.y };

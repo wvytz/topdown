@@ -28,6 +28,8 @@ export const RENDER_DEPTH = {
 
   // Rozgrywka.
   telegraph: 5,
+  /** Ściany zgniatacza (krok 193): nad podłogą i znacznikami, pod łupami i postaciami. */
+  crusher: 5.5,
   groundFlash: 6,
   /** Płomienie na podłodze po wybuchu (krok 144): nad błyskiem strefy, pod łupami i postaciami. */
   fireGround: 6.5,

@@ -18,6 +18,8 @@ export interface StartOverrides {
   readonly roomEvent?: RoomEventKind;
   /** `?chest=1` (krok U8b): przeklęta skrzynia na każdym piętrze. */
   readonly cursedChest?: boolean;
+  /** `?crusher=1` (krok 193): ołtarz zgniatacza na każdym piętrze, które ma dość duży pokój. */
+  readonly crusher?: boolean;
   /** true, gdy adres zmienił piętro, seed albo zasady (np. `?wagi=`) — wynik runu nie jest zapisywany. */
   readonly practice: boolean;
 }
@@ -33,6 +35,7 @@ export function parseStartOverrides(search: string): StartOverrides {
   const ambush = Object.values(AmbushVariant).find((v) => v === params.get('ambush'));
   const roomEvent = Object.values(RoomEventKind).find((v) => v === params.get('event'));
   const cursedChest = params.get('chest') === '1';
+  const crusher = params.get('crusher') === '1';
   // Krok 188: `?wagi=0|1` przełącza system wag (krok U11a) — taki run zmienia zasady walki, więc jest testowy.
   const weightsOverride = params.has('wagi');
   return {
@@ -43,6 +46,7 @@ export function parseStartOverrides(search: string): StartOverrides {
     ...(ambush ? { ambush } : {}),
     ...(roomEvent ? { roomEvent } : {}),
     ...(cursedChest ? { cursedChest } : {}),
-    practice: atBoss || atVault || weightsOverride || ambush !== undefined || roomEvent !== undefined || cursedChest || runSeed !== undefined || (startFloor !== undefined && startFloor > 1),
+    ...(crusher ? { crusher } : {}),
+    practice: atBoss || atVault || weightsOverride || ambush !== undefined || roomEvent !== undefined || cursedChest || crusher || runSeed !== undefined || (startFloor !== undefined && startFloor > 1),
   };
 }

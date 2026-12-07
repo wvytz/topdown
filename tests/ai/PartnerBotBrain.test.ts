@@ -158,4 +158,18 @@ describe('PartnerBotBrain — unik ataku kary (krok U11b)', () => {
     const later = b.decide(world({ now: 5000, leader: { x: -260, y: 0 }, targets }, 'archery'));
     expect(later.warp).toBeNull();
   });
+
+  it('ściany zgniatacza (krok 193): bot idzie do luki i tam stoi, nie walczy i nie wraca do gracza', () => {
+    const refuge = { x: 0, y: 120 };
+    const go = { ...world({ leader: { x: 300, y: 0 }, targets: [{ x: 10, y: 0, radius: 8 }] }), refuge };
+    const d = brain().decide(go);
+    expect(d.mode).toBe('shelter');
+    expect(d.actions.move.y).toBeCloseTo(1);
+    expect(d.actions.attack).toBe(false);
+    expect(d.warp).toBeNull();
+    const stay = brain().decide({ ...world({ self: { x: 0, y: 118 } }), refuge });
+    expect(stay.actions.move).toEqual({ x: 0, y: 0 });
+    // Bez luki (ściany nie jadą) — zwykłe zachowanie.
+    expect(brain().decide({ ...world(), refuge: null }).mode).toBe('follow');
+  });
 });
