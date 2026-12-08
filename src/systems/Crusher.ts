@@ -54,8 +54,10 @@ export interface CrusherConfig {
   };
   /** Odległość (px) od ołtarza, z której działa [E]. */
   readonly interactRadius: number;
-  /** Złoto z przedmiotem po przetrwaniu. */
+  /** Złoto po przetrwaniu. */
   readonly reward: GoldReward;
+  /** Ile różnych przedmiotów oddaje ołtarz po przetrwaniu (zabójcza próba płaci więcej niż zwykłe wydarzenia). */
+  readonly rewardItems: number;
 }
 
 /** Jedna luka: wiersz kafli i przedział kolumn wnętrza pokoju, który zostaje wolny. */
