@@ -212,9 +212,10 @@ describe('zgniatanie', () => {
 });
 
 describe('obrażenia zgniecenia', () => {
-  it('ułamek maksymalnego HP, ale nie mniej niż minimum; nie zabija z pełnego zdrowia', () => {
-    expect(crushDamage(100, C)).toBe(30);
+  it('dotkliwa: ułamek maksymalnego HP, ale nie mniej niż minimum; z pełnego zdrowia nie zabija', () => {
+    expect(crushDamage(100, C)).toBe(75);
     expect(crushDamage(20, C)).toBe(C.crush.minDamage);
     expect(crushDamage(85, C)).toBeLessThan(85);
+    expect(crushDamage(120, C)).toBeLessThan(120);
   });
 });

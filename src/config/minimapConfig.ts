@@ -32,7 +32,7 @@ export const MINIMAP_CONFIG = {
     outlineAlpha: 0.7,
     shrine: { color: 0xffd86b, pattern: ['..#..', '.###.', '..#..', '.###.', '#####'] },
     ambush: { color: 0xb48cff, pattern: ['.###.', '#.#.#', '#####', '.###.', '.#.#.'] },
-    crusher: { color: 0xff9c7a, pattern: ['#...#', '##.##', '#####', '##.##', '#...#'] },
+    crusher: { color: 0xff3a3a, pattern: ['#...#', '##.##', '#####', '##.##', '#...#'] },
     elite: { color: 0xff5a3c, pattern: ['#.#.#', '#####', '#####', '.###.', '.....'] },
   },
   /** Gracz jest większy niż kafel, żeby było go widać. */
