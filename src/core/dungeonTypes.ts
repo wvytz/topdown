@@ -21,6 +21,8 @@ export enum RoomKind {
   Ambush = 'ambush',
   /** Pokój ołtarza zgniatacza (krok 193): pusty, z ołtarzem; po uruchomieniu kraty i ściany zaczynają się zbliżać. */
   Crusher = 'crusher',
+  /** Pokój próby Memory (krok 195): pusty, z ołtarzem i siatką płytek. */
+  Memory = 'memory',
 }
 
 /** Pozycja w siatce kafelków (nie w pikselach). */

@@ -38,10 +38,24 @@
 <script>
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …]]
   const EXPERIMENTS = [
-    ['Ołtarz zgniatacza (kroki 193–194)', 'Zabójcza próba: pusty pokój z ołtarzem (czaszka). [E] zamyka kraty, ściany jadą do siebie (ok. 7 s, coraz szybciej), stare mury kruszą się w luki (4–6 wolnych płytek). Kto nie stoi w luce, traci 75% maks. HP i ląduje w luce. Nagroda: 2 przedmioty i dużo złota.', [
-      ['piętro 2', './?hero={hero}&floor=2&seed=7&crusher=1'],
-      ['piętro 4', './?hero={hero}&floor=4&crusher=1'],
-      ['z botem', './?hero={hero}&floor=2&seed=7&crusher=1&bot=1'],
+    ['Ołtarz zgniatacza — poziomy (krok 195)', 'Zabójcza próba: ściany jadą z góry i z dołu zamiast z boków. Ta sama zasada: [E] zamyka kraty, stare mury kruszą się w luki (4–6 wolnych płytek), kto nie stoi w luce, traci 75% maks. HP i ląduje w luce. Nagroda: 2 przedmioty i dużo złota.', [
+      ['piętro 2, poziomy', './?hero={hero}&floor=2&seed=7&crusher=v'],
+      ['piętro 2, z botem', './?hero={hero}&floor=2&seed=7&crusher=v&bot=1'],
+      ['piętro 3', './?hero={hero}&floor=3&seed=3&crusher=v'],
+    ]],
+    ['Ołtarz zgniatacza — z boków (kroki 193–194)', 'Zabójcza próba: pusty pokój z ołtarzem (czaszka). [E] zamyka kraty, ściany jadą do siebie z lewej i prawej (ok. 7 s, coraz szybciej), stare mury kruszą się w luki. Kara 75% maks. HP; nagroda: 2 przedmioty i dużo złota.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&crusher=h'],
+      ['piętro 4', './?hero={hero}&floor=4&crusher=h'],
+      ['z botem', './?hero={hero}&floor=2&seed=7&crusher=h&bot=1'],
+    ]],
+    ['Memory (krok 195)', 'Zabójcza próba: [E] przy ołtarzu, płytki w pokoju świecą po kolei, a ty wchodzisz na nie w tej samej kolejności — 2 s na krok. Cztery rundy po 3, 4, 5 i 6 płytek (każda dłuższa o jedną). Pomyłka albo spóźnienie to porażenie (75% maks. HP) i koniec próby bez nagrody; komplet rund — 2 przedmioty i złoto. W co-opie płytki są podzielone barwami między bohaterów: płytkę zalicza tylko jej właściciel (bot-partner robi swoje kroki sam).', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&memory=1'],
+      ['piętro 3', './?hero={hero}&floor=3&seed=3&memory=1'],
+      ['z botem (co-op, podział płytek)', './?hero={hero}&floor=2&seed=7&memory=1&bot=1'],
+    ]],
+    ['Zabójcze próby — losowo (krok 195)', 'Kategoria: czerwona czaszka, najwyżej jedna na piętro, zawsze z wyboru gracza. Ten link losuje dowolną próbę (ołtarz zgniatacza w obu kierunkach albo Memory) na każdym piętrze z pasującym pokojem.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&trial=1'],
+      ['piętro 5', './?hero={hero}&floor=5&seed=11&trial=1'],
     ]],
   ];
   const heroes = [['barbarian', 'Barbarzyńca'], ['archer', 'Łucznik'], ['sorceress', 'Czarodziejka']];

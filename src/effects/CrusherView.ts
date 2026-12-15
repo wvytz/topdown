@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { CRUSHER_VISUAL } from '@/config/crusherConfig';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import type { Vector2 } from '@/core/types';
-import type { CrusherConfig, CrusherLayout } from '@/systems/Crusher';
+import type { CrusherAxis, CrusherConfig, CrusherLayout } from '@/systems/Crusher';
 import { CrumbleState, CrusherPhase, crumbleState, nicheRevealMs, rowFront } from '@/systems/Crusher';
 
 interface Debris {
@@ -30,16 +30,23 @@ export class CrusherView {
   private debris: Debris[] = [];
   private lastDustAt = 0;
 
-  /** `origin` — lewy górny róg wnętrza pokoju w pikselach świata. */
+  /** `origin` — lewy górny róg wnętrza pokoju w pikselach świata; `axis` — oś ruchu ścian. */
   constructor(
     scene: Phaser.Scene,
-    private readonly origin: Vector2,
+    origin: Vector2,
     private readonly layout: CrusherLayout,
     private readonly config: CrusherConfig,
+    axis: CrusherAxis = 'x',
   ) {
     this.altar = scene.add.graphics().setDepth(RENDER_DEPTH.crusher - 0.2);
     this.floorMarks = scene.add.graphics().setDepth(RENDER_DEPTH.telegraph);
     this.walls = scene.add.graphics().setDepth(RENDER_DEPTH.crusher);
+    // Ściany i znaczniki rysujemy w układzie ruchu (lokalnie od rogu pokoju). Przy osi `y` układ jest transponowany:
+    // obrót o 90° z odbiciem (scaleY = −1) zamienia (x, y) → (y, x), więc wszystko poniżej rysuje się tak samo.
+    for (const g of [this.floorMarks, this.walls]) {
+      g.setPosition(origin.x, origin.y);
+      if (axis === 'y') g.setRotation(Math.PI / 2).setScale(1, -1);
+    }
   }
 
   /** Ołtarz na środku pokoju: `heat` 0 — uśpiony, 1 — runa żarzy się; `ruin` — po zdarzeniu (zgasły, pęknięty). */
@@ -69,9 +76,9 @@ export class CrusherView {
     g.fillStyle(a.rune, 1).fillRect(x - 1, y - 6, 2, 5);
   }
 
-  /** Czoło tłoka w świecie: lewa i prawa krawędź wiersza. */
+  /** Współrzędna czoła tłoka w układzie ruchu (grafika stoi w rogu pokoju). */
   private worldX(local: number): number {
-    return this.origin.x + local;
+    return local;
   }
 
   /** Rysuje ściany, znaczniki luk i odłamki. `closeElapsed` — czas od początku ruchu (ms). */
@@ -92,7 +99,7 @@ export class CrusherView {
         if (closeElapsed < nicheRevealMs(layout, niche, config) && phase === CrusherPhase.Closing) continue;
         const pulse = 0.65 + 0.35 * Math.sin(now / 160);
         const x = this.worldX(niche.fromTile * T);
-        const y = this.origin.y + niche.row * T;
+        const y = niche.row * T;
         marks.fillStyle(V.safe.color, V.safe.fillAlpha * (0.6 + 0.4 * pulse)).fillRect(x, y, niche.tiles * T, T);
         marks.lineStyle(1, V.safe.color, V.safe.lineAlpha * pulse).strokeRect(x + 0.5, y + 0.5, niche.tiles * T - 1, T - 1);
       }
@@ -100,7 +107,7 @@ export class CrusherView {
 
     for (let row = 0; row < layout.heightTiles; row++) {
       const front = rowFront(layout, moving ? travel : 0, row);
-      const top = this.origin.y + row * T;
+      const top = row * T;
       const rotten = nicheRows.has(row);
       for (const side of ['left', 'right'] as const) {
         const state = rotten && moving ? crumbleState(layout, row, side, closeElapsed, config) : CrumbleState.Moving;
@@ -175,7 +182,7 @@ export class CrusherView {
         if (state === CrumbleState.Crumbled || (warning && state !== CrumbleState.Warning)) continue;
         const front = rowFront(layout, phase === CrusherPhase.Closing ? travel : 0, niche.row);
         const x = this.worldX(side === 'left' ? front.left : front.right);
-        this.debris.push({ x, y: this.origin.y + niche.row * T + 4 + Math.random() * (T - 8), vx: (Math.random() - 0.5) * 8, vy: 6 + Math.random() * 10, bornAt: now, size: 1 });
+        this.debris.push({ x, y: niche.row * T + 4 + Math.random() * (T - 8), vx: (Math.random() - 0.5) * 8, vy: 6 + Math.random() * 10, bornAt: now, size: 1 });
       }
     }
   }
@@ -188,7 +195,7 @@ export class CrusherView {
     for (let i = 0; i < CRUSHER_VISUAL.debris.perCrumble; i++) {
       this.debris.push({
         x,
-        y: this.origin.y + row * this.layout.tilePx + 3 + Math.random() * (this.layout.tilePx - 6),
+        y: row * this.layout.tilePx + 3 + Math.random() * (this.layout.tilePx - 6),
         vx: dir * (10 + Math.random() * 40),
         vy: (Math.random() - 0.5) * 40,
         bornAt: now,
