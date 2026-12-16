@@ -46,7 +46,7 @@ export interface PendulumSiteDeps {
 }
 
 /**
- * Próba Wahadeł (krok 197): pusty pokój z ołtarzem startowym przy wejściu i metą na drugim końcu; w poprzek drogi
+ * Próba Wahadeł (krok 199): pusty pokój z ołtarzem startowym przy wejściu i metą na drugim końcu; w poprzek drogi
  * kołyszą się belki i kosy w narastającym rytmie. [E] zamyka kraty; trafiony bohater zostaje z 25 HP, a próba kończy się
  * bez nagrody; komplet żywych bohaterów na mecie — 2 przedmioty i złoto. W co-opie płytki wstrzymują pasy, a bot-partner
  * przechodzi pasy sam, w oknach między belkami.

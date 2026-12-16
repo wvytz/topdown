@@ -1,7 +1,7 @@
 import type { PendulumConfig } from '@/systems/Pendulums';
 
 /**
- * Wahadła (krok 197): zabójcza próba rytmu. Kara i nagroda są wspólne dla kategorii (`config/deadlyTrialConfig.ts`).
+ * Wahadła (krok 199): zabójcza próba rytmu. Kara i nagroda są wspólne dla kategorii (`config/deadlyTrialConfig.ts`).
  * Pokój 9–10 kafli długości mieści 3 pasy co 64 px (belka 16 px + ciało 14 px zostawia ok. 34 px wolnej posadzki
  * między pasami). Okres kołysania spada z 3,0 do 1,75 s przez 24 s od startu — „narastający rytm”.
  */

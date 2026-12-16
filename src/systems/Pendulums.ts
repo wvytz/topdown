@@ -1,7 +1,7 @@
 import type { Rng } from '@/core/random';
 
 /**
- * Wahadła (krok 197, pomysł koordynatora, wybór właściciela 16.12): zabójcza próba rytmu. Pokój ma kilka pasów
+ * Wahadła (krok 199, pomysł koordynatora, wybór właściciela 16.12): zabójcza próba rytmu. Pokój ma kilka pasów
  * w poprzek drogi; na każdym pasie wahadło albo kosa (długa belka) kołysze się od ściany do ściany. Belka zasłania
  * większość szerokości pasa, więc przejście jest możliwe tylko w rytmie: gdy belka jest po drugiej stronie.
  * Od uruchomienia ołtarza (start) trzeba dojść do drugiego końca pokoju; tempo kołysania rośnie z każdą sekundą.

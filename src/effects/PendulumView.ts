@@ -32,7 +32,7 @@ export interface PendulumFrame {
 }
 
 /**
- * Widok próby Wahadeł (krok 197): szyny pod sufitem, belki i kosy na pasach, czerwone strefy na podłodze i pulsujące
+ * Widok próby Wahadeł (krok 199): szyny pod sufitem, belki i kosy na pasach, czerwone strefy na podłodze i pulsujące
  * pasy w rytmie, ołtarz startowy i meta, płytki wstrzymania w co-opie. Wszystko rysowane w kodzie. Układ próby
  * (u, v) jest zamieniany na piksele pokoju (`uvToLocal`), więc ten sam rysunek obsługuje obie osie i odwrócenie.
  */

@@ -6808,7 +6808,7 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Weryfikacja w grze:** `?floor=2&seed=7&memory=1&bot=1` — runy świecą pojedynczo, bot zalicza swoje płytki bez pomyłek; `?crusher=h|v` — zgniecenie 100 → 25 HP, tynk i drżenie widoczne w ruchu ścian.
 
-## Krok 197 — Wahadła: zabójcza próba rytmu (laboratorium) `#decyzja` `#smiertelne-proby` `#wahadla`
+## Krok 199 — Wahadła: zabójcza próba rytmu (laboratorium; numer 199, bo trzy równoległe wątki miały 197) `#decyzja` `#smiertelne-proby` `#wahadla`
 
 **Skąd:** koordynator zaproponował trzy kolejne zabójcze próby (Pochodnie, Zalewana komnata, Wahadła); właściciel 16.12.2026: „bierzemy wszystkie trzy. Przypomnę, że drugi akt ma być trudniejszy i usłany pułapkami”. Ten krok to próba nr 3 — Wahadła (pozostałe dwie powstają w osobnych wątkach; wspólne pliki, czyli `DeadlyTrialKind`, `RoomKind`, planer i `GameScene`, zmieniłem minimalnie).
 

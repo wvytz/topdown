@@ -12,7 +12,7 @@ export enum DeadlyTrialKind {
   CrusherVertical = 'crusher-v',
   /** Płytki do zapamiętania i przejścia w kolejności. */
   Memory = 'memory',
-  /** Rząd wahadeł i kos: trzeba przejść na drugi koniec pokoju w rytmie (krok 197). */
+  /** Rząd wahadeł i kos: trzeba przejść na drugi koniec pokoju w rytmie (krok 199). */
   Pendulums = 'pendulums',
 }
 
