@@ -14,6 +14,19 @@ interface Debris {
   size: number;
 }
 
+/** Drobina tynku (krok 195): pozycja i prędkość w świecie, bo spada w dół ekranu niezależnie od osi ścian. */
+interface Flake {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  bornAt: number;
+  lifeMs: number;
+  size: number;
+  color: number;
+  streak: boolean;
+}
+
 /** Odstęp między kolejnymi drobinami pyłu z pękniętego muru (ms) — przed ostrzeżeniem rzadko, w ostrzeżeniu gęściej. */
 const DUST_IDLE_MS = 380;
 const DUST_WARN_MS = 90;
@@ -27,8 +40,14 @@ export class CrusherView {
   private readonly altar: Phaser.GameObjects.Graphics;
   private readonly floorMarks: Phaser.GameObjects.Graphics;
   private readonly walls: Phaser.GameObjects.Graphics;
+  private readonly plaster: Phaser.GameObjects.Graphics;
+  private readonly origin: Vector2;
+  private readonly axis: CrusherAxis;
   private debris: Debris[] = [];
+  private flakes: Flake[] = [];
   private lastDustAt = 0;
+  private lastFlakeAt = 0;
+  private flakeCarry = 0;
 
   /** `origin` — lewy górny róg wnętrza pokoju w pikselach świata; `axis` — oś ruchu ścian. */
   constructor(
@@ -38,6 +57,9 @@ export class CrusherView {
     private readonly config: CrusherConfig,
     axis: CrusherAxis = 'x',
   ) {
+    this.origin = origin;
+    this.axis = axis;
+    this.plaster = scene.add.graphics().setDepth(RENDER_DEPTH.crusher + 0.05);
     this.altar = scene.add.graphics().setDepth(RENDER_DEPTH.crusher - 0.2);
     this.floorMarks = scene.add.graphics().setDepth(RENDER_DEPTH.telegraph);
     this.walls = scene.add.graphics().setDepth(RENDER_DEPTH.crusher);
@@ -139,6 +161,7 @@ export class CrusherView {
     }
     this.drawDust(now, phase, travel, closeElapsed);
     this.drawDebris(g, now);
+    this.updatePlaster(now, phase, travel, closeElapsed);
   }
 
   /** Pęknięcia na czole: zawsze lekkie (stary mur), w ostrzeżeniu grubsze; po skruszeniu — brak czoła. */
@@ -214,8 +237,95 @@ export class CrusherView {
     }
   }
 
+  /** Punkt układu ruchu (lx wzdłuż ruchu, ly w poprzek) na współrzędne świata. */
+  private toWorld(lx: number, ly: number): Vector2 {
+    return this.axis === 'x' ? { x: this.origin.x + lx, y: this.origin.y + ly } : { x: this.origin.x + ly, y: this.origin.y + lx };
+  }
+
+  private spawnFlake(now: number, at: Vector2, outward: Vector2, streak: boolean): void {
+    const P = CRUSHER_VISUAL.plaster;
+    this.flakes.push({
+      x: at.x,
+      y: at.y,
+      vx: outward.x,
+      vy: outward.y,
+      bornAt: now,
+      lifeMs: P.lifeMs.min + Math.random() * (P.lifeMs.max - P.lifeMs.min),
+      size: P.size.min + Math.floor(Math.random() * (P.size.max - P.size.min + 1)),
+      color: P.colors[Math.floor(Math.random() * P.colors.length)]!,
+      streak,
+    });
+  }
+
+  /** Jedna drobina od czoła losowej ściany (spada w dół ekranu, lekko odsunięta od muru) albo z sufitu w wolnej części pokoju. */
+  private spawnPlaster(now: number, phase: CrusherPhase, travel: number, closeElapsed: number, ceilingOnly: boolean): void {
+    const { layout, config } = this;
+    const T = layout.tilePx;
+    const widthPx = layout.widthTiles * T;
+    const row = Math.floor(Math.random() * layout.heightTiles);
+    const front = rowFront(layout, phase === CrusherPhase.Closing || phase === CrusherPhase.Hold ? travel : 0, row);
+    if (ceilingOnly || Math.random() < CRUSHER_VISUAL.plaster.ceilingShare) {
+      if (front.right - front.left < 6) return;
+      const lx = front.left + Math.random() * (front.right - front.left);
+      this.spawnFlake(now, this.toWorld(lx, row * T + Math.random() * T), { x: (Math.random() - 0.5) * 6, y: 8 + Math.random() * 14 }, true);
+      return;
+    }
+    const side = Math.random() < 0.5 ? 'left' : 'right';
+    // Tłok luki po skruszeniu nie ma czoła, od którego coś odpada.
+    if (phase === CrusherPhase.Closing && layout.niches.some((n) => n.row === row) && crumbleState(layout, row, side, closeElapsed, config) === CrumbleState.Crumbled) return;
+    const length = side === 'left' ? front.left : widthPx - front.right;
+    if (length <= 0) return;
+    const lx = side === 'left' ? front.left : front.right;
+    const dir = side === 'left' ? 1 : -1;
+    const along = dir * (6 + Math.random() * 22);
+    const across = (Math.random() - 0.5) * 14;
+    const out = this.axis === 'x' ? { x: along, y: across } : { x: across, y: along };
+    this.spawnFlake(now, this.toWorld(lx, row * T + Math.random() * T), out, false);
+  }
+
+  /**
+   * Sypiący się tynk (krok 195): w drżeniu przed ruchem kapie rzadko z sufitu, w ruchu coraz gęściej sypie się od czół
+   * ścian i z sufitu, a tuż po zwarciu (`slam`) leci kurz ze wszystkich czół naraz.
+   */
+  private updatePlaster(now: number, phase: CrusherPhase, travel: number, closeElapsed: number): void {
+    const P = CRUSHER_VISUAL.plaster;
+    const dt = Math.min(0.1, Math.max(0, (now - this.lastFlakeAt) / 1000));
+    this.lastFlakeAt = now;
+    let rate = 0;
+    if (phase === CrusherPhase.Windup) rate = P.perSecond.start * 0.5;
+    else if (phase === CrusherPhase.Closing) {
+      const u = Math.min(1, closeElapsed / this.layout.closeMs);
+      rate = P.perSecond.start + (P.perSecond.end - P.perSecond.start) * u * u;
+    } else if (phase === CrusherPhase.Hold) rate = P.perSecond.start;
+    else if (phase === CrusherPhase.Retract) rate = P.perSecond.start * 0.6;
+    this.flakeCarry += rate * dt;
+    while (this.flakeCarry >= 1 && this.flakes.length < P.max) {
+      this.flakeCarry -= 1;
+      this.spawnPlaster(now, phase, travel, closeElapsed, phase === CrusherPhase.Windup);
+    }
+    this.flakeCarry = Math.min(this.flakeCarry, 3);
+    const g = this.plaster.clear();
+    this.flakes = this.flakes.filter((f) => now - f.bornAt < f.lifeMs);
+    for (const f of this.flakes) {
+      const age = (now - f.bornAt) / 1000;
+      const fade = 1 - (now - f.bornAt) / f.lifeMs;
+      const x = f.x + f.vx * age;
+      const y = f.y + f.vy * age + 0.5 * P.gravity * age * age;
+      g.fillStyle(f.color, Math.min(1, fade * 1.6));
+      g.fillRect(Math.round(x), Math.round(y), f.size, f.streak ? f.size + 2 : f.size);
+    }
+  }
+
+  /** Zwarcie ścian: kurz leci ze wszystkich czół naraz (raz, w chwili uderzenia). */
+  slam(now: number, travel: number): void {
+    const count = 70;
+    for (let i = 0; i < count && this.flakes.length < CRUSHER_VISUAL.plaster.max + 80; i++) this.spawnPlaster(now, CrusherPhase.Hold, travel, 0, false);
+  }
+
   /** Wygaszenie po zdarzeniu: zostaje tylko ołtarz-ruina. */
   clearWalls(): void {
+    this.plaster.clear();
+    this.flakes = [];
     this.walls.clear();
     this.floorMarks.clear();
     this.debris = [];
@@ -225,5 +335,6 @@ export class CrusherView {
     this.altar.destroy();
     this.floorMarks.destroy();
     this.walls.destroy();
+    this.plaster.destroy();
   }
 }

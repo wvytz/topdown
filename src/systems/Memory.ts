@@ -18,11 +18,16 @@ export interface MemoryConfig {
   /** Najmniejszy pokój (w kaflach): siatka płytek ma co najmniej `minPlates` płytek. */
   readonly room: { readonly minWidth: number; readonly minHeight: number };
   readonly grid: {
-    /** Odstęp między środkami płytek w kaflach (2 = jeden kafel przejścia między płytkami). */
-    readonly spacing: number;
+    /**
+     * Odstępy między środkami płytek w kaflach, od najchętniej używanego (3 = dwa kafle przejścia między płytkami,
+     * trudniej o przypadkowe wejście); gdy pokój jest za mały na `minPlates` płytek, następny z listy (2 = jeden kafel).
+     */
+    readonly spacings: readonly number[];
     readonly maxCols: number;
     readonly maxRows: number;
     readonly minPlates: number;
+    /** Ile jest różnych run (każda płytka ma własną); co najmniej `maxCols * maxRows`. */
+    readonly runes: number;
   };
   /** Długość sekwencji w pierwszej rundzie i liczba rund (każda kolejna o jeden dłuższa). */
   readonly rounds: { readonly startLength: number; readonly count: number };
@@ -54,12 +59,16 @@ export interface MemoryPlate {
   readonly ty: number;
   /** Właściciel w co-opie (szachownica): 0 — pierwszy bohater, 1 — drugi. */
   readonly owner: 0 | 1;
+  /** Numer runy płytki (unikalny w pokoju): to ona się podświetla w pokazie, nie cała płytka. */
+  readonly rune: number;
 }
 
 export interface MemoryLayout {
   readonly widthTiles: number;
   readonly heightTiles: number;
   readonly tilePx: number;
+  /** Odstęp między płytkami użyty w tym pokoju (kafle). */
+  readonly spacing: number;
   /** Kafel ołtarza (lokalny) — tam nie ma płytki. */
   readonly altar: { readonly tx: number; readonly ty: number };
   readonly plates: readonly MemoryPlate[];
@@ -70,14 +79,21 @@ export interface MemoryLayout {
 /** Czy pokój wymiarów w kaflach mieści siatkę płytek. */
 export function fitsMemory(width: number, height: number, config: MemoryConfig): boolean {
   if (!config.enabled || width < config.room.minWidth || height < config.room.minHeight) return false;
-  return gridSize(width, height, config).cols * gridSize(width, height, config).rows >= config.grid.minPlates;
+  const grid = gridSize(width, height, config);
+  return grid.cols * grid.rows >= config.grid.minPlates;
 }
 
-function gridSize(width: number, height: number, config: MemoryConfig): { cols: number; rows: number } {
-  const { spacing, maxCols, maxRows } = config.grid;
-  // Płytki co `spacing` kafli z marginesem co najmniej jednego kafla od muru (wejścia zostają wolne).
-  const fit = (size: number): number => Math.max(0, Math.floor((size - 3) / spacing) + 1);
-  return { cols: Math.min(maxCols, fit(width)), rows: Math.min(maxRows, fit(height)) };
+/** Siatka: pierwszy odstęp z listy, przy którym mieści się `minPlates` płytek (inaczej ostatni — najciaśniejszy). */
+function gridSize(width: number, height: number, config: MemoryConfig): { cols: number; rows: number; spacing: number } {
+  const { spacings, maxCols, maxRows, minPlates } = config.grid;
+  let best = { cols: 0, rows: 0, spacing: spacings[spacings.length - 1] ?? 2 };
+  for (const spacing of spacings) {
+    // Płytki co `spacing` kafli z marginesem co najmniej jednego kafla od muru (wejścia zostają wolne).
+    const fit = (size: number): number => Math.max(0, Math.floor((size - 3) / spacing) + 1);
+    best = { cols: Math.min(maxCols, fit(width)), rows: Math.min(maxRows, fit(height)), spacing };
+    if (best.cols * best.rows >= minPlates) return best;
+  }
+  return best;
 }
 
 /** Długość sekwencji w rundzie (0-based). */
@@ -112,25 +128,30 @@ export function buildSequence(plates: readonly MemoryPlate[], length: number, co
 
 /** Siatka płytek w pokoju `width × height` kafli: wyśrodkowana, bez płytki na kaflu ołtarza (środek pokoju). */
 export function planMemoryLayout(widthTiles: number, heightTiles: number, tilePx: number, config: MemoryConfig, coop: boolean, rng: Rng): MemoryLayout {
-  const { cols, rows } = gridSize(widthTiles, heightTiles, config);
-  const spacing = config.grid.spacing;
+  const { cols, rows, spacing } = gridSize(widthTiles, heightTiles, config);
   const spanX = spacing * (cols - 1) + 1;
   const spanY = spacing * (rows - 1) + 1;
   const startX = Math.floor((widthTiles - spanX) / 2);
   const startY = Math.floor((heightTiles - spanY) / 2);
   const altar = { tx: Math.floor(widthTiles / 2), ty: Math.floor(heightTiles / 2) };
+  // Runy: losowa, ale unikalna w pokoju kolejność (deterministycznie z seeda).
+  const runeOrder = Array.from({ length: config.grid.runes }, (_, i) => i);
+  for (let i = runeOrder.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [runeOrder[i], runeOrder[j]] = [runeOrder[j]!, runeOrder[i]!];
+  }
   const plates: MemoryPlate[] = [];
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const tx = startX + col * spacing;
       const ty = startY + row * spacing;
       if (tx === altar.tx && ty === altar.ty) continue;
-      plates.push({ id: plates.length, tx, ty, owner: ((col + row) % 2) as 0 | 1 });
+      plates.push({ id: plates.length, tx, ty, owner: ((col + row) % 2) as 0 | 1, rune: runeOrder[plates.length]! });
     }
   }
   const finalLength = roundLength(config, config.rounds.count - 1);
   const sequence = buildSequence(plates, finalLength, coop, config.rounds.startLength, rng);
-  return { widthTiles, heightTiles, tilePx, altar, plates, sequence };
+  return { widthTiles, heightTiles, tilePx, spacing, altar, plates, sequence };
 }
 
 /** Środek płytki w pikselach lokalnych pokoju. */

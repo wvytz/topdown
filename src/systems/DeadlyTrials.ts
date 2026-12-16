@@ -70,7 +70,12 @@ export function rollTrialOrder(config: DeadlyTrialConfig, rng: Rng, allowed: rea
   return order;
 }
 
-/** Kara za porażkę: ułamek maks. HP, nie mniej niż minimum. */
-export function trialPenalty(maxHp: number, config: DeadlyTrialConfig): number {
-  return Math.max(config.penalty.minDamage, Math.round(maxHp * config.penalty.damageFraction));
+/** Kara za porażkę: ile HP odebrać, żeby zostało `leaveHp` (0, gdy bohater ma tyle albo mniej). */
+export function trialPenalty(currentHp: number, config: DeadlyTrialConfig): number {
+  return Math.max(0, Math.round(currentHp) - config.penalty.leaveHp);
+}
+
+/** HP po karze (nigdy więcej niż przed nią). */
+export function hpAfterPenalty(currentHp: number, config: DeadlyTrialConfig): number {
+  return currentHp - trialPenalty(currentHp, config);
 }

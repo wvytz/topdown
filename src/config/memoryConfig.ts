@@ -7,7 +7,7 @@ import type { MemoryConfig } from '@/systems/Memory';
 export const MEMORY_CONFIG: MemoryConfig = {
   enabled: true,
   room: { minWidth: 7, minHeight: 5 },
-  grid: { spacing: 2, maxCols: 5, maxRows: 3, minPlates: 6 },
+  grid: { spacings: [3, 2], maxCols: 5, maxRows: 3, minPlates: 6, runes: 15 },
   rounds: { startLength: 3, count: 4 },
   timing: {
     windupMs: 1500,
@@ -19,7 +19,8 @@ export const MEMORY_CONFIG: MemoryConfig = {
     winHoldMs: 1200,
     failHoldMs: 1700,
   },
-  plateHalf: 14,
+  // Strefa płytki mniejsza niż kafel (połowa boku 10 px z 16): mijanie płytki bokiem nie liczy się jako krok.
+  plateHalf: 10,
   interactRadius: 44,
 };
 
@@ -47,3 +48,25 @@ export const MEMORY_VISUAL = {
   },
   colors: { watch: '#ffe27a', go: '#7dffb0', fail: '#ff7a6a', win: '#7dffb0' },
 } as const;
+
+/**
+ * Runy płytek (krok 195, uwaga właściciela 16.12): 15 różnych znaków 7×7 — każda płytka w pokoju ma własny, a w pokazie
+ * podświetla się sama runa, nie cała płytka. `#` to zapalony piksel.
+ */
+export const MEMORY_RUNES: readonly (readonly string[])[] = [
+  ['...#...', '..###..', '.#.#.#.', '...#...', '...#...', '...#...', '...#...'],
+  ['#.....#', '.#...#.', '..#.#..', '...#...', '..#.#..', '.#...#.', '#.....#'],
+  ['...#...', '..#.#..', '.#...#.', '#.....#', '.#...#.', '..#.#..', '...#...'],
+  ['#.....#', '#.....#', '#.###.#', '#..#..#', '#.###.#', '#.....#', '#.....#'],
+  ['#......', '##.....', '#.#....', '#..#...', '#.#....', '##.....', '#......'],
+  ['..###..', '.#...#.', '#..#..#', '#.###.#', '#..#..#', '.#...#.', '..###..'],
+  ['#######', '...#...', '...#...', '...#...', '...#...', '...#...', '#######'],
+  ['#.....#', '##...##', '#.#.#.#', '#..#..#', '#.....#', '#.....#', '#.....#'],
+  ['..#....', '..#....', '..###..', '..#..#.', '..#...#', '..#....', '..#....'],
+  ['.#...#.', '.#...#.', '.#...#.', '.#####.', '...#...', '...#...', '...#...'],
+  ['###....', '#..#...', '#...#..', '#....#.', '#...#..', '#..#...', '###....'],
+  ['...#...', '...#...', '#######', '...#...', '...#...', '..#.#..', '.#...#.'],
+  ['#.....#', '.#...#.', '..#.#..', '#######', '..#.#..', '.#...#.', '#.....#'],
+  ['..###..', '..#.#..', '###.###', '#.....#', '###.###', '..#.#..', '..###..'],
+  ['#.#.#.#', '#.#.#.#', '#.#.#.#', '#######', '...#...', '...#...', '...#...'],
+];

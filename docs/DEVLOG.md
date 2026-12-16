@@ -6764,7 +6764,7 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 1. *Oznaczenie:* wspólny język — czerwona czaszka w świecie, czerwona ikonka na minimapie, czerwony napis; zwykłe wydarzenia (pochodnia, sakiewka, ciemny pokój, skrzynia) zostają fioletowe i złote.
 2. *Wybór, nie zasadzka:* próba zaczyna się wyłącznie od [E] gracza, jest w pustym pokoju (ślepa odnoga, gdy się da) i można ją ominąć; nigdy w pokoju z nawałą, na arenie ani na drodze do schodów.
 3. *Rzadkość:* najwyżej jedna na piętro, 20–35% szansy (od piętra 2), nie w arenach bossów.
-4. *Kara:* co najmniej 75% maks. HP albo śmierć — bez „łaski” i bez drugiej szansy w pokoju (poza przeniesieniem do luki).
+4. *Kara:* co najmniej 75% maks. HP albo śmierć — bez „łaski” i bez drugiej szansy w pokoju (poza przeniesieniem do luki). **Od kroku 196: porażka zawsze zostawia bohaterowi 25 HP.**
 5. *Nagroda:* wyraźnie ponad zwykłe wydarzenia — 2 przedmioty i ok. 2–3× więcej złota.
 6. *Kolejne pomysły do rozważenia:* zalewana komnata (woda/szlam podnosi się, bezpieczne wyspy), pokój kul ognia (kule z murów, schron za filarami), ruchome kolce w posadzce z lukami w rytmie. Gdy powstanie drugi przykład, wspólne liczby (barwa, szansa „max 1 na piętro”, mnożnik nagrody) przenosimy do `config/deadlyTrialConfig.ts`.
 
@@ -6790,6 +6790,23 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 **Weryfikacja w grze (dev, `window.__game`):** `?floor=2&seed=7&crusher=v` — ściany z góry i z dołu, luki jako pionowe pasy, zgniecenie 100 → 25 HP i przeniesienie do luki; `crusher=h` bez zmian. `?memory=1` — przejście 4 rund po kolei (nagroda +85 złota), zła płytka w 2. rundzie → 25 HP i otwarte kraty, brak ruchu w 2. rundzie → porażka po 3,5 s; z `bot=1` bot sam zalicza swoje płytki, bez pomyłek.
 
 **Do oceny:** czytelność pokazu (czas świecenia 0,65 s), długość rund, czy podział płytek w co-opie bawi, siła kary przy porażce.
+
+## Krok 196 — Zabójcze próby po ocenie: runy na płytkach Memory, większe odstępy, szybszy zgniatacz z sypiącym się tynkiem, kara „zostaje 25 HP” (laboratorium) `#ocena` `#decyzja` `#smiertelne-proby` `#memory` `#oltarz-zgniatacza`
+
+**Skąd:** `#ocena` właściciela 16.12.2026 po teście kroku 195: w Memory za łatwo przypadkowo wcisnąć mijaną płytkę (większe odstępy); czytelność jest dobra, ale każda płytka ma dostać unikalny symbol runiczny, który się podświetla zamiast całej płytki; zwężające się ściany nieco szybciej plus efekt sypiącego się tynku; kara za nieudaną próbę ma zawsze zostawiać 25 HP.
+
+**Co weszło:**
+- **Odstępy w Memory:** płytki stoją co 3 kafle (dwa kafle przejścia), gdy pokój mieści 6+ płytek (np. 9×8); w ciasnych pokojach (od 7×5) dalej co 2 (`grid.spacings` `[3, 2]`). Strefa kroku płytki zmalała z ±14 do ±10 px, a sama płytka jest mała (24 px z kafla 32 px), więc mijanie jej bokiem nie liczy się jako krok.
+- **Runy:** 15 różnych znaków 7×7 (`MEMORY_RUNES` w `config/memoryConfig.ts`); każda płytka ma własną (`MemoryPlate.rune`, unikalna w pokoju, losowa z seeda). W pokazie zapala się sama runa (barwa i poświata), a płytka zostaje kamienna; dobry krok zapala runę na zielono, pomyłka na czerwono. W co-opie obwódka płytki pokazuje właściciela.
+- **Zgniatacz szybciej:** czas ruchu ok. −11% (`closeBaseMs` 3200, `closePerTileMs` 340; pokój 9 kafli: ok. 6,3 s zamiast 7 s).
+- **Sypiący się tynk:** drobiny odpadają od czoła każdej jadącej ściany i spadają z sufitu w wolnej części pokoju; im szybciej jadą ściany, tym gęściej (18 → 110 drobin/s), w drżeniu przed ruchem kapie rzadko, w chwili zwarcia leci kurz ze wszystkich czół naraz (`CRUSHER_VISUAL.plaster`). Do tego ciągłe drżenie kamery przez cały ruch ścian (`moveShake`) zamiast jednego wstrząsu na starcie.
+- **Kara „zostaje 25 HP”:** porażka w próbie (zgniecenie i pomyłka w Memory) zostawia bohaterowi dokładnie 25 HP (`penalty.leaveHp` w `config/deadlyTrialConfig.ts`; zasada 4 kategorii zmieniona z „≥ 75% maks. HP”). Kara omija tarcze i nietykalność (`Player.applyTrialPenalty`), żeby była przewidywalna. Kto miał mniej niż 25 HP, zostaje przy swoich (kara nie leczy) — próba nie zabija już nikogo.
+
+**Decyzje (bez pytania):** „zawsze 25 HP” rozumiem jako „do 25 HP”, a nie „ustaw na 25” (to leczyłoby ranne postacie); kategoria dalej ma najwyżej jedną próbę na piętro i nagrodę 2 przedmioty + złoto.
+
+**Testy:** `tests/systems/memory.test.ts` (odstęp 3 i 2 zależnie od pokoju, unikalne runy, strefa mniejsza niż kafel), `tests/systems/deadlyTrials.test.ts` i `crusher.test.ts` (kara zostawia 25 HP, nie leczy). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&memory=1&bot=1` — runy świecą pojedynczo, bot zalicza swoje płytki bez pomyłek; `?crusher=h|v` — zgniecenie 100 → 25 HP, tynk i drżenie widoczne w ruchu ścian.
 
 ## Znane ograniczenia i backlog
 

@@ -215,12 +215,14 @@ describe('zgniatanie', () => {
   });
 });
 
-describe('obrażenia zgniecenia', () => {
-  it('dotkliwa: ułamek maksymalnego HP, ale nie mniej niż minimum; z pełnego zdrowia nie zabija', () => {
+describe('kara za zgniecenie', () => {
+  it('zawsze zostawia 25 HP: odbiera różnicę, nigdy nie leczy i nie zabija', () => {
     expect(trialPenalty(100, TRIAL)).toBe(75);
-    expect(trialPenalty(20, TRIAL)).toBe(TRIAL.penalty.minDamage);
-    expect(trialPenalty(85, TRIAL)).toBeLessThan(85);
-    expect(trialPenalty(120, TRIAL)).toBeLessThan(120);
+    expect(trialPenalty(85, TRIAL)).toBe(60);
+    expect(trialPenalty(26, TRIAL)).toBe(1);
+    expect(trialPenalty(25, TRIAL)).toBe(0);
+    expect(trialPenalty(10, TRIAL)).toBe(0);
+    for (const hp of [1, 10, 25, 60, 100, 140]) expect(hp - trialPenalty(hp, TRIAL)).toBe(Math.min(hp, TRIAL.penalty.leaveHp));
   });
 });
 

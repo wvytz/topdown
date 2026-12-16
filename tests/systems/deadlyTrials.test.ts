@@ -7,16 +7,18 @@ import {
   ALL_TRIAL_KINDS,
   DeadlyTrialKind,
   forceAllows,
+  hpAfterPenalty,
   isCrusherKind,
   rollTrialOrder,
   trialChance,
-  trialPenalty,
 } from '@/systems/DeadlyTrials';
 
 describe('zasady kategorii zabójczych prób (kroki 194–195)', () => {
-  it('kara co najmniej 75% maks. HP; nagroda: co najmniej 2 przedmioty i znacznie więcej złota niż sakiewka', () => {
-    expect(T.penalty.damageFraction).toBeGreaterThanOrEqual(0.75);
-    for (const hp of [60, 85, 100, 140, 200]) expect(trialPenalty(hp, T)).toBeGreaterThanOrEqual(Math.round(hp * 0.75));
+  it('kara zostawia 25 HP; nagroda: co najmniej 2 przedmioty i znacznie więcej złota niż sakiewka', () => {
+    expect(T.penalty.leaveHp).toBe(25);
+    for (const hp of [60, 85, 100, 140, 200]) expect(hpAfterPenalty(hp, T)).toBe(25);
+    // Kto ma mniej, zostaje przy swoich (kara nie leczy).
+    expect(hpAfterPenalty(12, T)).toBe(12);
     expect(T.rewardItems).toBeGreaterThanOrEqual(2);
     // Zwykła sakiewka (krok U8a): 30 + 8 na piętro; próba ma płacić 2–3 razy więcej.
     for (const floor of [2, 4, 7]) {
@@ -54,7 +56,7 @@ describe('zasady kategorii zabójczych prób (kroki 194–195)', () => {
     expect(isCrusherKind(DeadlyTrialKind.Memory)).toBe(false);
   });
 
-  it('konfiguracje prób są spójne z zasadą „kara bez łaski”', () => {
+  it('konfiguracje prób są spójne', () => {
     expect(CRUSHER_CONFIG.enabled).toBe(true);
     expect(MEMORY_CONFIG.timing.stepWindowMs).toBe(2000);
   });

@@ -38,17 +38,17 @@
 <script>
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …]]
   const EXPERIMENTS = [
-    ['Ołtarz zgniatacza — poziomy (krok 195)', 'Zabójcza próba: ściany jadą z góry i z dołu zamiast z boków. Ta sama zasada: [E] zamyka kraty, stare mury kruszą się w luki (4–6 wolnych płytek), kto nie stoi w luce, traci 75% maks. HP i ląduje w luce. Nagroda: 2 przedmioty i dużo złota.', [
+    ['Ołtarz zgniatacza — poziomy (krok 195)', 'Zabójcza próba: ściany jadą z góry i z dołu zamiast z boków. Ta sama zasada: [E] zamyka kraty, stare mury kruszą się w luki (4–6 wolnych płytek), kto nie stoi w luce, zostaje z 25 HP i ląduje w luce. Ściany jadą coraz szybciej (ok. 6 s), z czół i sufitu sypie się tynk. Nagroda: 2 przedmioty i dużo złota.', [
       ['piętro 2, poziomy', './?hero={hero}&floor=2&seed=7&crusher=v'],
       ['piętro 2, z botem', './?hero={hero}&floor=2&seed=7&crusher=v&bot=1'],
       ['piętro 3', './?hero={hero}&floor=3&seed=3&crusher=v'],
     ]],
-    ['Ołtarz zgniatacza — z boków (kroki 193–194)', 'Zabójcza próba: pusty pokój z ołtarzem (czaszka). [E] zamyka kraty, ściany jadą do siebie z lewej i prawej (ok. 7 s, coraz szybciej), stare mury kruszą się w luki. Kara 75% maks. HP; nagroda: 2 przedmioty i dużo złota.', [
+    ['Ołtarz zgniatacza — z boków (kroki 193–194)', 'Zabójcza próba: pusty pokój z ołtarzem (czaszka). [E] zamyka kraty, ściany jadą do siebie z lewej i prawej (ok. 6 s, coraz szybciej, z sypiącym się tynkiem), stare mury kruszą się w luki. Kara: zostaje 25 HP; nagroda: 2 przedmioty i dużo złota.', [
       ['piętro 2', './?hero={hero}&floor=2&seed=7&crusher=h'],
       ['piętro 4', './?hero={hero}&floor=4&crusher=h'],
       ['z botem', './?hero={hero}&floor=2&seed=7&crusher=h&bot=1'],
     ]],
-    ['Memory (krok 195)', 'Zabójcza próba: [E] przy ołtarzu, płytki w pokoju świecą po kolei, a ty wchodzisz na nie w tej samej kolejności — 2 s na krok. Cztery rundy po 3, 4, 5 i 6 płytek (każda dłuższa o jedną). Pomyłka albo spóźnienie to porażenie (75% maks. HP) i koniec próby bez nagrody; komplet rund — 2 przedmioty i złoto. W co-opie płytki są podzielone barwami między bohaterów: płytkę zalicza tylko jej właściciel (bot-partner robi swoje kroki sam).', [
+    ['Memory (krok 195)', 'Zabójcza próba: [E] przy ołtarzu, runy na płytkach w pokoju zapalają się po kolei (każda płytka ma własny znak), a ty wchodzisz na nie w tej samej kolejności — 2 s na krok. Płytki stoją daleko od siebie, żeby nie wejść na żadną przypadkiem. Cztery rundy po 3, 4, 5 i 6 znaków (każda dłuższa o jeden). Pomyłka albo spóźnienie to porażenie (zostaje 25 HP) i koniec próby bez nagrody; komplet rund — 2 przedmioty i złoto. W co-opie płytki są podzielone barwami między bohaterów: płytkę zalicza tylko jej właściciel (bot-partner robi swoje kroki sam).', [
       ['piętro 2', './?hero={hero}&floor=2&seed=7&memory=1'],
       ['piętro 3', './?hero={hero}&floor=3&seed=3&memory=1'],
       ['z botem (co-op, podział płytek)', './?hero={hero}&floor=2&seed=7&memory=1&bot=1'],

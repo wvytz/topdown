@@ -647,6 +647,25 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
+  /**
+   * Kara zabójczej próby (krok 195): zostawia bohaterowi `leaveHp` HP bez względu na tarcze, Koronę Szlamu i nietykalność
+   * (kara ma być przewidywalna). Kto ma mniej, zostaje przy swoich. Zwraca, czy coś odjęto.
+   */
+  applyTrialPenalty(damage: number, now: number): boolean {
+    if (this.isDead || damage <= 0) return false;
+    this.health.takeDamage(damage);
+    this.hurtFlash.start(now, COMBAT_FEEL_CONFIG.heroHurt.ms);
+    if (this.visual.hurt) {
+      this.hurtPose.start(now, HERO_HURT_POSE_MS);
+      this.animator.restart(this.visual.hurt, HERO_HURT_POSE_MS);
+    }
+    this.invulnerability.start(now, this.combat.invulnerabilityMs);
+    this.setVelocity(0, 0);
+    if (!this.isDead) sound.play(SoundCue.HeroHurt, this);
+    if (this.isDead) this.die();
+    return true;
+  }
+
   isPoisoned(now: number): boolean {
     return this.status.isPoisoned(now);
   }

@@ -8,7 +8,8 @@ import type { GoldReward } from '@/systems/RoomEvents';
  *  1. oznaczenie — czerwona czaszka w świecie, czerwona ikonka na minimapie, czerwony napis;
  *  2. wybór, nie zasadzka — start tylko od [E] gracza, pusty pokój (najchętniej ślepa odnoga), można ominąć;
  *  3. najwyżej jedna próba na piętro, od piętra 2, nigdy w arenie bossa;
- *  4. kara — co najmniej 75% maks. HP (kto ma mniej, ginie), bez łaski i bez drugiej szansy w pokoju;
+ *  4. kara — porażka zawsze zostawia bohaterowi 25 HP (decyzja właściciela 16.12, wcześniej 75% maks. HP): poza
+ *     tarczami i nietykalnością, bez drugiej szansy w pokoju; kto ma mniej niż 25 HP, zostaje przy swoich;
  *  5. nagroda — wyraźnie ponad zwykłe wydarzenia: 2 przedmioty i ok. 2–3× więcej złota.
  */
 
@@ -18,8 +19,8 @@ export interface DeadlyTrialConfig {
   readonly chanceByFloor: readonly number[];
   /** Waga losowania rodzaju próby; ołtarz zgniatacza ma dwa kierunki, więc razem waży tyle, co Memory. */
   readonly weights: { readonly crusherHorizontal: number; readonly crusherVertical: number; readonly memory: number };
-  /** Kara za porażkę: ułamek maks. HP (nie mniej niż minimum). Dolna granica kategorii: 0,75. */
-  readonly penalty: { readonly damageFraction: number; readonly minDamage: number };
+  /** Kara za porażkę: bohater zostaje z tyloma HP (nie leczy — kto ma mniej, zostaje przy swoich). */
+  readonly penalty: { readonly leaveHp: number };
   /** Ile różnych przedmiotów daje próba. */
   readonly rewardItems: number;
   /** Złoto za przetrwanie: baza + przyrost na piętro (zwykła sakiewka: 30 + 8 — próba płaci ok. 2–3 razy więcej). */
@@ -30,7 +31,7 @@ export const DEADLY_TRIAL_CONFIG: DeadlyTrialConfig = {
   enabled: true,
   chanceByFloor: [0, 0.3, 0.3, 0.35, 0.35, 0.35, 0.35],
   weights: { crusherHorizontal: 1, crusherVertical: 1, memory: 2 },
-  penalty: { damageFraction: 0.75, minDamage: 30 },
+  penalty: { leaveHp: 25 },
   rewardItems: 2,
   reward: { base: 70, perFloor: 15 },
 };

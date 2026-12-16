@@ -158,9 +158,11 @@ export class CrusherSite {
 
     const change = this.state.update(now);
     if (change === CrusherPhase.Closing) {
-      screenFx.shake(this.deps.scene.cameras.main, 600, CRUSHER_VISUAL.closeShake.intensity, { force: true });
+      // Ciągłe drżenie przez cały ruch ścian (krok 195), nie jednorazowy wstrząs.
+      screenFx.shake(this.deps.scene.cameras.main, this.layout.closeMs, CRUSHER_VISUAL.moveShake.intensity, { force: true });
       sound.play(SoundCue.GatesSlam, this.altarAt);
     } else if (change === CrusherPhase.Hold) {
+      this.view.slam(now, this.state.travel(now));
       screenFx.shake(this.deps.scene.cameras.main, CRUSHER_VISUAL.closeShake.ms, CRUSHER_VISUAL.closeShake.intensity * 1.6, { force: true });
       this.deps.effects.impact(this.altarAt.x, this.altarAt.y, TILE_SIZE * 0.8);
       sound.play(SoundCue.GatesSlam, this.altarAt);
@@ -240,8 +242,8 @@ export class CrusherSite {
       body.reset(hero.x + (back.x - local.x), hero.y + (back.y - local.y));
       body.setVelocity(vx, vy);
       if (result.kind !== 'crushed') continue;
-      const damage = trialPenalty(hero.health.max, this.deps.trial);
-      if (hero.takeHit({ damage, knockback: { x: 0, y: 0 } }, now)) this.deps.onPlayerHit(hero);
+      const damage = trialPenalty(hero.health.value, this.deps.trial);
+      if (hero.applyTrialPenalty(damage, now)) this.deps.onPlayerHit(hero);
       this.deps.effects.floatingText(hero.x, hero.y - 14, CRUSHER_VISUAL.crushedText, CRUSHER_VISUAL.crushedColor);
       this.deps.effects.impact(hero.x, hero.y, 16);
       sound.play(SoundCue.GatesSlam, hero);

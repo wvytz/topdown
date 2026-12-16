@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/core/random';
-import { MEMORY_CONFIG as C } from '@/config/memoryConfig';
+import { MEMORY_CONFIG as C, MEMORY_RUNES } from '@/config/memoryConfig';
 import {
   MemoryPhase,
   MemoryState,
@@ -46,9 +46,37 @@ describe('układ płytek', () => {
         expect(p.ty).toBeLessThanOrEqual(h - 2);
         expect(p.tx === layout.altar.tx && p.ty === layout.altar.ty).toBe(false);
       }
-      // Między płytkami zawsze kafel przejścia (odstęp co najmniej 2).
-      for (const a of layout.plates) for (const b of layout.plates) if (a !== b) expect(Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty))).toBeGreaterThanOrEqual(C.grid.spacing);
+      // Między płytkami zawsze wolne kafle przejścia: odstęp pokoju z listy odstępów, co najmniej najciaśniejszy.
+      expect(C.grid.spacings).toContain(layout.spacing);
+      for (const a of layout.plates) for (const b of layout.plates) if (a !== b) expect(Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty))).toBeGreaterThanOrEqual(layout.spacing);
     }
+  });
+
+  it('większy odstęp (3 kafle), gdy pokój mieści dość płytek; w ciasnym pokoju najciaśniejszy (2)', () => {
+    expect(C.grid.spacings[0]).toBeGreaterThan(C.grid.spacings[C.grid.spacings.length - 1]!);
+    expect(layoutFor(1, 9, 8).spacing).toBe(3);
+    expect(layoutFor(1, 11, 9).spacing).toBe(3);
+    expect(layoutFor(1, 7, 5).spacing).toBe(2);
+    expect(fitsMemory(7, 5, C)).toBe(true);
+  });
+
+  it('każda płytka ma własną runę (unikalną w pokoju, z istniejącego zestawu); strefa kroku jest mniejsza niż kafel', () => {
+    expect(C.grid.runes).toBeGreaterThanOrEqual(C.grid.maxCols * C.grid.maxRows);
+    expect(MEMORY_RUNES.length).toBeGreaterThanOrEqual(C.grid.runes);
+    for (const rune of MEMORY_RUNES) {
+      expect(rune.length).toBe(7);
+      for (const row of rune) expect(row).toMatch(/^[#.]{7}$/);
+    }
+    expect(new Set(MEMORY_RUNES.map((r) => r.join('/'))).size).toBe(MEMORY_RUNES.length);
+    for (const [w, h] of sizes) {
+      for (let seed = 0; seed < 20; seed++) {
+        const runes = layoutFor(seed, w, h).plates.map((p) => p.rune);
+        expect(new Set(runes).size).toBe(runes.length);
+        for (const r of runes) expect(r).toBeLessThan(MEMORY_RUNES.length);
+      }
+    }
+    expect(layoutFor(1, 9, 8).plates.map((p) => p.rune)).not.toEqual(layoutFor(2, 9, 8).plates.map((p) => p.rune));
+    expect(C.plateHalf * 2).toBeLessThan(TILE * 0.7);
   });
 
   it('sekwencja ma długość ostatniej rundy, nie powtarza płytki pod rząd i jest deterministyczna', () => {

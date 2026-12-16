@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { DEADLY_TRIAL_VISUAL } from '@/config/deadlyTrialConfig';
-import { MEMORY_VISUAL } from '@/config/memoryConfig';
+import { MEMORY_CONFIG, MEMORY_RUNES, MEMORY_VISUAL } from '@/config/memoryConfig';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import type { Vector2 } from '@/core/types';
 import type { MemoryLayout } from '@/systems/Memory';
@@ -8,6 +8,8 @@ import { MemoryPhase, plateCenter } from '@/systems/Memory';
 
 /** Jak długo trwa błysk płytki po kroku (ms). */
 const FLASH_MS = 420;
+/** Bok piksela runy (px). */
+const RUNE_PIXEL = 2;
 
 export interface MemoryFrame {
   readonly now: number;
@@ -35,6 +37,7 @@ export class MemoryView {
     scene: Phaser.Scene,
     private readonly origin: Vector2,
     private readonly layout: MemoryLayout,
+    private readonly plateHalf = MEMORY_CONFIG.plateHalf,
   ) {
     this.plates = scene.add.graphics().setDepth(RENDER_DEPTH.crusher - 0.4);
     this.altar = scene.add.graphics().setDepth(RENDER_DEPTH.crusher - 0.2);
@@ -72,7 +75,8 @@ export class MemoryView {
     const V = MEMORY_VISUAL;
     const g = this.plates.clear();
     const armed = phase !== MemoryPhase.Idle;
-    const half = this.layout.tilePx / 2 - 3;
+    // Płytka jest mała (strefa kroku + 2 px), żeby między płytkami było widać wolną posadzkę.
+    const half = this.plateHalf + 2;
     for (const plate of this.layout.plates) {
       const c = plateCenter(this.layout, plate);
       const x = Math.round(this.origin.x + c.x);
@@ -86,17 +90,12 @@ export class MemoryView {
       g.fillStyle(V.plate.top, 1).fillRect(x - half + 1, y - half + 1, half * 2 - 2, 2);
       // Obwódka właściciela w co-opie (podział płytek między bohaterów).
       if (coop) g.lineStyle(2, V.owners[plate.owner], armed ? 0.9 : 0.5).strokeRect(x - half + 2, y - half + 2, half * 2 - 4, half * 2 - 5);
-      // Runa pośrodku.
-      g.fillStyle(V.plate.rune, 1).fillRect(x - 2, y - 5, 4, 10).fillRect(x - 5, y - 2, 10, 4);
+      // Runa wyryta w płytce; zapala się sama (kolor i poświata), płytka zostaje kamienna.
       let glow: { color: number; alpha: number } | null = null;
       if (lit === plate.id) glow = { color: coop ? V.owners[plate.owner] : V.lit, alpha: 1 };
-      else if (done.has(plate.id)) glow = { color: V.ok, alpha: 0.45 };
+      else if (done.has(plate.id)) glow = { color: V.ok, alpha: 0.6 };
       if (flash && flashAge <= FLASH_MS) glow = { color: flash.color, alpha: Math.max(glow?.alpha ?? 0, 1 - flashAge / FLASH_MS) };
-      if (glow) {
-        g.fillStyle(glow.color, 0.18 * glow.alpha).fillRect(x - half - 3, y - half - 3, half * 2 + 6, half * 2 + 6);
-        g.fillStyle(glow.color, 0.75 * glow.alpha).fillRect(x - half + 2, y - half + 2, half * 2 - 4, half * 2 - 5);
-        g.fillStyle(0xffffff, 0.5 * glow.alpha).fillRect(x - 3, y - 3, 6, 6);
-      }
+      this.drawRune(g, plate.rune, x, y, glow);
     }
     if (phase === MemoryPhase.Input) {
       const B = V.timerBar;
@@ -105,6 +104,26 @@ export class MemoryView {
       g.fillStyle(0x000000, 0.6).fillRect(bx - 1, by - 1, B.width + 2, B.height + 2);
       g.fillStyle(timeLeft < 0.3 ? B.low : B.color, 1).fillRect(bx, by, Math.max(0, Math.round(B.width * timeLeft)), B.height);
     }
+  }
+
+  /** Runa 7×7 w pikselach po 2 px, wyśrodkowana na płytce; `glow` — świecąca (barwa i siła 0..1) albo wyryta, ciemna. */
+  private drawRune(g: Phaser.GameObjects.Graphics, rune: number, cx: number, cy: number, glow: { color: number; alpha: number } | null): void {
+    const rows = MEMORY_RUNES[rune % MEMORY_RUNES.length]!;
+    const px = RUNE_PIXEL;
+    const size = rows.length * px;
+    const left = cx - Math.floor(size / 2);
+    const top = cy - Math.floor(size / 2) - 1;
+    if (glow) g.fillStyle(glow.color, 0.22 * glow.alpha).fillRect(left - 5, top - 5, size + 10, size + 10).fillStyle(glow.color, 0.2 * glow.alpha).fillRect(left - 2, top - 2, size + 4, size + 4);
+    rows.forEach((row, ry) => {
+      for (let rx = 0; rx < row.length; rx++) {
+        if (row[rx] !== '#') continue;
+        if (glow) g.fillStyle(glow.color, 0.35 + 0.65 * glow.alpha);
+        else g.fillStyle(MEMORY_VISUAL.plate.rune, 1);
+        g.fillRect(left + rx * px, top + ry * px, px, px);
+      }
+    });
+    // Odbłysk w świecącej runie: jaśniejszy środek.
+    if (glow) g.fillStyle(0xffffff, 0.35 * glow.alpha).fillRect(left + 3 * px, top + 3 * px, px, px);
   }
 
   clearPlates(): void {

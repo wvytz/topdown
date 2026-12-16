@@ -46,9 +46,9 @@ export interface MemorySiteDeps {
 }
 
 /**
- * Próba Memory (krok 195): pusty pokój z ołtarzem i siatką płytek. [E] zamyka kraty, płytki świecą po kolei, a bohater
+ * Próba Memory (krok 195): pusty pokój z ołtarzem i siatką płytek. [E] zamyka kraty, runy na płytkach świecą po kolei, a bohater
  * musi wejść na nie w tej samej kolejności, 2 s na krok; sekwencja rośnie z rundy na rundę. Pomyłka albo spóźnienie to
- * porażenie (75% maks. HP bohatera, który zawinił) i koniec próby bez nagrody; komplet rund — 2 przedmioty i złoto.
+ * porażenie (bohater, który zawinił, zostaje z 25 HP) i koniec próby bez nagrody; komplet rund — 2 przedmioty i złoto.
  * W co-opie płytki są podzielone między bohaterów (szachownica), a bot-partner dostaje drogę omijającą płytki.
  */
 export class MemorySite {
@@ -243,8 +243,8 @@ export class MemorySite {
         const victim = named && party.living.includes(named) ? named : (this.activator && party.living.includes(this.activator) ? this.activator : party.leader);
         if (event.plate !== null) this.view.flash(event.plate, MEMORY_VISUAL.fail, now);
         this.say(event.reason === 'late' ? T.late : T.lost, MEMORY_VISUAL.colors.fail);
-        const damage = trialPenalty(victim.health.max, this.deps.trial);
-        if (victim.takeHit({ damage, knockback: { x: 0, y: 0 } }, now)) this.deps.onPlayerHit(victim);
+        const damage = trialPenalty(victim.health.value, this.deps.trial);
+        if (victim.applyTrialPenalty(damage, now)) this.deps.onPlayerHit(victim);
         effects.floatingText(victim.x, victim.y - 14, T.shock, MEMORY_VISUAL.colors.fail);
         effects.impact(victim.x, victim.y, 16);
         screenFx.shake(scene.cameras.main, MEMORY_VISUAL.shake.fail.ms, MEMORY_VISUAL.shake.fail.intensity, { force: true });
