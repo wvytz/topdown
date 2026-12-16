@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { CRUSHER_VISUAL } from '@/config/crusherConfig';
+import type { DeadlyTrialConfig } from '@/config/deadlyTrialConfig';
+import { DEADLY_TRIAL_VISUAL } from '@/config/deadlyTrialConfig';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import { TILE_SIZE } from '@/config/gameConfig';
 import type { DungeonFloor, Room, TilePoint } from '@/core/dungeonTypes';
@@ -11,24 +13,26 @@ import type { Vector2 } from '@/core/types';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import { findRoomEntrances } from '@/dungeon/arenaGates';
 import { DungeonView } from '@/dungeon/DungeonView';
-import { roomCenterTile } from '@/dungeon/CrusherPlanner';
+import { roomCenterTile } from '@/dungeon/trialRooms';
 import type { CombatEffects } from '@/effects/CombatEffects';
 import { CrusherView } from '@/effects/CrusherView';
 import { screenFx } from '@/effects/ScreenFx';
 import type { Party } from '@/entities/Party';
 import type { Player } from '@/entities/Player';
 import { distance } from '@/systems/CombatMath';
-import type { CrusherConfig, CrusherLayout } from '@/systems/Crusher';
+import type { CrusherAxis, CrusherConfig, CrusherLayout } from '@/systems/Crusher';
 import {
   CrumbleState,
   CrusherPhase,
   CrusherState,
   crumbleState,
-  crushDamage,
+  crusherDims,
   nicheCenters,
   planCrusherLayout,
   resolveSqueeze,
+  toLayoutSpace,
 } from '@/systems/Crusher';
+import { trialPenalty } from '@/systems/DeadlyTrials';
 import { eventGold } from '@/systems/RoomEvents';
 import { UiText, uiText } from '@/ui/UiText';
 
@@ -38,6 +42,10 @@ export interface CrusherSiteDeps {
   readonly floorNumber: number;
   readonly room: Room;
   readonly config: CrusherConfig;
+  /** Wspólne liczby zabójczych prób: kara i nagroda. */
+  readonly trial: DeadlyTrialConfig;
+  /** Oś ruchu ścian: `x` — z lewej i prawej, `y` — z góry i z dołu (krok 195). */
+  readonly axis: CrusherAxis;
   readonly view: DungeonView;
   readonly party: Party;
   readonly effects: CombatEffects;
@@ -73,13 +81,14 @@ export class CrusherSite {
 
   constructor(private readonly deps: CrusherSiteDeps) {
     const { room, config, rng, scene } = deps;
-    this.layout = planCrusherLayout(room.width, room.height, TILE_SIZE, config, rng);
+    const dims = crusherDims(room.width, room.height, deps.axis);
+    this.layout = planCrusherLayout(dims.length, dims.rows, TILE_SIZE, config, rng);
     this.state = new CrusherState(this.layout, config);
     this.origin = { x: room.x * TILE_SIZE, y: room.y * TILE_SIZE };
     this.altarAt = DungeonView.tileToWorldCenter(roomCenterTile(room));
     this.entrances = findRoomEntrances(deps.floor, room);
-    this.view = new CrusherView(scene, this.origin, this.layout, config);
-    this.prompt = uiText(scene, this.altarAt.x, this.altarAt.y - 30, CRUSHER_VISUAL.prompt, { color: CRUSHER_VISUAL.promptColor, align: 'center' })
+    this.view = new CrusherView(scene, this.origin, this.layout, config, deps.axis);
+    this.prompt = uiText(scene, this.altarAt.x, this.altarAt.y - 30, CRUSHER_VISUAL.prompt, { color: DEADLY_TRIAL_VISUAL.prompt, align: 'center' })
       .setOrigin(0.5, 1)
       .setDepth(RENDER_DEPTH.worldText)
       .setVisible(false);
@@ -119,7 +128,8 @@ export class CrusherSite {
     let best: Vector2 | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const center of nicheCenters(this.layout)) {
-      const world = { x: this.origin.x + center.x, y: this.origin.y + center.y };
+      const local = toLayoutSpace(center, this.deps.axis);
+      const world = { x: this.origin.x + local.x, y: this.origin.y + local.y };
       const d = distance(from, world);
       if (d < bestDistance) {
         best = world;
@@ -148,9 +158,11 @@ export class CrusherSite {
 
     const change = this.state.update(now);
     if (change === CrusherPhase.Closing) {
-      screenFx.shake(this.deps.scene.cameras.main, 600, CRUSHER_VISUAL.closeShake.intensity, { force: true });
+      // Ciągłe drżenie przez cały ruch ścian (krok 195), nie jednorazowy wstrząs.
+      screenFx.shake(this.deps.scene.cameras.main, this.layout.closeMs, CRUSHER_VISUAL.moveShake.intensity, { force: true });
       sound.play(SoundCue.GatesSlam, this.altarAt);
     } else if (change === CrusherPhase.Hold) {
+      this.view.slam(now, this.state.travel(now));
       screenFx.shake(this.deps.scene.cameras.main, CRUSHER_VISUAL.closeShake.ms, CRUSHER_VISUAL.closeShake.intensity * 1.6, { force: true });
       this.deps.effects.impact(this.altarAt.x, this.altarAt.y, TILE_SIZE * 0.8);
       sound.play(SoundCue.GatesSlam, this.altarAt);
@@ -186,7 +198,7 @@ export class CrusherSite {
     effects.impact(this.altarAt.x, this.altarAt.y, TILE_SIZE * 0.5);
     sound.play(SoundCue.GatesSlam, this.altarAt);
     this.lastRumbleAt = now;
-    diag.note('crusher-start', { floor: this.deps.floorNumber, niches: this.layout.niches.length, widthTiles: this.layout.widthTiles });
+    diag.note('crusher-start', { floor: this.deps.floorNumber, axis: this.deps.axis, niches: this.layout.niches.length, widthTiles: this.layout.widthTiles });
   }
 
   /** Chwila skruszenia tłoka luki — odłamki i dźwięk, raz na tłok. */
@@ -199,8 +211,9 @@ export class CrusherSite {
         if (crumbleState(this.layout, niche.row, side, elapsed, this.deps.config) !== CrumbleState.Crumbled) continue;
         this.crumbled.add(key);
         this.view.burst(now, niche.row, side, travel);
-        const x = this.origin.x + (side === 'left' ? travel : this.layout.widthTiles * TILE_SIZE - travel);
-        sound.play(SoundCue.LurkBurst, { x: Math.min(Math.max(x, this.origin.x), this.origin.x + this.layout.widthTiles * TILE_SIZE), y: this.origin.y + niche.row * TILE_SIZE });
+        const along = side === 'left' ? travel : this.layout.widthTiles * TILE_SIZE - travel;
+        const at = toLayoutSpace({ x: Math.min(Math.max(along, 0), this.layout.widthTiles * TILE_SIZE), y: niche.row * TILE_SIZE }, this.deps.axis);
+        sound.play(SoundCue.LurkBurst, { x: this.origin.x + at.x, y: this.origin.y + at.y });
       }
     }
   }
@@ -208,25 +221,29 @@ export class CrusherSite {
   /** Każdy żywy bohater w pokoju względem tłoków: odepchnięcie albo zgniecenie. */
   private squeezeParty(now: number, travel: number): void {
     const { config } = this.deps;
-    const width = this.layout.widthTiles * TILE_SIZE;
-    const height = this.layout.heightTiles * TILE_SIZE;
+    const { axis } = this.deps;
+    // Rozmiar pokoju w świecie (układ jest transponowany przy osi `y`).
+    const width = (axis === 'x' ? this.layout.widthTiles : this.layout.heightTiles) * TILE_SIZE;
+    const height = (axis === 'x' ? this.layout.heightTiles : this.layout.widthTiles) * TILE_SIZE;
     for (const hero of this.deps.party.living) {
       const body = hero.body as Phaser.Physics.Arcade.Body;
       const center = body.center;
       const local = { x: center.x - this.origin.x, y: center.y - this.origin.y };
       // Poza pokojem (korytarz, partner jeszcze w drodze) — ściany go nie dotyczą.
       if (local.x < -TILE_SIZE || local.x > width + TILE_SIZE || local.y < -TILE_SIZE || local.y > height + TILE_SIZE) continue;
-      const result = resolveSqueeze(this.layout, travel, local, config.halfBody);
+      const result = resolveSqueeze(this.layout, travel, toLayoutSpace(local, axis), config.halfBody);
       if (result.kind === 'free') continue;
+      // Wynik w układzie ruchu ścian — z powrotem na współrzędne świata pokoju.
+      const back = toLayoutSpace(result, axis);
       // `body.reset` ustawia pozycję i poprzednią pozycję (bez skoku w postUpdate), ale zeruje prędkość — a fizyka liczy
       // ruch przed aktualizacją sceny, więc wyzerowana prędkość odbierała ruch co drugą klatkę i bohater przyklejał się
       // do ściany. Dlatego prędkość przywracamy.
       const { x: vx, y: vy } = body.velocity;
-      body.reset(hero.x + (result.x - local.x), hero.y + (result.y - local.y));
+      body.reset(hero.x + (back.x - local.x), hero.y + (back.y - local.y));
       body.setVelocity(vx, vy);
       if (result.kind !== 'crushed') continue;
-      const damage = crushDamage(hero.health.max, config);
-      if (hero.takeHit({ damage, knockback: { x: 0, y: 0 } }, now)) this.deps.onPlayerHit(hero);
+      const damage = trialPenalty(hero.health.value, this.deps.trial);
+      if (hero.applyTrialPenalty(damage, now)) this.deps.onPlayerHit(hero);
       this.deps.effects.floatingText(hero.x, hero.y - 14, CRUSHER_VISUAL.crushedText, CRUSHER_VISUAL.crushedColor);
       this.deps.effects.impact(hero.x, hero.y, 16);
       sound.play(SoundCue.GatesSlam, hero);
@@ -240,13 +257,13 @@ export class CrusherSite {
 
   /** Ściany cofnięte: nagroda z ołtarza, ołtarz staje się ruiną. */
   private finish(): void {
-    const { rng, floorNumber, config } = this.deps;
+    const { rng, floorNumber, trial } = this.deps;
     this.view.clearWalls();
     this.view.drawAltar(this.altarAt, 0, 0, true);
     const owner = this.activator ?? this.deps.party.leader;
     const pool = [...this.deps.poolFor(owner)];
-    const drops: LootDrop[] = [{ kind: PickupKind.Gold, amount: eventGold(config.reward, floorNumber) }];
-    for (let i = 0; i < config.rewardItems && pool.length > 0; i++) {
+    const drops: LootDrop[] = [{ kind: PickupKind.Gold, amount: eventGold(trial.reward, floorNumber) }];
+    for (let i = 0; i < trial.rewardItems && pool.length > 0; i++) {
       drops.push({ kind: PickupKind.Item, itemId: pool.splice(rng.int(0, pool.length - 1), 1)[0]!.id });
     }
     this.deps.dropLoot({ x: this.altarAt.x, y: this.altarAt.y + 14 }, drops);

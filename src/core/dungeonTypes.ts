@@ -21,6 +21,14 @@ export enum RoomKind {
   Ambush = 'ambush',
   /** Pokój ołtarza zgniatacza (krok 193): pusty, z ołtarzem; po uruchomieniu kraty i ściany zaczynają się zbliżać. */
   Crusher = 'crusher',
+  /** Pokój próby Memory (krok 195): pusty, z ołtarzem i siatką płytek. */
+  Memory = 'memory',
+  /** Pokój próby Pochodnie (krok 197): pusty, z ołtarzem; po dotknięciu ciemność i pochodnie do zapalenia. */
+  Torches = 'torches',
+  /** Pokój Zalewanej komnaty (krok 197): pusty, z ołtarzem na wyspie; po uruchomieniu woda zalewa podłogę. */
+  Flood = 'flood',
+  /** Pokój próby Wahadeł (krok 199): pusty, z ołtarzem startowym i rzędem pasów z belkami. */
+  Pendulums = 'pendulums',
 }
 
 /** Pozycja w siatce kafelków (nie w pikselach). */

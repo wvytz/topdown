@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/core/random';
 import { CRUSHER_CONFIG as C } from '@/config/crusherConfig';
+import { DEADLY_TRIAL_CONFIG as TRIAL } from '@/config/deadlyTrialConfig';
+import { trialPenalty } from '@/systems/DeadlyTrials';
 import {
   CrumbleState,
+  crusherDims,
+  fitsCrusher,
+  toLayoutSpace,
   CrusherPhase,
   CrusherState,
   crumbleState,
-  crushDamage,
   freeTilesAtEnd,
   nicheCenters,
   nicheRevealMs,
@@ -211,11 +215,51 @@ describe('zgniatanie', () => {
   });
 });
 
-describe('obrażenia zgniecenia', () => {
-  it('dotkliwa: ułamek maksymalnego HP, ale nie mniej niż minimum; z pełnego zdrowia nie zabija', () => {
-    expect(crushDamage(100, C)).toBe(75);
-    expect(crushDamage(20, C)).toBe(C.crush.minDamage);
-    expect(crushDamage(85, C)).toBeLessThan(85);
-    expect(crushDamage(120, C)).toBeLessThan(120);
+describe('kara za zgniecenie', () => {
+  it('zawsze zostawia 25 HP: odbiera różnicę, nigdy nie leczy i nie zabija', () => {
+    expect(trialPenalty(100, TRIAL)).toBe(75);
+    expect(trialPenalty(85, TRIAL)).toBe(60);
+    expect(trialPenalty(26, TRIAL)).toBe(1);
+    expect(trialPenalty(25, TRIAL)).toBe(0);
+    expect(trialPenalty(10, TRIAL)).toBe(0);
+    for (const hp of [1, 10, 25, 60, 100, 140]) expect(hp - trialPenalty(hp, TRIAL)).toBe(Math.min(hp, TRIAL.penalty.leaveHp));
+  });
+});
+
+describe('oś ruchu ścian (krok 195)', () => {
+  it('pokój pasuje do osi, gdy ma dość długi bok wzdłuż ruchu i dość wierszy w poprzek', () => {
+    expect(fitsCrusher(6, 5, C, 'x')).toBe(true);
+    expect(fitsCrusher(6, 5, C, 'y')).toBe(false);
+    expect(fitsCrusher(5, 6, C, 'y')).toBe(true);
+    expect(fitsCrusher(5, 6, C, 'x')).toBe(false);
+    expect(fitsCrusher(9, 9, C, 'x')).toBe(true);
+    expect(fitsCrusher(9, 9, C, 'y')).toBe(true);
+    expect(fitsCrusher(9, 9, { ...C, enabled: false }, 'x')).toBe(false);
+  });
+
+  it('wymiary układu: pionowo długość to wysokość pokoju, a wierszy tyle, ile kafli szerokości', () => {
+    expect(crusherDims(8, 6, 'x')).toEqual({ length: 8, rows: 6 });
+    expect(crusherDims(8, 6, 'y')).toEqual({ length: 6, rows: 8 });
+  });
+
+  it('transpozycja jest własną odwrotnością', () => {
+    const p = { x: 12, y: 40 };
+    expect(toLayoutSpace(toLayoutSpace(p, 'y'), 'y')).toEqual(p);
+    expect(toLayoutSpace(p, 'x')).toEqual(p);
+    expect(toLayoutSpace(p, 'y')).toEqual({ x: 40, y: 12 });
+  });
+
+  it('układ pionowy to ten sam układ z zamienionymi wymiarami: luki i zwarcie zachowują zasady', () => {
+    for (const [w, h] of [[5, 6], [7, 9], [9, 7]] as const) {
+      for (let seed = 0; seed < 40; seed++) {
+        const dims = crusherDims(w, h, 'y');
+        const layout = planCrusherLayout(dims.length, dims.rows, TILE, C, createRng(seed));
+        expect(layout.widthTiles).toBe(h);
+        expect(layout.heightTiles).toBe(w);
+        const free = freeTilesAtEnd(layout);
+        expect(free).toBeGreaterThanOrEqual(C.niches.totalTiles.min);
+        expect(free).toBeLessThanOrEqual(C.niches.totalTiles.max);
+      }
+    }
   });
 });
