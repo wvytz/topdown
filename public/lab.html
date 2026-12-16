@@ -38,6 +38,11 @@
 <script>
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …]]
   const EXPERIMENTS = [
+    ['Wahadła (krok 199)', 'Zabójcza próba rytmu: [E] przy ołtarzu z czaszką zamyka kraty, a w poprzek pokoju kołyszą się belki (wahadła i kosy) na trzech pasach — trzeba przejść na drugi koniec, do zielonego cokołu. Czerwone strefy i pulsujące pasy pokazują rytm, każde skrajne wychylenie belki „tyka”; tempo rośnie z 3,0 do 1,75 s na wahnięcie. Trafienie = zostaje 25 HP i koniec próby bez nagrody; meta — 2 przedmioty i złoto. W co-opie płytki na podłodze wstrzymują belkę pasa na 2 s (stań na niej, a partner przejdzie); bot-partner przechodzi pasy sam.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&pendulums=1'],
+      ['piętro 3 (pokój pionowy)', './?hero={hero}&floor=3&seed=3&pendulums=1'],
+      ['z botem (płytki w co-opie)', './?hero={hero}&floor=2&seed=7&pendulums=1&bot=1'],
+    ]],
     ['Ołtarz zgniatacza — poziomy (krok 195)', 'Zabójcza próba: ściany jadą z góry i z dołu zamiast z boków. Ta sama zasada: [E] zamyka kraty, stare mury kruszą się w luki (4–6 wolnych płytek), kto nie stoi w luce, zostaje z 25 HP i ląduje w luce. Ściany jadą coraz szybciej (ok. 6 s), z czół i sufitu sypie się tynk. Nagroda: 2 przedmioty i dużo złota.', [
       ['piętro 2, poziomy', './?hero={hero}&floor=2&seed=7&crusher=v'],
       ['piętro 2, z botem', './?hero={hero}&floor=2&seed=7&crusher=v&bot=1'],
@@ -58,12 +63,12 @@
       ['piętro 3', './?hero={hero}&floor=3&seed=3&torches=1'],
       ['z botem (co-op, dwie barwy)', './?hero={hero}&floor=2&seed=7&torches=1&bot=1'],
     ]],
-    ['Zalewana komnata (krok 197)', 'Zabójcza próba wody: [E] przy ołtarzu na kamiennej wyspie w narożniku zamyka kraty, trucizna zalewa podłogę od muru do środka i zostają same wyspy. Po zalaniu wynurza się przełącznik w przeciwległym narożniku — trzeba tam dojść przeskokami dashem (przerwa 1 kafel). Każda wyspa kruszy się po jednym użyciu (pęka na ostatnią sekundę), startowa po ok. 4,6 s. Stanie w wodzie to porażka: zostaje 25 HP i koniec próby bez nagrody; przełącznik daje 2 przedmioty i złoto. W co-opie porażka jednego kończy próbę dla obu, a bot-partner skacze po wyspach sam.', [
+    ['Zalewana komnata (krok 198)', 'Zabójcza próba wody: [E] przy ołtarzu na kamiennej wyspie w narożniku zamyka kraty, trucizna zalewa podłogę od muru do środka i zostają same wyspy. Po zalaniu wynurza się przełącznik w przeciwległym narożniku — trzeba tam dojść przeskokami dashem (przerwa 1 kafel). Każda wyspa kruszy się po jednym użyciu (pęka na ostatnią sekundę), startowa po ok. 4,6 s. Stanie w wodzie to porażka: zostaje 25 HP i koniec próby bez nagrody; przełącznik daje 2 przedmioty i złoto. W co-opie porażka jednego kończy próbę dla obu, a bot-partner skacze po wyspach sam.', [
       ['piętro 2', './?hero={hero}&floor=2&seed=7&flood=1'],
       ['piętro 3', './?hero={hero}&floor=3&seed=3&flood=1'],
       ['z botem (co-op)', './?hero={hero}&floor=2&seed=7&flood=1&bot=1'],
     ]],
-    ['Zabójcze próby — losowo (krok 195)', 'Kategoria: czerwona czaszka, najwyżej jedna na piętro, zawsze z wyboru gracza. Ten link losuje dowolną próbę (ołtarz zgniatacza w obu kierunkach, Memory albo Pochodnie) na każdym piętrze z pasującym pokojem.', [
+    ['Zabójcze próby — losowo (krok 195)', 'Kategoria: czerwona czaszka, najwyżej jedna na piętro, zawsze z wyboru gracza. Ten link losuje dowolną próbę (ołtarz zgniatacza w obu kierunkach, Memory, Pochodnie, Zalewana komnata albo Wahadła) na każdym piętrze z pasującym pokojem.', [
       ['piętro 2', './?hero={hero}&floor=2&seed=7&trial=1'],
       ['piętro 5', './?hero={hero}&floor=5&seed=11&trial=1'],
     ]],

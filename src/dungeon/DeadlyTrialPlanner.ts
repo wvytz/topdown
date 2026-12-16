@@ -10,6 +10,9 @@ import type { FloodConfig } from '@/systems/Flood';
 import { fitsFlood } from '@/systems/Flood';
 import type { MemoryConfig } from '@/systems/Memory';
 import { fitsMemory } from '@/systems/Memory';
+import type { PendulumConfig } from '@/systems/Pendulums';
+import { fitsPendulums } from '@/systems/Pendulums';
+import { TILE_SIZE } from '@/config/gameConfig';
 import type { TrialForce } from '@/systems/DeadlyTrials';
 import { ALL_TRIAL_KINDS, DeadlyTrialKind, forceAllows, isCrusherKind, rollTrialOrder, trialChance } from '@/systems/DeadlyTrials';
 import { isDeadEndRoom } from '@/dungeon/arenaGates';
@@ -30,11 +33,13 @@ export interface TrialConfigs {
   readonly memory: MemoryConfig;
   readonly light: LightTrialConfig;
   readonly flood: FloodConfig;
+  readonly pendulums: PendulumConfig;
 }
 
 export function roomKindOf(kind: DeadlyTrialKind): RoomKind {
   if (kind === DeadlyTrialKind.Torches) return RoomKind.Torches;
   if (kind === DeadlyTrialKind.Flood) return RoomKind.Flood;
+  if (kind === DeadlyTrialKind.Pendulums) return RoomKind.Pendulums;
   return isCrusherKind(kind) ? RoomKind.Crusher : RoomKind.Memory;
 }
 
@@ -51,6 +56,8 @@ export function fitsTrial(room: Room, kind: DeadlyTrialKind, configs: TrialConfi
       return fitsLightTrial(room.width, room.height, configs.light);
     case DeadlyTrialKind.Flood:
       return fitsFlood(room.width, room.height, configs.flood);
+    case DeadlyTrialKind.Pendulums:
+      return fitsPendulums(room.width, room.height, configs.pendulums, TILE_SIZE);
   }
 }
 

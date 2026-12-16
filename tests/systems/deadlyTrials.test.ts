@@ -57,10 +57,13 @@ describe('zasady kategorii zabójczych prób (kroki 194–195)', () => {
     expect(forceAllows(DeadlyTrialKind.Torches, DeadlyTrialKind.Torches)).toBe(true);
     expect(forceAllows('crusher', DeadlyTrialKind.Torches)).toBe(false);
     expect(isCrusherKind(DeadlyTrialKind.Torches)).toBe(false);
+    expect(forceAllows(DeadlyTrialKind.Pendulums, DeadlyTrialKind.Pendulums)).toBe(true);
+    expect(forceAllows('crusher', DeadlyTrialKind.Pendulums)).toBe(false);
   });
 
   it('konfiguracje prób są spójne', () => {
     expect(CRUSHER_CONFIG.enabled).toBe(true);
     expect(MEMORY_CONFIG.timing.stepWindowMs).toBe(2000);
+    expect(ALL_TRIAL_KINDS).toContain(DeadlyTrialKind.Pendulums);
   });
 });

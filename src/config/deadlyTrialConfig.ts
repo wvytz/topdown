@@ -18,7 +18,7 @@ export interface DeadlyTrialConfig {
   /** Szansa na próbę na piętrze (indeks = piętro − 1, dalej ostatnia). Piętro 1 — 0 (nauka). */
   readonly chanceByFloor: readonly number[];
   /** Waga losowania rodzaju próby; ołtarz zgniatacza ma dwa kierunki, więc razem waży tyle, co Memory. */
-  readonly weights: { readonly crusherHorizontal: number; readonly crusherVertical: number; readonly memory: number; readonly torches: number; readonly flood: number };
+  readonly weights: { readonly crusherHorizontal: number; readonly crusherVertical: number; readonly memory: number; readonly torches: number; readonly flood: number; readonly pendulums: number };
   /** Kara za porażkę: bohater zostaje z tyloma HP (nie leczy — kto ma mniej, zostaje przy swoich). */
   readonly penalty: { readonly leaveHp: number };
   /** Ile różnych przedmiotów daje próba. */
@@ -30,7 +30,7 @@ export interface DeadlyTrialConfig {
 export const DEADLY_TRIAL_CONFIG: DeadlyTrialConfig = {
   enabled: true,
   chanceByFloor: [0, 0.3, 0.3, 0.35, 0.35, 0.35, 0.35],
-  weights: { crusherHorizontal: 1, crusherVertical: 1, memory: 2, torches: 2, flood: 2 },
+  weights: { crusherHorizontal: 1, crusherVertical: 1, memory: 2, torches: 2, flood: 2, pendulums: 2 },
   penalty: { leaveHp: 25 },
   rewardItems: 2,
   reward: { base: 70, perFloor: 15 },

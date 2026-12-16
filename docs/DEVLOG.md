@@ -6847,6 +6847,26 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=1` — bot przeskakuje po wyspach i dotyka przełącznika (wygrana, kraty się otwierają); `?floor=3&seed=3&flood=1` bez ruchu — wyspa startowa się wali, bohater zostaje z 25 HP.
 
+## Krok 199 — Wahadła: zabójcza próba rytmu (laboratorium; numer 199 — trzy równoległe wątki miały 197; kolejność scalenia: Pochodnie 197, Zalewana komnata 198, Wahadła 199) `#decyzja` `#smiertelne-proby` `#wahadla`
+
+**Skąd:** koordynator zaproponował trzy kolejne zabójcze próby (Pochodnie, Zalewana komnata, Wahadła); właściciel 16.12.2026: „bierzemy wszystkie trzy. Przypomnę, że drugi akt ma być trudniejszy i usłany pułapkami”. Ten krok to próba nr 3 — Wahadła (pozostałe dwie powstają w osobnych wątkach; wspólne pliki, czyli `DeadlyTrialKind`, `RoomKind`, planer i `GameScene`, zmieniłem minimalnie).
+
+**Co weszło:**
+- **Próba:** `DeadlyTrialKind.Pendulums` / `RoomKind.Pendulums`, wymuszenie `?pendulums=1`, losowanie z wagą 2 (razem ze zgniataczem 2 i Memory 2). Pasuje pokój o dłuższym boku ≥ 9 kafli i krótszym ≥ 5 (to ok. połowa zwykłych pokoi); dłuższy bok to oś drogi, więc działa poziomo i pionowo, a koniec startowy jest po stronie wejść do pokoju.
+- **Przebieg:** [E] przy ołtarzu startowym zamyka kraty, 1,8 s wstępu (drżenie, belki się „rozkręcają”), potem 3 pasy co 64 px w poprzek drogi. Na każdym pasie kołysze się belka (parzyste pasy: **wahadło**, nieparzyste: **kosa**, dłuższa, z hakiem) od ściany do ściany; pośrodku zostaje przy ścianie co najmniej 38 px wolnej posadzki. Kto stoi w belce (ciało = promień 7 px), przegrywa: zostaje z 25 HP (wspólna kara kategorii, `applyTrialPenalty`), kraty otwierają się po 1,7 s, bez nagrody. Meta za ostatnim pasem (zielony cokół): 2 przedmioty i złoto jak w pozostałych próbach.
+- **Narastający rytm:** okres wahnięcia spada z 3,0 s do 1,75 s przez 24 s od startu (`tempo` w `config/pendulumConfig.ts`); fazy pasów to losowa kolejność `0, ½, ¼, ¾` z seeda, więc okna otwierają się w różnych momentach. Sygnalizacja: **dźwięk** — „tyk” na pasie w każdym skrajnym wychyleniu (dwa razy na okres, z miejsca pasa), **obraz** — czerwona strefa na podłodze pod belką i pasy, które pulsują z prędkością belki i błyskają przy „tyku”; szyny zawieszenia z uchwytami przy ścianach.
+- **Co-op:** na podłodze w środku odstępu przed każdym pasem jest płytka wstrzymania. Kto na niej stoi, zatrzymuje belkę tego pasa w miejscu (wstrzymana belka robi się jasnoniebieska) na najwyżej 2 s; potem płytka się blokuje i ładuje (łuk wokół płytki), działa znowu po naładowaniu do 1 s. Partner musi przejść, więc stojący na płytce sam przechodzi dopiero po zejściu z niej. Próbę wygrywają dopiero wszyscy żywi bohaterowie na mecie (powalony nie blokuje).
+- **Bot-partner:** przechodzi próbę sam (`PendulumSite.refugeFor` → `pendulumBotTarget`): idzie po krawędzi pokoju, staje tuż przed pasem i rusza, gdy belka nie dosięgnie go w żadnym możliwym czasie przejścia (okno liczone dla chodu 140–260 px/s). Nie używa płytek wstrzymania.
+- **Wydajność i klatki:** belki liczone w podkrokach po 16 ms, żeby wolna klatka nie przeskoczyła stojącego bohatera; zegar belek idzie razem z zegarem gry (ucięcie dopiero przy przerwie > 250 ms).
+
+**Decyzje (bez pytania):** (1) zamiast jednego „długiego wahadła na pas” belka jest zamachem w poprzek pasa (od ściany do ściany), bo w widoku z góry tylko tak okno przejścia jest czytelne; (2) trafienie kończy próbę natychmiast jak pomyłka w Memory (bez drugiej szansy); (3) dash nie daje nietykalności w belce — pomaga tylko szybkością; (4) pasy są po 3 (pokój ma maks. 10 kafli); przy dłuższych pokojach w przyszłości do 4 (`lanes.max`).
+
+**Testy:** `tests/systems/pendulums.test.ts` (układ i wymiary, obie osie i odwrócenie, fazy z seeda, płytki co-op, trafienia, przebieg próby i wygrana w co-opie, wstrzymanie i ładowanie płytek, bot przechodzi wszystkie pokoje/seedy/prędkości także przy wolnych klatkach 50 ms, w końcowym tempie przy ścianie jest okno ≥ 2× dłuższe niż przejście), `tests/dungeon/DeadlyTrialPlanner.test.ts`, `tests/systems/deadlyTrials.test.ts`, `tests/systems/startOverrides.pendulums.test.ts`. `npm run build` zielony.
+
+**Weryfikacja w grze (Chromium bez GPU):** `?hero=barbarian&floor=2&seed=7&pendulums=1&bot=1` — bot (Czarodziejka) przechodzi 3 pasy 5/5 razy, po przeniesieniu lidera na metę 110 złota i 2 przedmioty, kraty w górę; `?hero=archer&floor=3&seed=3&pendulums=1` — pokój pionowy (oś y), wejście w belkę → 85 → 25 HP, kraty otwierają się, bez błędów w konsoli. Pierwsza wersja bota ginęła na ostatnim pasie przy wolnych klatkach (zatrzymywał się za miejscem oczekiwania, w strefie ostrzegawczej) — poprawione (cofa się na miejsce oczekiwania) i objęte testem klatek 50 ms.
+
+**Czeka na ocenę:** tempo (3,0 → 1,75 s) i czas narastania, szerokość okna przy ścianie, czytelność czerwonych pasów w ciemnych piętrach, wygląd belki (rysowana w kodzie), hak kosy, wymiana płytek wstrzymania (2 s) w co-opie, czy 3 pasy wystarczą.
+
 ## Znane ograniczenia i backlog
 
 Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w „Archiwum backlogu” na końcu pliku.

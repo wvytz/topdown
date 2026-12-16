@@ -7,6 +7,7 @@ import { DEADLY_TRIAL_CONFIG } from '@/config/deadlyTrialConfig';
 import { LIGHT_TRIAL_CONFIG } from '@/config/lightTrialConfig';
 import { FLOOD_CONFIG } from '@/config/floodConfig';
 import { MEMORY_CONFIG } from '@/config/memoryConfig';
+import { PENDULUM_CONFIG } from '@/config/pendulumConfig';
 import { fitsTrial, planDeadlyTrial, roomKindOf } from '@/dungeon/DeadlyTrialPlanner';
 import { planEncounters } from '@/dungeon/EncounterPlanner';
 import { planShrineLocation } from '@/dungeon/ShrinePlanner';
@@ -14,7 +15,7 @@ import { roomContainsTile } from '@/dungeon/rooms';
 import { DeadlyTrialKind } from '@/systems/DeadlyTrials';
 import { sampleFloors } from '../helpers/floors';
 
-const CONFIGS = { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG, light: LIGHT_TRIAL_CONFIG, flood: FLOOD_CONFIG };
+const CONFIGS = { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG, light: LIGHT_TRIAL_CONFIG, flood: FLOOD_CONFIG, pendulums: PENDULUM_CONFIG };
 
 describe('pokój zabójczej próby (kroki 193, 195)', () => {
   it('pasujący zwykły pokój; potem bez wrogów i kapliczki, ołtarz na środku; rodzaj pokoju zgodny z próbą', () => {
@@ -64,6 +65,8 @@ describe('pokój zabójczej próby (kroki 193, 195)', () => {
       expect(fitsTrial(room, DeadlyTrialKind.Torches, CONFIGS)).toBe(true);
     }
     expect(torches).toBeGreaterThan(0);
+  });
+
   it('Zalewana komnata: wymuszona ma pokój RoomKind.Flood mieszczący siatkę wysp', () => {
     let flood = 0;
     for (const [i, floor] of sampleFloors([2, 3, 4], 40).entries()) {
@@ -75,6 +78,22 @@ describe('pokój zabójczej próby (kroki 193, 195)', () => {
       expect(fitsTrial(plan.floor.rooms[plan.roomId]!, DeadlyTrialKind.Flood, CONFIGS)).toBe(true);
     }
     expect(flood).toBeGreaterThan(0);
+  });
+
+  it('Wahadła: wymuszone dają tylko pokój o długości co najmniej 9 kafli i rodzaj pokoju Pendulums', () => {
+    let planned = 0;
+    for (const [i, floor] of sampleFloors([2, 3, 4], 30).entries()) {
+      const plan = planDeadlyTrial(floor, 3, CONFIGS, createRng(i), DeadlyTrialKind.Pendulums);
+      if (!plan) continue;
+      planned++;
+      const room = plan.floor.rooms[plan.roomId]!;
+      expect(plan.kind).toBe(DeadlyTrialKind.Pendulums);
+      expect(room.kind).toBe(RoomKind.Pendulums);
+      expect(Math.max(room.width, room.height)).toBeGreaterThanOrEqual(9);
+      expect(Math.min(room.width, room.height)).toBeGreaterThanOrEqual(5);
+      expect(roomKindOf(plan.kind)).toBe(RoomKind.Pendulums);
+    }
+    expect(planned).toBeGreaterThan(10);
   });
 
   it('bez wymuszenia decyduje szansa wg piętra, deterministycznie; piętro 1 i wyłącznik gaszą próbę', () => {

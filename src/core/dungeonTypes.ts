@@ -27,6 +27,8 @@ export enum RoomKind {
   Torches = 'torches',
   /** Pokój Zalewanej komnaty (krok 197): pusty, z ołtarzem na wyspie; po uruchomieniu woda zalewa podłogę. */
   Flood = 'flood',
+  /** Pokój próby Wahadeł (krok 199): pusty, z ołtarzem startowym i rzędem pasów z belkami. */
+  Pendulums = 'pendulums',
 }
 
 /** Pozycja w siatce kafelków (nie w pikselach). */
