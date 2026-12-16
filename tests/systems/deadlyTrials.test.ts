@@ -42,9 +42,10 @@ describe('zasady kategorii zabójczych prób (kroki 194–195)', () => {
     expect(rollTrialOrder(T, createRng(3), [DeadlyTrialKind.Memory])).toEqual([DeadlyTrialKind.Memory]);
     let memoryFirst = 0;
     for (let seed = 0; seed < 400; seed++) if (rollTrialOrder(T, createRng(seed))[0] === DeadlyTrialKind.Memory) memoryFirst++;
-    // Waga Memory 2 z 4: około połowy.
-    expect(memoryFirst).toBeGreaterThan(140);
-    expect(memoryFirst).toBeLessThan(260);
+    // Udział Memory = jego waga z sumy wag (rzut 400 razy, tolerancja ±10 punktów procentowych).
+    const share = T.weights.memory / (T.weights.crusherHorizontal + T.weights.crusherVertical + T.weights.memory + T.weights.flood);
+    expect(memoryFirst).toBeGreaterThan(400 * (share - 0.1));
+    expect(memoryFirst).toBeLessThan(400 * (share + 0.1));
     expect(rollTrialOrder({ ...T, weights: { ...T.weights, memory: 0 } }, createRng(1))).not.toContain(DeadlyTrialKind.Memory);
   });
 

@@ -12,12 +12,14 @@ export enum DeadlyTrialKind {
   CrusherVertical = 'crusher-v',
   /** Płytki do zapamiętania i przejścia w kolejności. */
   Memory = 'memory',
+  /** Zalewana komnata: woda przybiera, trzeba dashem przeskakiwać z wyspy na wyspę do przełącznika. */
+  Flood = 'flood',
 }
 
 /** Wymuszenie próby z adresu: konkretna, „crusher” (dowolny kierunek) albo „any” (dowolna). */
 export type TrialForce = DeadlyTrialKind | 'crusher' | 'any';
 
-export const ALL_TRIAL_KINDS: readonly DeadlyTrialKind[] = [DeadlyTrialKind.CrusherHorizontal, DeadlyTrialKind.CrusherVertical, DeadlyTrialKind.Memory];
+export const ALL_TRIAL_KINDS: readonly DeadlyTrialKind[] = [DeadlyTrialKind.CrusherHorizontal, DeadlyTrialKind.CrusherVertical, DeadlyTrialKind.Memory, DeadlyTrialKind.Flood];
 
 export function isCrusherKind(kind: DeadlyTrialKind): boolean {
   return kind === DeadlyTrialKind.CrusherHorizontal || kind === DeadlyTrialKind.CrusherVertical;
@@ -47,6 +49,8 @@ function weightOf(config: DeadlyTrialConfig, kind: DeadlyTrialKind): number {
       return config.weights.crusherVertical;
     case DeadlyTrialKind.Memory:
       return config.weights.memory;
+    case DeadlyTrialKind.Flood:
+      return config.weights.flood;
   }
 }
 

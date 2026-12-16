@@ -23,6 +23,8 @@ export enum RoomKind {
   Crusher = 'crusher',
   /** Pokój próby Memory (krok 195): pusty, z ołtarzem i siatką płytek. */
   Memory = 'memory',
+  /** Pokój Zalewanej komnaty (krok 197): pusty, z ołtarzem na wyspie; po uruchomieniu woda zalewa podłogę. */
+  Flood = 'flood',
 }
 
 /** Pozycja w siatce kafelków (nie w pikselach). */

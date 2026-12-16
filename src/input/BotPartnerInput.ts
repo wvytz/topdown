@@ -4,7 +4,7 @@ import type { HeroKit } from '@/core/heroTypes';
 import type { Vector2 } from '@/core/types';
 import type { Player, PlayerActions } from '@/entities/Player';
 import type { PlayerInput, PlayerInputContext } from '@/input/playerInput';
-import { PartnerBotBrain, type BotDecision, type BotTarget, type BotThreat } from '@/ai/PartnerBotBrain';
+import { PartnerBotBrain, type BotDecision, type BotRefuge, type BotTarget, type BotThreat } from '@/ai/PartnerBotBrain';
 import { nextWaypoint } from '@/ai/botPath';
 import { hasLineOfSight } from '@/dungeon/lineOfSight';
 import { PARTNER_BOT_CONFIG } from '@/config/partnerBotConfig';
@@ -23,7 +23,7 @@ export interface BotPartnerDeps {
   /** Czerwone pasy ataku kary (krok U11b). */
   readonly threats?: () => readonly BotThreat[];
   /** Luka w ścianach zgniatacza, do której bot ma uciec (krok 193); null — ściany nie jadą. */
-  readonly refuge?: (from: Vector2) => Vector2 | null;
+  readonly refuge?: (from: Vector2) => BotRefuge | null;
   /** Pozycje walczących bossów (krok U9a) — te cele bot goni po całej arenie. */
   readonly bosses?: () => readonly Vector2[];
 }
