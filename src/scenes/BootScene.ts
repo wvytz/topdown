@@ -9,6 +9,7 @@ import { BIOMES } from '@/config/biomeConfig';
 import { TILE_SIZE } from '@/config/gameConfig';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import { registerTorchAnimation } from '@/world/Torches';
+import { missingAssets, missingAssetsMessage, retryUrl, type RequiredAsset } from '@/core/assetRetry';
 import { PROJECTILE_RADIUS } from '@/config/combatConfig';
 import { newRun } from '@/systems/RunState';
 import { parseStartOverrides } from '@/systems/startOverrides';
@@ -27,7 +28,12 @@ export const BOOT_START_DATA_KEY = 'bootStartData';
  * Ładuje arkusze sprite'ów i kafli, generuje placeholderowe tekstury (geometria) i przechodzi do gry.
  * Uruchamia ją SplashScene; jeśli ekran startowy jeszcze trwa, BootScene zostawia mu dane startu.
  */
+/** Ile razy ponawiamy pobranie arkuszy kafli, zanim zgłosimy błąd (zepsuty cache / chwilowa awaria sieci). */
+const TILESET_RETRIES = 2;
+
 export class BootScene extends Phaser.Scene {
+  private tilesetAttempt = 0;
+
   constructor() {
     super(SceneKey.Boot);
   }
@@ -50,7 +56,45 @@ export class BootScene extends Phaser.Scene {
     }
   }
 
+  /** Arkusze kafli (PNG, klatki, JSON) wymagane do startu — bez nich nie ruszy żadne piętro. */
+  private requiredTilesetAssets(): RequiredAsset[] {
+    return Object.values(BIOMES).flatMap(({ tileset }) => [
+      { kind: 'json' as const, key: tileset.jsonKey, url: tileset.jsonUrl },
+      { kind: 'image' as const, key: tileset.imageKey, url: tileset.imageUrl },
+      { kind: 'spritesheet' as const, key: tileset.sheetKey, url: tileset.imageUrl },
+    ]);
+  }
+
   create(): void {
+    // Phaser kończy ładowanie także po nieudanym pobraniu pliku; bez arkusza kafli pierwsza pochodnia
+    // wyrzucała „can't access property groups, e is undefined” (zgłoszenie 16.12). Ponawiamy, potem komunikat.
+    const missing = missingAssets(this.requiredTilesetAssets(), (asset) =>
+      asset.kind === 'json' ? this.cache.json.exists(asset.key) : this.textures.exists(asset.key),
+    );
+    if (missing.length > 0) {
+      diag.note('tileset-missing', { attempt: this.tilesetAttempt, missing: missing.map((m) => m.key).join(',') }, 'warn', 'Brak arkusza kafli po załadowaniu');
+      if (this.tilesetAttempt < TILESET_RETRIES) {
+        this.tilesetAttempt += 1;
+        this.retryAssets(missing);
+        return;
+      }
+      throw new Error(missingAssetsMessage(missing));
+    }
+    this.bootGame();
+  }
+
+  private retryAssets(missing: readonly RequiredAsset[]): void {
+    const url = (asset: RequiredAsset) => retryUrl(asset.url, this.tilesetAttempt);
+    for (const asset of missing) {
+      if (asset.kind === 'json') this.load.json(asset.key, url(asset));
+      else if (asset.kind === 'image') this.load.image(asset.key, url(asset));
+      else this.load.spritesheet(asset.key, url(asset), { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
+    }
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => this.create());
+    this.load.start();
+  }
+
+  private bootGame(): void {
     registerSpriteAnimations(this);
     registerLootAnimations(this);
     registerSpiderVaultAnimations(this);
