@@ -4,6 +4,8 @@ import type { Rng } from '@/core/random';
 import type { DeadlyTrialConfig } from '@/config/deadlyTrialConfig';
 import type { CrusherConfig } from '@/systems/Crusher';
 import { fitsCrusher } from '@/systems/Crusher';
+import type { LightTrialConfig } from '@/systems/LightTrial';
+import { fitsLightTrial } from '@/systems/LightTrial';
 import type { MemoryConfig } from '@/systems/Memory';
 import { fitsMemory } from '@/systems/Memory';
 import type { TrialForce } from '@/systems/DeadlyTrials';
@@ -24,9 +26,11 @@ export interface TrialConfigs {
   readonly trial: DeadlyTrialConfig;
   readonly crusher: CrusherConfig;
   readonly memory: MemoryConfig;
+  readonly light: LightTrialConfig;
 }
 
 export function roomKindOf(kind: DeadlyTrialKind): RoomKind {
+  if (kind === DeadlyTrialKind.Torches) return RoomKind.Torches;
   return isCrusherKind(kind) ? RoomKind.Crusher : RoomKind.Memory;
 }
 
@@ -39,6 +43,8 @@ export function fitsTrial(room: Room, kind: DeadlyTrialKind, configs: TrialConfi
       return fitsCrusher(room.width, room.height, configs.crusher, 'y');
     case DeadlyTrialKind.Memory:
       return fitsMemory(room.width, room.height, configs.memory);
+    case DeadlyTrialKind.Torches:
+      return fitsLightTrial(room.width, room.height, configs.light);
   }
 }
 

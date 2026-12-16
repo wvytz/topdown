@@ -4,6 +4,7 @@ import { createRng } from '@/core/random';
 import { CRUSHER_CONFIG } from '@/config/crusherConfig';
 import { getEncounterConfigForFloor } from '@/config/combatConfig';
 import { DEADLY_TRIAL_CONFIG } from '@/config/deadlyTrialConfig';
+import { LIGHT_TRIAL_CONFIG } from '@/config/lightTrialConfig';
 import { MEMORY_CONFIG } from '@/config/memoryConfig';
 import { fitsTrial, planDeadlyTrial, roomKindOf } from '@/dungeon/DeadlyTrialPlanner';
 import { planEncounters } from '@/dungeon/EncounterPlanner';
@@ -12,7 +13,7 @@ import { roomContainsTile } from '@/dungeon/rooms';
 import { DeadlyTrialKind } from '@/systems/DeadlyTrials';
 import { sampleFloors } from '../helpers/floors';
 
-const CONFIGS = { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG };
+const CONFIGS = { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG, light: LIGHT_TRIAL_CONFIG };
 
 describe('pokój zabójczej próby (kroki 193, 195)', () => {
   it('pasujący zwykły pokój; potem bez wrogów i kapliczki, ołtarz na środku; rodzaj pokoju zgodny z próbą', () => {
@@ -47,6 +48,21 @@ describe('pokój zabójczej próby (kroki 193, 195)', () => {
       if (c) expect([DeadlyTrialKind.CrusherHorizontal, DeadlyTrialKind.CrusherVertical]).toContain(c.kind);
     }
     expect(memory).toBeGreaterThan(0);
+  });
+
+  it('próba Pochodnie: pokój o rodzaju Torches, pasuje do próby, wymuszenie daje tylko ją', () => {
+    let torches = 0;
+    for (const [i, floor] of sampleFloors([2, 3, 4], 30).entries()) {
+      const plan = planDeadlyTrial(floor, 3, CONFIGS, createRng(i), DeadlyTrialKind.Torches);
+      if (!plan) continue;
+      torches++;
+      expect(plan.kind).toBe(DeadlyTrialKind.Torches);
+      const room = plan.floor.rooms[plan.roomId]!;
+      expect(room.kind).toBe(RoomKind.Torches);
+      expect(roomKindOf(DeadlyTrialKind.Torches)).toBe(RoomKind.Torches);
+      expect(fitsTrial(room, DeadlyTrialKind.Torches, CONFIGS)).toBe(true);
+    }
+    expect(torches).toBeGreaterThan(0);
   });
 
   it('bez wymuszenia decyduje szansa wg piętra, deterministycznie; piętro 1 i wyłącznik gaszą próbę', () => {

@@ -42,9 +42,9 @@ describe('zasady kategorii zabójczych prób (kroki 194–195)', () => {
     expect(rollTrialOrder(T, createRng(3), [DeadlyTrialKind.Memory])).toEqual([DeadlyTrialKind.Memory]);
     let memoryFirst = 0;
     for (let seed = 0; seed < 400; seed++) if (rollTrialOrder(T, createRng(seed))[0] === DeadlyTrialKind.Memory) memoryFirst++;
-    // Waga Memory 2 z 4: około połowy.
-    expect(memoryFirst).toBeGreaterThan(140);
-    expect(memoryFirst).toBeLessThan(260);
+    // Udział Memory wynika z wag (2 z sumy wszystkich prób): ±70 z 400 losowań.
+    const share = T.weights.memory / Object.values(T.weights).reduce((a, b) => a + b, 0);
+    expect(Math.abs(memoryFirst - 400 * share)).toBeLessThan(70);
     expect(rollTrialOrder({ ...T, weights: { ...T.weights, memory: 0 } }, createRng(1))).not.toContain(DeadlyTrialKind.Memory);
   });
 
@@ -54,6 +54,9 @@ describe('zasady kategorii zabójczych prób (kroki 194–195)', () => {
     expect(forceAllows('crusher', DeadlyTrialKind.Memory)).toBe(false);
     expect(forceAllows(DeadlyTrialKind.CrusherHorizontal, DeadlyTrialKind.CrusherVertical)).toBe(false);
     expect(isCrusherKind(DeadlyTrialKind.Memory)).toBe(false);
+    expect(forceAllows(DeadlyTrialKind.Torches, DeadlyTrialKind.Torches)).toBe(true);
+    expect(forceAllows('crusher', DeadlyTrialKind.Torches)).toBe(false);
+    expect(isCrusherKind(DeadlyTrialKind.Torches)).toBe(false);
   });
 
   it('konfiguracje prób są spójne', () => {

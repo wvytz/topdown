@@ -23,6 +23,8 @@ export enum RoomKind {
   Crusher = 'crusher',
   /** Pokój próby Memory (krok 195): pusty, z ołtarzem i siatką płytek. */
   Memory = 'memory',
+  /** Pokój próby Pochodnie (krok 197): pusty, z ołtarzem; po dotknięciu ciemność i pochodnie do zapalenia. */
+  Torches = 'torches',
 }
 
 /** Pozycja w siatce kafelków (nie w pikselach). */

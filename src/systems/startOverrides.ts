@@ -21,7 +21,7 @@ export interface StartOverrides {
   readonly cursedChest?: boolean;
   /**
    * Zabójcza próba na każdym piętrze, które ma pasujący pokój (kroki 193, 195): `?crusher=1` (ołtarz zgniatacza, dowolny
-   * kierunek), `?crusher=h` (ściany z boków), `?crusher=v` (z góry i z dołu), `?memory=1` (Memory), `?trial=1` (dowolna).
+   * kierunek), `?crusher=h` (ściany z boków), `?crusher=v` (z góry i z dołu), `?memory=1` (Memory), `?torches=1` (Pochodnie), `?trial=1` (dowolna).
    */
   readonly trial?: TrialForce;
   /** true, gdy adres zmienił piętro, seed albo zasady (np. `?wagi=`) — wynik runu nie jest zapisywany. */
@@ -34,6 +34,7 @@ function parseTrial(params: URLSearchParams): TrialForce | undefined {
   if (crusher === 'v') return DeadlyTrialKind.CrusherVertical;
   if (crusher === '1') return 'crusher';
   if (params.get('memory') === '1') return DeadlyTrialKind.Memory;
+  if (params.get('torches') === '1') return DeadlyTrialKind.Torches;
   if (params.get('trial') === '1') return 'any';
   return undefined;
 }

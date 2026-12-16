@@ -6808,6 +6808,28 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Weryfikacja w grze:** `?floor=2&seed=7&memory=1&bot=1` — runy świecą pojedynczo, bot zalicza swoje płytki bez pomyłek; `?crusher=h|v` — zgniecenie 100 → 25 HP, tynk i drżenie widoczne w ruchu ścian.
 
+## Krok 197 — Trzecia zabójcza próba: Pochodnie (próba światła; laboratorium) `#decyzja` `#smiertelne-proby` `#pochodnie`
+
+**Skąd:** propozycja nr 1 z listy trzech kolejnych prób; właściciel 16.12.2026: „bierzemy wszystkie trzy. Przypomnę, że drugi akt ma być trudniejszy i usłany pułapkami”. Dwa pozostałe pomysły (Zalewana komnata, Wahadła) robią równolegle inne wątki, więc ten wpis dotyka wspólnych plików minimalnie (enum rodzajów, waga, planer, adres). Praca na linii `lab` (PR do `lab`, wdrożenie na `/topdown/lab/`); do `main` tylko za zgodą. **Numer kroku:** inne wątki mogły wziąć ten sam numer — przy scalaniu DEVLOG przenumerować.
+
+**Co weszło:**
+- **Zasada próby:** [E] przy ołtarzu zamyka kraty, pokój tonie w ciemności (1,8 s), a wzdłuż ścian stoi 6–8 zgaszonych pochodni (parzyście, równo na obwodzie, z dala od wejść). Bohater niesie iskrę — wystarczy podejść do pochodni (zasięg 20 px, bez przycisku). **Trzeba, żeby paliły się wszystkie naraz**, zanim minie 20 s od startu zegara.
+- **Gaśnięcie od najdalszej:** zapalona pochodnia pali się ograniczony czas i gaśnie; pochodnie dalej od ołtarza palą się krócej (−250 ms na kafel względem najbliższej). Czas palenia wynika z szacunku okrążenia (`idealTourMs`: zachłanna trasa od ołtarza po wszystkich pochodniach w tempie 170 px/s) × 1,6 — w pokoju 9×8 to okrążenie ok. 1,5 s, a palenie ok. 2,4 s, więc trzeba biec po obwodzie, ścinać rogi i najlepiej dashować. Płonącej pochodni nie da się „dolać”, zgasłą można zapalić od nowa (stąd 20 s na kilka podejść). Zapalenie następuje przy **wejściu** w zasięg iskry, więc stanie obok nie zapala w kółko.
+- **Co-op (własna wariacja):** każdy bohater niesie iskrę swojej barwy (niebieska i pomarańczowa), pochodnie mają te dwie barwy na przemian, a pochodnię zapala tylko ten, kogo jest barwa (powalony partner → zapala każdy). Barwy leżą na przemian, więc każdy obchodzi cały obwód (co drugą pochodnię) — czas palenia zostaje taki sam (`burn.coopScale` 1). Porażka obciąża tego, kto zostawił więcej zgaszonych pochodni swojej barwy (remis i solo — aktywującego).
+- **Wygląd:** mrok to osobna warstwa tylko nad pokojem (`effects/LightTrialView.ts`, z kręgami światła bohaterów i palących się pochodni, które maleją wraz z paliwem); płomienie i iskry leżą nad mrokiem; zgaszone pochodnie mają tlący się pierścień, żeby dało się je znaleźć w ciemności; ostatnie 28% paliwa płomień miga. Rysowane w kodzie (jak zgniatacz i Memory). Pasek czasu pod ołtarzem i licznik „5/8” nad nim.
+- **Kategoria:** `DeadlyTrialKind.Torches`, `RoomKind.Torches` (pusty pokój z ołtarzem, planery wrogów i kapliczek go pomijają), waga 2 (jak Memory), kara ze wspólnego configu — porażka zostawia 25 HP, nagroda 2 przedmioty i złoto. Nic nowego w zasadach kategorii.
+- **Bot-partner:** zapala najbliższą zgaszoną pochodnię swojej barwy; gdy wypaliła się pod nim, odchodzi za zasięg iskry i wraca; poza pokojem wraca do gracza jak zawsze (`LightTrialSite.refugeFor`).
+- **Adres:** `?torches=1` wymusza próbę (`?trial=1` losuje dowolną z czterech).
+- Pliki: `systems/LightTrial.ts` (czysta logika), `config/lightTrialConfig.ts` (wszystkie liczby), `world/LightTrialSite.ts`, `effects/LightTrialView.ts`.
+
+**Decyzje (bez pytania):** „gaszą się od najdalszej” — rozumiem jako krótszy czas palenia pochodni dalej od ołtarza (przy tej samej chwili zapalenia najdalsza gaśnie pierwsza); „wszystkie w ok. 20 s” — jako wszystkie naraz w oknie 20 s; porażka tylko przez upływ czasu (nie przez pierwsze zgaśnięcie), żeby można było poprawiać.
+
+**Testy:** `tests/systems/lightTrial.test.ts` (układ: parzysta liczba, obwód, wejścia wolne, determinizm; czasy palenia: dalsze gasną wcześniej, okrążenie mieści się w paleniu z zapasem poniżej 2×; przebieg: wygrana, zbyt wolne okrążenie, brak „dolewania”, porażka po 20 s, co-op: kolor i wina), rozszerzone `deadlyTrials.test.ts` i `DeadlyTrialPlanner.test.ts`. `npm run build` zielony.
+
+**Weryfikacja w grze:** `?hero=barbarian&floor=2&seed=7&torches=1` — ciemność, tlące się pierścienie, okrążenie teleportem → „ZALICZONE!”; bez ruchu po 20 s: 100 → 25 HP i kraty w górę; z `&bot=1`: bot zapala swoje pochodnie (poza pokojem sam wraca do gracza), wygrana we dwoje.
+
+**Do oceny:** czas palenia (zapas okrążenia 1,6×), jasność mroku i widoczność zgaszonych pochodni, czy 20 s to dość na poprawki, czy w co-opie podział na barwy jest czytelny.
+
 ## Znane ograniczenia i backlog
 
 Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w „Archiwum backlogu” na końcu pliku.
@@ -6829,6 +6851,7 @@ Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w
 - **U5 postacie — zrobione (kroki U5a–U5b, czeka na ocenę):** bezruch, trafienie, dash i śmierć wszystkich trzech bohaterów, akcent barwy barbarzyńcy, Totem z generatora, znaczniki P1/P2 w co-opie. Do oceny: czy ciała po śmierci i oddech w bezruchu „siedzą”.
 - **U6 bossowie — zrobione (krok U6):** karta wejścia, kreski faz na pasku HP, śmierć Pożeracza i Palacza, błysk pazurów Matki Pająków, rekwizyty aren 6–7 z `tools/arena_props.py` (czeka na ocenę). Do rozważenia: osobny okrzyk/efekt w świecie przy zmianie fazy u bossów bez ryku.
 - **U7 interfejs — zrobione (krok U7):** pikselowy krój na wszystkich ekranach, nowy HUD, karty w ramkach z rombami postępu, pauza/menu/wybór/minimapa w jednym stylu, „Moje przedmioty” i podpis runu na ekranie końca (czeka na ocenę). Do rozważenia: ikony przemian z generatora łupów zamiast samej ramki.
+- **Pochodnie (krok 197, laboratorium)** `#pochodnie`: czeka na ocenę — czas palenia, jasność mroku, czytelność barw w co-opie.
 - **Ołtarz zgniatacza (krok 193)** `#oltarz-zgniatacza`: czeka na ocenę — tempo, czytelność luk, kara, wygląd (rysowane w kodzie; ewentualny generator w `tools/`). Zgniatacz poziomy — krok 195 (laboratorium). Pomysł na później: wariant z wrogami w pokoju.
 - **U8 rozgrywka — zrobione (kroki U8a–U8g, czeka na ocenę):** wydarzenia w pokojach (pochodnia, sakiewka, ciemny pokój), przeklęta skrzynia, Rozdeptanie, skok pajączka, pomiar botem (`docs/balance/U8e-2026-11-14.md`; propozycje liczb czekają na zgodę), złapanie Uciekiniera, własni wrogowie Lustrzanej komnaty i Bocianiego Ogrodu (U8g: polerka, spryskiwacz, wiadro z pianą, Odbicie; strach na wróble, sowa, ropucha, Cierniak — weszli do `main` w kroku 189).
 - **U9 platformy — zrobione (kroki U9a–U9d):** U9a (bot goni bossa, wybiera przemianę, „Graj z botem” w menu), U9b (zmiana imienia w pauzie, filtr wulgaryzmów), U9c (usuwanie zapisów i wybór piętra dotykiem, podpowiedzi zależne od urządzenia), U9d (dźwięki ciężkiego zamachu, skoku pajączka i Rozdeptania) — etap zrobiony, czeka na ocenę.
