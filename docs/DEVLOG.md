@@ -6829,6 +6829,23 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 **Weryfikacja w grze:** `?hero=barbarian&floor=2&seed=7&torches=1` — ciemność, tlące się pierścienie, okrążenie teleportem → „ZALICZONE!”; bez ruchu po 20 s: 100 → 25 HP i kraty w górę; z `&bot=1`: bot zapala swoje pochodnie (poza pokojem sam wraca do gracza), wygrana we dwoje.
 
 **Do oceny:** czas palenia (zapas okrążenia 1,6×), jasność mroku i widoczność zgaszonych pochodni, czy 20 s to dość na poprawki, czy w co-opie podział na barwy jest czytelny.
+## Krok 198 — Zalewana komnata: próba wody (zabójcza próba, laboratorium) `#decyzja` `#smiertelne-proby` `#zalewana-komnata`
+
+**Skąd:** propozycja nr 2 z trzech nowych zabójczych prób (koordynator 16.12.2026); właściciel: „bierzemy wszystkie trzy” i przypomniał, że **drugi akt ma być trudniejszy i usłany pułapkami** — wodę warto potem przenieść do Aktu II. Dwie pozostałe próby (Pochodnie, Wahadła) robią równolegle inne wątki, więc zmiany we wspólnych plikach są minimalne.
+
+**Jak to działa:** pusty pokój z ołtarzem-czaszką na kamiennej wyspie w jednym z narożników siatki wysp (kamienne płyty 2×2 kafle, przerwa 1 kafel — dash ma ok. 2 kafli). [E] zamyka kraty (1,8 s drżenia), potem trujący szlam zalewa podłogę **od muru do środka** (pierścień co 0,52 s). Po zalaniu wynurza się **przełącznik** w przeciwległym narożniku (do tego czasu jest pod wodą — nie da się go zająć wcześniej). Trzeba dojść do niego **przeskokami dashem z wyspy na wyspę**; każda wyspa **kruszy się po jednym użyciu** (2,7 s po pierwszym kroku, pęka na ostatnią sekundę), a startowa po 4,6 s od początku przybierania. Kto stoi w wodzie (poza dashem) dłużej niż 0,16 s, ponosi karę całej kategorii (zostaje 25 HP), próba kończy się bez nagrody i woda opada. Dotknięcie wynurzonego przełącznika = wygrana: 2 przedmioty i złoto z wspólnego configu.
+
+**Układ (`planFloodLayout`):** siatka do 3×3 wysp; start i przełącznik w przeciwległych narożnikach, więc trasa ma zawsze ≥ 2 przeskoki; reszta wysp losowa (60%), każda osiągalna ze startu — ślepe zaułki robią z trasy zagadkę (kruszą się po użyciu). Pokój co najmniej 8×5 albo 5×8 (`fitsFlood`).
+
+**Co-op i bot:** wygrywa pierwszy, kto dotknie przełącznika; porażka któregokolwiek bohatera kończy próbę dla obu, a karę dostaje winny. **Bot-partner** skacze sam: `planFloodHop` (czysta logika) wybiera najkrótszą trasę po stojących wyspach, staje w miejscu, z którego lądowanie wypada w głębi następnej wyspy, i dashuje. W mózgu bota `refuge` może teraz nieść znacznik `dash` (`BotRefuge`), a do odnowienia dasha bot stoi (`refugeDashCooldownMs` 760 ms — odnowienie bota z walki to 1200 ms, za wolno na przeskoki).
+
+**Pliki:** `config/floodConfig.ts` (wszystkie liczby i napisy), `systems/Flood.ts` (układ, stan, plan bota), `world/FloodSite.ts`, `effects/FloodView.ts` (woda, płyty, pęknięcia, dźwignia — rysowane w kodzie), `?flood=1`. Wspólne punkty z innymi próbami: `DeadlyTrialKind.Flood`, `RoomKind.Flood`, waga `flood` w `DEADLY_TRIAL_CONFIG`, `TrialConfigs.flood`, `setupTrial` i `refuge` w `GameScene`, kraty w `FloorDressing`, `?flood=1` w `startOverrides` — przy scalaniu z Pochodniami i Wahadłami to ostatnie miejsca do ręcznego zszycia, numer kroku też.
+
+**Decyzje (bez pytania):** przełącznik zalany do końca przybierania (inaczej dałoby się czekać na nim od początku); kara i nagroda bez zmian względem kategorii; wyspy 2×2 z przerwą 1 kafel, bo dash ma stałą długość (przedmioty zmieniają tylko jego odnowienie).
+
+**Testy:** `tests/systems/flood.test.ts` — dopasowanie pokoju, układ (wyspy w pokoju, przerwy, ≥ 2 przeskoki, osiągalność, deterministyczność), fazy i czasy, zwłoka w wodzie, kruszenie, wygrana, **symulacja bota na 7 rozmiarach pokoi × 80 seedów** (też z dashem 77 px Czarodziejki), plus planer próby (`DeadlyTrialPlanner.test.ts`). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=1` — bot przeskakuje po wyspach i dotyka przełącznika (wygrana, kraty się otwierają); `?floor=3&seed=3&flood=1` bez ruchu — wyspa startowa się wali, bohater zostaje z 25 HP.
 
 ## Znane ograniczenia i backlog
 

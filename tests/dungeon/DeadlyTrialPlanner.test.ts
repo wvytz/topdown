@@ -5,6 +5,7 @@ import { CRUSHER_CONFIG } from '@/config/crusherConfig';
 import { getEncounterConfigForFloor } from '@/config/combatConfig';
 import { DEADLY_TRIAL_CONFIG } from '@/config/deadlyTrialConfig';
 import { LIGHT_TRIAL_CONFIG } from '@/config/lightTrialConfig';
+import { FLOOD_CONFIG } from '@/config/floodConfig';
 import { MEMORY_CONFIG } from '@/config/memoryConfig';
 import { fitsTrial, planDeadlyTrial, roomKindOf } from '@/dungeon/DeadlyTrialPlanner';
 import { planEncounters } from '@/dungeon/EncounterPlanner';
@@ -13,7 +14,7 @@ import { roomContainsTile } from '@/dungeon/rooms';
 import { DeadlyTrialKind } from '@/systems/DeadlyTrials';
 import { sampleFloors } from '../helpers/floors';
 
-const CONFIGS = { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG, light: LIGHT_TRIAL_CONFIG };
+const CONFIGS = { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG, light: LIGHT_TRIAL_CONFIG, flood: FLOOD_CONFIG };
 
 describe('pokój zabójczej próby (kroki 193, 195)', () => {
   it('pasujący zwykły pokój; potem bez wrogów i kapliczki, ołtarz na środku; rodzaj pokoju zgodny z próbą', () => {
@@ -63,6 +64,17 @@ describe('pokój zabójczej próby (kroki 193, 195)', () => {
       expect(fitsTrial(room, DeadlyTrialKind.Torches, CONFIGS)).toBe(true);
     }
     expect(torches).toBeGreaterThan(0);
+  it('Zalewana komnata: wymuszona ma pokój RoomKind.Flood mieszczący siatkę wysp', () => {
+    let flood = 0;
+    for (const [i, floor] of sampleFloors([2, 3, 4], 40).entries()) {
+      const plan = planDeadlyTrial(floor, 3, CONFIGS, createRng(i), DeadlyTrialKind.Flood);
+      if (!plan) continue;
+      flood++;
+      expect(plan.kind).toBe(DeadlyTrialKind.Flood);
+      expect(plan.floor.rooms[plan.roomId]!.kind).toBe(RoomKind.Flood);
+      expect(fitsTrial(plan.floor.rooms[plan.roomId]!, DeadlyTrialKind.Flood, CONFIGS)).toBe(true);
+    }
+    expect(flood).toBeGreaterThan(0);
   });
 
   it('bez wymuszenia decyduje szansa wg piętra, deterministycznie; piętro 1 i wyłącznik gaszą próbę', () => {

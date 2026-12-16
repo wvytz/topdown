@@ -31,6 +31,9 @@ export interface BotThreat {
   readonly halfWidth: number;
 }
 
+/** Miejsce, do którego bot ma iść w próbie (luka zgniatacza, kafel Memory, wyspa Zalewanej komnaty); `dash` — przeskocz dashem. */
+export type BotRefuge = Vector2 & { readonly dash?: boolean };
+
 export interface BotWorld {
   readonly now: number;
   readonly self: {
@@ -53,7 +56,7 @@ export interface BotWorld {
   /** Ataki kary wymierzone teraz w drużynę (krok U11b); brak — bez uników. */
   readonly threats?: readonly BotThreat[];
   /** Luka w ścianach ołtarza zgniatacza (krok 193): punkt schronienia, gdy ściany się zbliżają; brak — null. */
-  readonly refuge?: Vector2 | null;
+  readonly refuge?: BotRefuge | null;
 }
 
 /** Akcje bohatera — ten sam kształt co `PlayerActions` gracza. */
@@ -134,8 +137,13 @@ export class PartnerBotBrain {
       // Ściany ołtarza zgniatacza jadą (krok 193): bot chowa się w luce i tam stoi — nic nie walczy w tym pokoju.
       this.route = null;
       const gap = dist(here, world.refuge);
-      const move = gap > 6 ? towards(here, world.refuge) : ZERO;
-      return { actions: { ...this.idle(here), move, aim: world.refuge }, mode: 'shelter', warp: null };
+      // Zalewana komnata (krok 197): schronienie może kazać przeskoczyć dashem na następną wyspę — do odnowienia dasha bot stoi.
+      const hop = world.refuge.dash === true;
+      const hopReady = now - this.lastDashAt >= this.config.refugeDashCooldownMs;
+      const move = gap > 6 && (!hop || hopReady) ? towards(here, world.refuge) : ZERO;
+      const dash = hop && hopReady && move !== ZERO;
+      if (dash) this.lastDashAt = now;
+      return { actions: { ...this.idle(here), move, dash, aim: world.refuge }, mode: 'shelter', warp: null };
     }
 
     const leaderAt: Vector2 = { x: leader.x, y: leader.y };

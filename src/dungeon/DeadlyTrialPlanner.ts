@@ -6,6 +6,8 @@ import type { CrusherConfig } from '@/systems/Crusher';
 import { fitsCrusher } from '@/systems/Crusher';
 import type { LightTrialConfig } from '@/systems/LightTrial';
 import { fitsLightTrial } from '@/systems/LightTrial';
+import type { FloodConfig } from '@/systems/Flood';
+import { fitsFlood } from '@/systems/Flood';
 import type { MemoryConfig } from '@/systems/Memory';
 import { fitsMemory } from '@/systems/Memory';
 import type { TrialForce } from '@/systems/DeadlyTrials';
@@ -27,10 +29,12 @@ export interface TrialConfigs {
   readonly crusher: CrusherConfig;
   readonly memory: MemoryConfig;
   readonly light: LightTrialConfig;
+  readonly flood: FloodConfig;
 }
 
 export function roomKindOf(kind: DeadlyTrialKind): RoomKind {
   if (kind === DeadlyTrialKind.Torches) return RoomKind.Torches;
+  if (kind === DeadlyTrialKind.Flood) return RoomKind.Flood;
   return isCrusherKind(kind) ? RoomKind.Crusher : RoomKind.Memory;
 }
 
@@ -45,6 +49,8 @@ export function fitsTrial(room: Room, kind: DeadlyTrialKind, configs: TrialConfi
       return fitsMemory(room.width, room.height, configs.memory);
     case DeadlyTrialKind.Torches:
       return fitsLightTrial(room.width, room.height, configs.light);
+    case DeadlyTrialKind.Flood:
+      return fitsFlood(room.width, room.height, configs.flood);
   }
 }
 

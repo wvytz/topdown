@@ -25,6 +25,8 @@ export enum RoomKind {
   Memory = 'memory',
   /** Pokój próby Pochodnie (krok 197): pusty, z ołtarzem; po dotknięciu ciemność i pochodnie do zapalenia. */
   Torches = 'torches',
+  /** Pokój Zalewanej komnaty (krok 197): pusty, z ołtarzem na wyspie; po uruchomieniu woda zalewa podłogę. */
+  Flood = 'flood',
 }
 
 /** Pozycja w siatce kafelków (nie w pikselach). */

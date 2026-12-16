@@ -43,6 +43,8 @@ export const PARTNER_BOT_CONFIG = {
   dodgeMarginPx: 14,
   /** Najkrótszy odstęp między dashami bota (ms). */
   dashCooldownMs: 1200,
+  /** Odstęp między dashami bota w próbach, w których dash to przeskok (Zalewana komnata, krok 197) — jak odnowienie dasha bohatera (ms). */
+  refugeDashCooldownMs: 760,
   /** Teleport do gracza: dalej niż tyle (px)… */
   warpDistancePx: 230,
   /** … przez tyle ms bez przerwy (np. utknął za kratą albo rogiem). */
