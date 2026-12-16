@@ -42,9 +42,9 @@ describe('zasady kategorii zabójczych prób (kroki 194–195)', () => {
     expect(rollTrialOrder(T, createRng(3), [DeadlyTrialKind.Memory])).toEqual([DeadlyTrialKind.Memory]);
     let memoryFirst = 0;
     for (let seed = 0; seed < 400; seed++) if (rollTrialOrder(T, createRng(seed))[0] === DeadlyTrialKind.Memory) memoryFirst++;
-    // Waga Memory 2 z 4: około połowy.
-    expect(memoryFirst).toBeGreaterThan(140);
-    expect(memoryFirst).toBeLessThan(260);
+    // Waga Memory 2 z 6 (zgniatacz 1 + 1, Wahadła 2): około jednej trzeciej.
+    expect(memoryFirst).toBeGreaterThan(95);
+    expect(memoryFirst).toBeLessThan(180);
     expect(rollTrialOrder({ ...T, weights: { ...T.weights, memory: 0 } }, createRng(1))).not.toContain(DeadlyTrialKind.Memory);
   });
 
@@ -54,10 +54,13 @@ describe('zasady kategorii zabójczych prób (kroki 194–195)', () => {
     expect(forceAllows('crusher', DeadlyTrialKind.Memory)).toBe(false);
     expect(forceAllows(DeadlyTrialKind.CrusherHorizontal, DeadlyTrialKind.CrusherVertical)).toBe(false);
     expect(isCrusherKind(DeadlyTrialKind.Memory)).toBe(false);
+    expect(forceAllows(DeadlyTrialKind.Pendulums, DeadlyTrialKind.Pendulums)).toBe(true);
+    expect(forceAllows('crusher', DeadlyTrialKind.Pendulums)).toBe(false);
   });
 
   it('konfiguracje prób są spójne', () => {
     expect(CRUSHER_CONFIG.enabled).toBe(true);
     expect(MEMORY_CONFIG.timing.stepWindowMs).toBe(2000);
+    expect(ALL_TRIAL_KINDS).toContain(DeadlyTrialKind.Pendulums);
   });
 });

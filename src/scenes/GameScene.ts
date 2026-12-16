@@ -105,9 +105,11 @@ import { CursedChestSite } from '@/world/CursedChestSite';
 import { CRUSHER_CONFIG } from '@/config/crusherConfig';
 import { DEADLY_TRIAL_CONFIG } from '@/config/deadlyTrialConfig';
 import { MEMORY_CONFIG } from '@/config/memoryConfig';
+import { PENDULUM_CONFIG } from '@/config/pendulumConfig';
 import { planDeadlyTrial } from '@/dungeon/DeadlyTrialPlanner';
 import { CrusherSite } from '@/world/CrusherSite';
 import { MemorySite } from '@/world/MemorySite';
+import { PendulumSite } from '@/world/PendulumSite';
 import { DeadlyTrialKind } from '@/systems/DeadlyTrials';
 import { BossEncounter } from '@/combat/BossEncounter';
 import { duetForFloor } from '@/systems/BossDuet';
@@ -276,6 +278,7 @@ const AMBUSH_SEED_SALT = 0xa3b1;
 const CRUSHER_ROOM_SEED_SALT = 0xc7a0;
 const CRUSHER_SEED_SALT = 0xc7a1;
 const MEMORY_SEED_SALT = 0xc7a2;
+const PENDULUM_SEED_SALT = 0xc7b3;
 const DART_SEED_SALT = 0xda27;
 const BREAKABLE_SEED_SALT = 0xb7ea;
 const AMBIENT_SEED_SALT = 0x11fe;
@@ -402,6 +405,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Zabójcza próba piętra (kroki 193, 195): ołtarz zgniatacza albo Memory; null — brak albo areny bossów. */
   private crusher: CrusherSite | null = null;
   private memory: MemorySite | null = null;
+  private pendulums: PendulumSite | null = null;
   private trialRoomId: number | null = null;
   private trialKind: DeadlyTrialKind | null = null;
   private arenaGates!: ArenaGates;
@@ -468,6 +472,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.cursedChest = null;
     this.crusher = null;
     this.memory = null;
+    this.pendulums = null;
     this.trialRoomId = null;
     this.trialKind = null;
     this.floorNumber = data.floor;
@@ -540,7 +545,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       const trialPlan = planDeadlyTrial(
         this.dungeon,
         this.floorNumber,
-        { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG },
+        { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG, pendulums: PENDULUM_CONFIG },
         createRng(deriveSeed(this.dungeon.seed, CRUSHER_ROOM_SEED_SALT)),
         parseStartOverrides(window.location.search).trial ?? null,
       );
@@ -830,6 +835,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.cursedChest?.update(time, interactOf);
     this.crusher?.update(time, interactOf);
     this.memory?.update(time, interactOf);
+    this.pendulums?.update(time, interactOf);
     this.updateRevives(time);
 
     // Co-op: run trwa, dopóki stoi choć jeden bohater (powalonego wskrzesza partner).
@@ -857,7 +863,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       enemiesAlive: ready ? this.enemies.aliveCount : 0,
       stairsUnlocked: this.stairsUnlocked,
       onStairs: this.onStairs,
-      canInteract: ready && !this.player.isDead && (this.onStairs || (this.shrine?.canOffer ?? false) || (this.cursedChest?.canOpen ?? false) || (this.crusher?.canActivate ?? false) || (this.memory?.canActivate ?? false)),
+      canInteract: ready && !this.player.isDead && (this.onStairs || (this.shrine?.canOffer ?? false) || (this.cursedChest?.canOpen ?? false) || (this.crusher?.canActivate ?? false) || (this.memory?.canActivate ?? false) || (this.pendulums?.canActivate ?? false)),
       isPlayerDead: ready && this.party.isDown,
       minimap: ready ? this.minimapData() : null,
       boss: ready ? this.bossFight.getStatus() : null,
@@ -933,7 +939,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         rooms: this.dungeon.rooms,
         shrine: this.shrine?.markerTile ?? null,
         ambushRoomId: this.ambush && !this.ambush.cleared ? this.ambushRoomId : null,
-        trialRoomId: this.crusher?.markerPending || this.memory?.markerPending ? this.trialRoomId : null,
+        trialRoomId: this.crusher?.markerPending || this.memory?.markerPending || this.pendulums?.markerPending ? this.trialRoomId : null,
         elites: [...this.enemies.living].filter((e) => isElite(e.definition)).map((e) => DungeonView.worldToTile(e.x, e.y)),
       }),
     };
@@ -961,7 +967,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       threats: () => this.punish?.threats() ?? [],
       // Kroki 193, 195: gdy ściany ołtarza zgniatacza jadą, bot chowa się w najbliższej luce; w próbie Memory idzie
       // po kaflach omijających płytki do swojej płytki albo stoi.
-      refuge: (from) => this.crusher?.refugeFor(from) ?? this.memory?.refugeFor(from) ?? null,
+      refuge: (from) => this.crusher?.refugeFor(from) ?? this.memory?.refugeFor(from) ?? this.pendulums?.refugeFor(from) ?? null,
       // Krok U9a: bossa bot goni po całej arenie.
       bosses: () => this.bossFight.fightingPositions,
     });
@@ -1448,6 +1454,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
       dropLoot: (at: Vector2, drops: readonly LootDrop[]) => this.loot.spawn(at, drops),
       onPlayerHit: () => this.effects.playerHit(),
     };
+    if (this.trialKind === DeadlyTrialKind.Pendulums) {
+      this.pendulums = new PendulumSite({ ...common, config: PENDULUM_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, PENDULUM_SEED_SALT)) });
+      return;
+    }
     if (this.trialKind === DeadlyTrialKind.Memory) {
       this.memory = new MemorySite({ ...common, config: MEMORY_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, MEMORY_SEED_SALT)) });
       return;

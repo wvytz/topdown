@@ -6,6 +6,9 @@ import type { CrusherConfig } from '@/systems/Crusher';
 import { fitsCrusher } from '@/systems/Crusher';
 import type { MemoryConfig } from '@/systems/Memory';
 import { fitsMemory } from '@/systems/Memory';
+import type { PendulumConfig } from '@/systems/Pendulums';
+import { fitsPendulums } from '@/systems/Pendulums';
+import { TILE_SIZE } from '@/config/gameConfig';
 import type { TrialForce } from '@/systems/DeadlyTrials';
 import { ALL_TRIAL_KINDS, DeadlyTrialKind, forceAllows, isCrusherKind, rollTrialOrder, trialChance } from '@/systems/DeadlyTrials';
 import { isDeadEndRoom } from '@/dungeon/arenaGates';
@@ -24,9 +27,11 @@ export interface TrialConfigs {
   readonly trial: DeadlyTrialConfig;
   readonly crusher: CrusherConfig;
   readonly memory: MemoryConfig;
+  readonly pendulums: PendulumConfig;
 }
 
 export function roomKindOf(kind: DeadlyTrialKind): RoomKind {
+  if (kind === DeadlyTrialKind.Pendulums) return RoomKind.Pendulums;
   return isCrusherKind(kind) ? RoomKind.Crusher : RoomKind.Memory;
 }
 
@@ -39,6 +44,8 @@ export function fitsTrial(room: Room, kind: DeadlyTrialKind, configs: TrialConfi
       return fitsCrusher(room.width, room.height, configs.crusher, 'y');
     case DeadlyTrialKind.Memory:
       return fitsMemory(room.width, room.height, configs.memory);
+    case DeadlyTrialKind.Pendulums:
+      return fitsPendulums(room.width, room.height, configs.pendulums, TILE_SIZE);
   }
 }
 
