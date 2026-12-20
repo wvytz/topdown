@@ -9,6 +9,8 @@ import {
   planFloodHop,
   planFloodLayout,
   plateAt,
+  roundIntervalMs,
+  roundWarnMs,
   plateCenter,
   sinkOffsets,
   tileRing,
@@ -152,22 +154,36 @@ describe('Zalewana komnata: układ płyt', () => {
     }
   });
 
-  it('kolejność zatonięć: każda płyta raz, ocalała zostaje, pierwsza nie jest startowa, stojące są spójne', () => {
+  it('tury zatonięć: każda płyta raz, ocalała zostaje, pierwsza tura nie ma płyty startowej, stojące są spójne', () => {
     for (const [w, h] of sizes) {
       for (let seed = 1; seed <= 60; seed++) {
         const layout = layoutFor(seed, w, h);
         const all = layout.plates.map((p) => p.id);
+        expect(layout.sinkOrder).toEqual(layout.sinkRounds.flat());
         expect(layout.sinkOrder.length).toBe(all.length - 1);
         expect(new Set(layout.sinkOrder).size).toBe(layout.sinkOrder.length);
         expect(layout.sinkOrder).not.toContain(layout.survivorId);
         expect([...layout.sinkOrder, layout.survivorId].sort((x, y) => x - y)).toEqual(all);
-        expect(layout.sinkOrder[0]).not.toBe(layout.startId);
+        expect(layout.sinkRounds[0]).not.toContain(layout.startId);
         const standing = new Set(all);
-        for (const id of layout.sinkOrder) {
-          standing.delete(id);
+        for (const round of layout.sinkRounds) {
+          for (const id of round) standing.delete(id);
           expect(isConnected(layout, standing)).toBe(true);
+          // Z każdej tonącej płyty jest skok na płytę, która zostaje po całej turze.
+          for (const id of round) expect(layout.links[id]!.some((n) => standing.has(n)), `${w}×${h} seed ${seed}`).toBe(true);
         }
         expect(standing.size).toBe(1);
+      }
+    }
+  });
+
+  it('druga tura to dwie płyty naraz, pozostałe po jednej', () => {
+    for (const [w, h] of sizes) {
+      for (let seed = 1; seed <= 60; seed++) {
+        const rounds = layoutFor(seed, w, h).sinkRounds;
+        expect(rounds[0]!.length).toBe(1);
+        expect(rounds[1]!.length).toBe(2);
+        for (const round of rounds.slice(2)) expect(round.length).toBe(1);
       }
     }
   });
@@ -196,19 +212,22 @@ describe('Zalewana komnata: układ płyt', () => {
 });
 
 describe('Zalewana komnata: czasy zatonięć', () => {
-  it('odstęp maleje o krok, ale nie poniżej minimum', () => {
-    const offsets = sinkOffsets(8, C);
-    const gaps = offsets.map((o, i) => o - (offsets[i - 1] ?? 0));
-    expect(gaps[0]).toBe(C.timing.sinkIntervalMs);
-    expect(gaps[1]).toBe(C.timing.sinkIntervalMs - C.timing.sinkIntervalStepMs);
-    expect(Math.min(...gaps)).toBe(C.timing.sinkIntervalMinMs);
+  it('odstęp między turami maleje o krok do minimum, a od trzeciej tury jest o połowę krótszy', () => {
+    const base = (i: number): number => Math.max(C.timing.sinkIntervalMinMs, C.timing.sinkIntervalMs - i * C.timing.sinkIntervalStepMs);
+    expect(roundIntervalMs(0, C)).toBe(C.timing.sinkIntervalMs);
+    expect(roundIntervalMs(1, C)).toBe(base(1));
+    for (let i = 2; i < 10; i++) expect(roundIntervalMs(i, C)).toBe(Math.round(base(i) * C.rounds.fastFactor));
+    const offsets = sinkOffsets(5, C);
+    expect(offsets.map((o, i) => o - (offsets[i - 1] ?? 0))).toEqual([0, 1, 2, 3, 4].map((i) => roundIntervalMs(i, C)));
   });
 
-  it('zapowiedź jest krótsza niż odstęp: naraz zapowiada się najwyżej jedna płyta, a po zatonięciu jest czas na odnowienie dasha', () => {
-    expect(C.timing.warnMs).toBeLessThan(C.timing.sinkIntervalMinMs);
-    // Po skoku (odnowienie dasha bota 760 ms) następna zapowiedź zaczyna się dopiero po `interval − warn`.
-    expect(C.timing.sinkIntervalMinMs - C.timing.warnMs).toBeGreaterThan(0);
-    expect(C.timing.warnMs).toBeGreaterThan(PARTNER_BOT_CONFIG.refugeDashCooldownMs + 400);
+  it('zapowiedź jest krótsza niż odstęp przed turą i dość długa na reakcję, także w szybkich turach', () => {
+    for (let i = 0; i < 10; i++) {
+      expect(roundWarnMs(i, C)).toBeLessThan(roundIntervalMs(i, C));
+      expect(roundWarnMs(i, C)).toBeGreaterThanOrEqual(700);
+    }
+    expect(roundWarnMs(0, C)).toBe(C.timing.warnMs);
+    expect(roundWarnMs(2, C)).toBe(Math.round(C.timing.warnMs * C.rounds.fastFactor));
   });
 });
 
@@ -259,17 +278,19 @@ describe('Zalewana komnata: przebieg', () => {
     expect(state.tileFlooded(4, 4, t0 + 3 * C.timing.ringMs)).toBe(true);
   });
 
-  it('płyty toną po jednej w ustalonej kolejności, każda najpierw się zapowiada; ocalała nie tonie', () => {
+  it('płyty toną turami w ustalonej kolejności, każda najpierw się zapowiada; ocalała nie tonie', () => {
     const { state, layout } = started();
     state.update(C.timing.windupMs);
-    const offsets = sinkOffsets(layout.sinkOrder.length, C);
+    const offsets = sinkOffsets(layout.sinkRounds.length, C);
     const events: string[] = [];
     for (let now = state.risesAt; now <= state.winAt; now += 20) {
       for (const e of state.update(now)) {
         if (e.kind === 'warn' || e.kind === 'sink') events.push(`${e.kind}:${e.plate}`);
       }
     }
-    expect(events.filter((e) => e.startsWith('sink:')).map((e) => Number(e.split(':')[1]))).toEqual([...layout.sinkOrder]);
+    expect(events.filter((e) => e.startsWith('sink:')).map((e) => Number(e.split(':')[1])).sort((x, y) => x - y)).toEqual([...layout.sinkOrder].sort((x, y) => x - y));
+    // Płyty jednej tury toną w tej samej klatce, a kolejne tury po sobie.
+    for (const [round, ids] of layout.sinkRounds.entries()) for (const id of ids) expect(state.sinkAt(id)).toBe(state.sinkStart + offsets[round]!);
     for (const id of layout.sinkOrder) expect(events.indexOf(`warn:${id}`)).toBeLessThan(events.indexOf(`sink:${id}`));
     expect(events.some((e) => e.endsWith(`:${layout.survivorId}`))).toBe(false);
     const first = layout.sinkOrder[0]!;
@@ -277,7 +298,7 @@ describe('Zalewana komnata: przebieg', () => {
     expect(state.sinkAt(layout.survivorId)).toBe(Number.POSITIVE_INFINITY);
   });
 
-  it('zapowiedź rośnie od 0 do 1 w oknie `warnMs`, a utonięta płyta przestaje być stojąca', () => {
+  it('zapowiedź rośnie od 0 do 1 w oknie tury (w szybkich turach krótszym), a utonięta płyta przestaje być stojąca', () => {
     const { state, layout } = started();
     state.update(C.timing.windupMs);
     const first = layout.sinkOrder[0]!;
@@ -285,6 +306,11 @@ describe('Zalewana komnata: przebieg', () => {
     state.update(state.sinkStart);
     expect(state.warning(first, at - C.timing.warnMs - 1)).toBe(0);
     expect(state.warning(first, at - C.timing.warnMs / 2)).toBeCloseTo(0.5, 5);
+    const fast = layout.sinkRounds[2]![0]!;
+    const fastWarn = roundWarnMs(2, C);
+    expect(state.warnWindow(fast)).toBe(fastWarn);
+    expect(state.warning(fast, state.sinkAt(fast) - fastWarn - 1)).toBe(0);
+    expect(state.warning(fast, state.sinkAt(fast) - fastWarn / 2)).toBeCloseTo(0.5, 5);
     expect(state.standable(first, at - 1)).toBe(true);
     expect(state.standable(first, at)).toBe(false);
     expect(state.warning(layout.survivorId, at)).toBe(0);
@@ -425,5 +451,48 @@ describe('Zalewana komnata: bot-partner', () => {
     state.start(0);
     const hop = planFloodHop(state, C, plateCenter(layout.plates[layout.startId]!), 100);
     expect(hop?.dash).toBe(false);
+  });
+});
+
+/**
+ * Symulacja ludzkiego gracza: czeka na zapowiedź swojej płyty, po czasie reakcji skacze (po odnowieniu dasha) na sąsiednią
+ * płytę, która utonie najpóźniej. Dowodzi, że nawet szybkie tury i dwie płyty naraz da się przejść z realną reakcją.
+ */
+function simulateReactive(seed: number, w: number, h: number, reactionMs: number, cooldownMs: number): boolean {
+  const layout = planFloodLayout(w, h, TILE, C, createRng(seed));
+  const state = new FloodState(layout, C);
+  state.start(0);
+  let at = layout.startId;
+  let lastDash = Number.NEGATIVE_INFINITY;
+  let landedAt = 0;
+  for (let now = 0; now < 90_000; now += 10) {
+    state.update(now);
+    if (state.phase === FloodPhase.Win) return true;
+    if (state.phase === FloodPhase.Fail || state.phase === FloodPhase.Done) return false;
+    if (state.phase !== FloodPhase.Sinking) continue;
+    if (!state.standable(at, now)) return false;
+    if (state.warning(at, now) <= 0) continue;
+    const noticed = Math.max(landedAt, state.sinkAt(at) - state.warnWindow(at));
+    if (now - noticed < reactionMs || now - lastDash < cooldownMs) continue;
+    let best = -1;
+    let bestAt = -1;
+    for (const next of layout.links[at]!) {
+      if (!state.standable(next, now)) continue;
+      if (state.sinkAt(next) > bestAt) {
+        best = next;
+        bestAt = state.sinkAt(next);
+      }
+    }
+    if (best < 0) return false;
+    at = best;
+    lastDash = now;
+    landedAt = now;
+  }
+  return false;
+}
+
+describe('Zalewana komnata: ludzki gracz (reakcja i odnowienie dasha)', () => {
+  it.each([250, 350, 450])('przechodzi próbę z reakcją %i ms i odnowieniem dasha 700 ms we wszystkich pokojach', (reaction) => {
+    for (const [w, h] of sizes) for (let seed = 1; seed <= 80; seed++) expect(simulateReactive(seed, w, h, reaction, 700), `${w}×${h} seed ${seed}`).toBe(true);
   });
 });

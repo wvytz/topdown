@@ -3,7 +3,7 @@ import type { Rng } from '@/core/random';
 /**
  * Zalewana komnata (kroki 198, 204; próba wody; zasady kategorii: `config/deadlyTrialConfig.ts`). Pusty pokój z ołtarzem
  * na jednej z kamiennych płyt wypiętrzonych nad posadzką. [E] zamyka kraty, trucizna zalewa podłogę od muru do środka
- * i zostają same płyty. Potem płyty toną po jednej, w losowej kolejności (każda zapowiada się pęknięciami przed zatonięciem),
+ * i zostają same płyty. Potem płyty toną turami w losowej kolejności (każda zapowiada się pęknięciami przed zatonięciem; w drugiej turze toną dwie naraz, od trzeciej czas jest krótszy o połowę),
  * a bohaterowie ratują się dashem z płyty na płytę. Zostaje jedna płyta: kto przetrwa na suchym jeszcze chwilę po
  * ostatnim zatonięciu, wygrywa. Kto stanie w wodzie (poza dashem), ponosi karę całej kategorii i próba kończy się bez
  * nagrody. Nie ma przełącznika ani wskazówki, która płyta ocaleje — liczy się czytanie zapowiedzi.
@@ -18,6 +18,8 @@ export interface FloodConfig {
   readonly room: { readonly longSide: number; readonly shortSide: number };
   /** Siatka płyt: bok płyty i przerwa w px (dash ma ok. 70 px), najwięcej płyt w osi i najmniej płyt w próbie. */
   readonly lattice: { readonly plateSizePx: number; readonly gapPx: number; readonly maxPerAxis: number; readonly minPlates: number };
+  /** Tury zatonięć (krok 205): w której turze toną dwie płyty naraz i od której tury czas (odstęp i zapowiedź) skraca się. */
+  readonly rounds: { readonly doubleRound: number; readonly fastFromRound: number; readonly fastFactor: number };
   readonly timing: {
     /** Drżenie i zamknięcie krat przed pierwszym przybraniem wody (ms). */
     readonly windupMs: number;
@@ -25,11 +27,11 @@ export interface FloodConfig {
     readonly ringMs: number;
     /** Po zalaniu ostatniego pierścienia płyty zaczynają się liczyć dopiero po tej zwłoce (ms). */
     readonly sinkDelayMs: number;
-    /** Odstęp między zatonięciami: pierwszy, potem malejący o `sinkIntervalStepMs` do `sinkIntervalMinMs` (ms). */
+    /** Odstęp między turami zatonięć: pierwszy, potem malejący o `sinkIntervalStepMs` do `sinkIntervalMinMs` (ms); w szybkich turach razy `fastFactor`. */
     readonly sinkIntervalMs: number;
     readonly sinkIntervalStepMs: number;
     readonly sinkIntervalMinMs: number;
-    /** Ile ms przed zatonięciem płyta się zapowiada (pęknięcia, nacieg). */
+    /** Ile ms przed zatonięciem płyta się zapowiada (pęknięcia, nacieg); w szybkich turach razy `fastFactor`. */
     readonly warnMs: number;
     /** Jak długo po ostatnim zatonięciu trzeba jeszcze stać na suchym, żeby wygrać (ms). */
     readonly finalHoldMs: number;
@@ -68,7 +70,9 @@ export interface FloodLayout {
   readonly plates: readonly FloodPlate[];
   /** Płyta z ołtarzem (w narożniku siatki). */
   readonly startId: number;
-  /** Kolejność zatonięć (id płyt); ostatniej płyty — ocalałej — tu nie ma. */
+  /** Tury zatonięć: id płyt toniętych naraz w danej turze (druga tura ma dwie). Ocalałej płyty tu nie ma. */
+  readonly sinkRounds: readonly (readonly number[])[];
+  /** Te same płyty w kolejności zatonięć (tury po kolei). */
   readonly sinkOrder: readonly number[];
   /** Ocalała płyta (nigdy nie tonie). */
   readonly survivorId: number;
@@ -152,22 +156,35 @@ export function planFloodLayout(widthTiles: number, heightTiles: number, tilePx:
   }
   const startId = (rng.chance(0.5) ? 0 : rows - 1) * cols + (rng.chance(0.5) ? 0 : cols - 1);
   const remaining = new Set<number>(plates.map((p) => p.id));
-  const sinkOrder: number[] = [];
+  const sinkRounds: number[][] = [];
+  // Zbiór stojących po turze musi być spójny, a każda tonąca płyta ma mieć sąsiada, który zostaje (skok na stojącą).
+  const valid = (picked: readonly number[]): boolean => {
+    const rest = new Set(remaining);
+    for (const id of picked) rest.delete(id);
+    if (rest.size === 0 || !connected(plates, rest)) return false;
+    return picked.every((id) => [...rest].some((other) => adjacent(plates[id]!, plates[other]!)));
+  };
   while (remaining.size > 1) {
-    let candidates = [...remaining].filter((id) => {
-      const rest = new Set(remaining);
-      rest.delete(id);
-      return connected(plates, rest);
-    });
-    if (sinkOrder.length === 0 && candidates.length > 1) candidates = candidates.filter((id) => id !== startId);
-    const pick = candidates[rng.int(0, candidates.length - 1)]!;
-    sinkOrder.push(pick);
-    remaining.delete(pick);
+    const round = sinkRounds.length + 1;
+    const ids = [...remaining];
+    let picked: number[] | null = null;
+    if (round === config.rounds.doubleRound && remaining.size >= 4) {
+      const pairs: number[][] = [];
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (valid([ids[i]!, ids[j]!])) pairs.push([ids[i]!, ids[j]!]);
+      if (pairs.length > 0) picked = pairs[rng.int(0, pairs.length - 1)]!;
+    }
+    if (!picked) {
+      let candidates = ids.filter((id) => valid([id]));
+      if (sinkRounds.length === 0 && candidates.length > 1) candidates = candidates.filter((id) => id !== startId);
+      picked = [candidates[rng.int(0, candidates.length - 1)]!];
+    }
+    sinkRounds.push(picked);
+    for (const id of picked) remaining.delete(id);
   }
   const links = plates.map((a) => plates.filter((b) => adjacent(a, b)).map((b) => b.id));
   let maxRing = 0;
   for (let ty = 0; ty < heightTiles; ty++) for (let tx = 0; tx < widthTiles; tx++) maxRing = Math.max(maxRing, tileRing({ widthTiles, heightTiles }, tx, ty));
-  return { widthTiles, heightTiles, tilePx, plates, startId, sinkOrder, survivorId: [...remaining][0]!, ringCount: maxRing + 1, links };
+  return { widthTiles, heightTiles, tilePx, plates, startId, sinkRounds, sinkOrder: sinkRounds.flat(), survivorId: [...remaining][0]!, ringCount: maxRing + 1, links };
 }
 
 export function plateCenter(plate: FloodPlate): { x: number; y: number } {
@@ -190,13 +207,29 @@ export function tileOf(layout: FloodLayout, point: { readonly x: number; readonl
   return { tx, ty };
 }
 
-/** Odstępy czasu od początku „okresu tonięcia” do kolejnych zatonięć (ms): odstęp maleje, ale nie poniżej minimum. */
-export function sinkOffsets(count: number, config: FloodConfig): number[] {
+/** Czy tura (od 0) jest szybka: od `fastFromRound` (numeracja od 1) czas jest skrócony o `fastFactor`. */
+function isFastRound(round: number, config: FloodConfig): boolean {
+  return round + 1 >= config.rounds.fastFromRound;
+}
+
+/** Odstęp przed turą (od 0) w ms: maleje z numerem tury, nie poniżej minimum; w szybkich turach skrócony. */
+export function roundIntervalMs(round: number, config: FloodConfig): number {
   const t = config.timing;
+  const base = Math.max(t.sinkIntervalMinMs, t.sinkIntervalMs - round * t.sinkIntervalStepMs);
+  return isFastRound(round, config) ? Math.round(base * config.rounds.fastFactor) : base;
+}
+
+/** Zapowiedź płyty z tury (od 0) w ms: w szybkich turach krótsza o ten sam czynnik. */
+export function roundWarnMs(round: number, config: FloodConfig): number {
+  return isFastRound(round, config) ? Math.round(config.timing.warnMs * config.rounds.fastFactor) : config.timing.warnMs;
+}
+
+/** Czasy zatonięć tur od początku „okresu tonięcia” (ms): skumulowane odstępy. */
+export function sinkOffsets(roundCount: number, config: FloodConfig): number[] {
   const offsets: number[] = [];
   let at = 0;
-  for (let i = 0; i < count; i++) {
-    at += Math.max(t.sinkIntervalMinMs, t.sinkIntervalMs - i * t.sinkIntervalStepMs);
+  for (let i = 0; i < roundCount; i++) {
+    at += roundIntervalMs(i, config);
     offsets.push(at);
   }
   return offsets;
@@ -242,6 +275,8 @@ export class FloodState {
   private riseStart = 0;
   private won = false;
   private readonly offsets: readonly number[];
+  /** Numer tury (od 0) każdej płyty, która tonie. */
+  private readonly roundById = new Map<number, number>();
   private readonly sunk = new Set<number>();
   private readonly warned = new Set<number>();
   private readonly unsafeSince = new Map<0 | 1, number>();
@@ -250,7 +285,8 @@ export class FloodState {
     readonly layout: FloodLayout,
     private readonly config: FloodConfig,
   ) {
-    this.offsets = sinkOffsets(layout.sinkOrder.length, config);
+    this.offsets = sinkOffsets(layout.sinkRounds.length, config);
+    layout.sinkRounds.forEach((ids, round) => ids.forEach((id) => this.roundById.set(id, round)));
   }
 
   get phase(): FloodPhase {
@@ -301,8 +337,8 @@ export class FloodState {
   /** Chwila zatonięcia płyty (Infinity — ocalała albo próba jeszcze nie ruszyła). */
   sinkAt(id: number): number {
     if (this.current === FloodPhase.Idle || this.current === FloodPhase.Windup) return Number.POSITIVE_INFINITY;
-    const index = this.layout.sinkOrder.indexOf(id);
-    return index < 0 ? Number.POSITIVE_INFINITY : this.sinkStart + this.offsets[index]!;
+    const round = this.roundById.get(id);
+    return round === undefined ? Number.POSITIVE_INFINITY : this.sinkStart + this.offsets[round]!;
   }
 
   /** Jak bardzo płyta się zapowiada (0 — spokojna, 1 — za chwilę zatonie), tylko gdy stoi woda. */
@@ -310,7 +346,12 @@ export class FloodState {
     if (!this.risen && this.current !== FloodPhase.Win) return 0;
     const at = this.sinkAt(id);
     if (!Number.isFinite(at) || this.sunk.has(id)) return 0;
-    return Math.max(0, Math.min(1, 1 - (at - now) / this.config.timing.warnMs));
+    return Math.max(0, Math.min(1, 1 - (at - now) / this.warnWindow(id)));
+  }
+
+  /** Długość zapowiedzi płyty (ms) — zależy od jej tury. */
+  warnWindow(id: number): number {
+    return roundWarnMs(this.roundById.get(id) ?? 0, this.config);
   }
 
   /** Czy na płycie można stać: nie utonęła. */
@@ -372,7 +413,7 @@ export class FloodState {
     if (this.current === FloodPhase.Sinking) {
       for (const id of this.layout.sinkOrder) {
         const at = this.sinkAt(id);
-        if (!this.warned.has(id) && now >= at - t.warnMs) {
+        if (!this.warned.has(id) && now >= at - this.warnWindow(id)) {
           this.warned.add(id);
           events.push({ kind: 'warn', plate: id });
         }

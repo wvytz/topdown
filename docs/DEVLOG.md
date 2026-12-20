@@ -7182,3 +7182,23 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Weryfikacja w grze:** `?floor=2&seed=7&flood=1` — aura w czterech fazach cyklu, zalewanie, płyty z zapowiedzią i zatonięciem, porażka stojącego bohatera (25 HP); `?bot=barbarian` z P1 na ocalałej płycie — bot przeskoczył na ocalałą płytę i próba skończyła się wygraną, bez błędów w konsoli. Uwaga środowiska: Chromium bez GPU daje ok. 23 FPS i wtedy dash Czarodziejki leci ponad 100 px, więc bot-Czarodziejka bywa tam za daleko; przy 60 FPS rozrzut to 77–95 px.
 
 **Czeka na ocenę** `#ocena`: tempo zatonięć (2,6 → 1,8 s) i długość zapowiedzi (1,5 s), czy płyty 64 px / przerwa 24 px są „łatwe, ale nie przypadkowe”, wygląd aury i rytm wybuchu (co 5,2 s), czy aura ma trafić też do Wahadeł.
+
+## Krok 205 — Zalewana komnata: tury zatonięć, dwie płyty naraz i szybsze tempo (laboratorium) `#ocena` `#smiertelne-proby` `#zalewana-komnata`
+
+**Skąd:** ocena właściciela po obejrzeniu kroku 204 (20.12.2026): ołtarz wygląda dobrze („detale później”), a tempo płyt: „np. dwie płyty odpadają w drugiej turze, a w reszcie skracamy czas o połowę”.
+
+**Jak rozumiem „tury”** (wybrana wersja; do poprawienia, jeśli chodziło o co innego): tura = jedno zatonięcie (albo jedna para), po którym następuje przerwa.
+- **Tura 1:** jedna płyta (jak dotąd, nie startowa), odstęp 2,6 s od końca zalewania, zapowiedź 1,5 s.
+- **Tura 2:** **dwie płyty naraz** (losowa para), odstęp 2,4 s, zapowiedź 1,5 s.
+- **Od tury 3:** po jednej płycie, ale **czas o połowę krótszy** — i odstęp, i zapowiedź (`rounds.fastFactor` 0,5): odstępy ok. 1,1 → 1,0 → 0,9 s (minimum 1,8 s × 0,5), zapowiedź 0,75 s zamiast 1,5 s. Liczby w `config/floodConfig.ts` (`rounds`, `timing`).
+- Cała próba w pokoju 3×3 trwa po zalaniu ok. 7 tur zamiast 8 pojedynczych zatonięć, a w 3×2 cztery tury (1 + 2 + 1 + 1).
+
+**Gwarancja skoku (`planFloodLayout`):** po każdej turze stojące płyty są spójne, a **każda tonąca płyta ma sąsiada, który zostaje po całej turze** — przy parze to sprawdzane osobno (płyta nie może mieć jedynego wyjścia na drugą tonącą). Para jest losowana spośród pasujących par; gdy żadna nie pasuje (nie zdarza się w rozmiarach pokoi próby), tura zostaje pojedyncza. Pierwsza tura nadal nie obejmuje płyty startowej.
+
+**Bot** bez zmian w logice (zna kolejność, skacze `hopLeadMs` = 2 s przed zatonięciem na sąsiada, który utonie najpóźniej); wygrywa na wszystkich rozmiarach × 80 seedów, także z dashem 77 px i rozrzutem ±12 px.
+
+**Testy:** `tests/systems/flood.test.ts` (44): tury (każda płyta raz, ocalała zostaje, spójność, **skok z każdej tonącej płyty na stojącą**, druga tura = dwie płyty, reszta po jednej), czasy tur i zapowiedzi (zapowiedź krótsza niż odstęp, ≥ 700 ms także w szybkich turach), zapowiedź per płyta, plus nowa **symulacja ludzkiego gracza** (czeka na zapowiedź, reaguje po 250/350/450 ms, dash z odnowieniem 700 ms, skok na płytę tonącą najpóźniej) — przechodzi próbę we wszystkich pokojach i seedach, więc najkrótsza zapowiedź (0,75 s) nie jest nie do przejścia. `npm run build` zielony (3429 testów).
+
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=barbarian` z P1 przypiętym na ocalałej płycie — bot przeszedł obie fazy tempa, próba skończyła się wygraną, bez błędów w konsoli.
+
+**Czeka na ocenę** `#ocena`: czy 0,75 s zapowiedzi i ok. 1 s między turami to dobry „arcade” czy za ciasno (pokrętła: `rounds.fastFactor`, `timing.warnMs`), czy dwie płyty naraz wystarczy w turze 2, czy dać dwie płyty także w dalszych turach przy pokoju 3×3.
