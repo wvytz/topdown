@@ -52,6 +52,12 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Test dasha (krok 210)', 'Pomiar skuteczności i precyzji dasha: puste pole, krzyżyk startu i zielony cel w odległości dasha. 20 prób (8 kierunków po osi i skosie × 2, 4 „przerzuty” klawisza) — na sygnał wciskasz wskazane klawisze i Spację. Na końcu wynik w procentach i pikselach oraz podział winy: SPRZĘT (klawisz nie doszedł do przeglądarki), KOLEJNOŚĆ (drugi klawisz skosu po Spacji) albo GRA. Wyniki zostają w przeglądarce do porównań (klawiatury, bohaterowie): H — inny bohater, R — powtórz, C — skopiuj. Wersja z opóźnionym wyborem kierunku dasha (40 ms) jest do porównania w drugim linku.', [
+      ['test dasha (bohater z przycisków u góry)', './?hero={hero}&dashtest=1'],
+      ['test dasha z opóźnionym wyborem kierunku (40 ms)', './?hero={hero}&dashtest=1&settle=40'],
+      ['to samo w grze: skos po szybkim combo (opóźnienie 40 ms)', './?hero={hero}&floor=1&seed=7&settle=40'],
+      ['surowa nakładka diagnostyczna wejścia', './?hero={hero}&floor=1&seed=7&input=1'],
+    ], '2026-12-20'],
     ['Czarodziejka: słabszy promień i nowa Supernowa (krok 201)', 'Po przejściu gry Czarodziejką z 22 przedmiotami: była za mocna, a R niewidoczne. Promień: Ostrze rośnie z Wyrwą tylko ×2 (nie ×4), Rękawice przyspieszają go o połowę słabiej, podstawa 6 → 5 (w pojedynkę ok. 75–80% barbarzyńcy, wcześniej ok. 100–110%). Supernowa (R): rozbieg 0,45 s (zapadający się pierścień, już nietykalna), potem 3 fale 90/140/200 px (50+55+65 obrażeń), fioletowy błysk, silniejszy wstrząs, pociski wrogów w zasięgu znikają; potem 3 s Przeciążenia — promień bez blokady i limitu, Wyrwa startuje od 55%, jaśniejsza otoczka promienia i łuki wokół niej. Tarcza 3 s po wybuchu zostaje. Przycisk R (pad Y, telefon: przycisk ultimate); pasek mocy pełny na starcie piętra.', [
       ['arena bossa, piętro 3 (zestaw jak po 2 piętrach)', './?hero=sorceress&floor=3&seed=7&boss=1'],
       ['arena bossa, piętro 7 (zestaw jak po 6 piętrach)', './?hero=sorceress&floor=7&seed=7&boss=1'],

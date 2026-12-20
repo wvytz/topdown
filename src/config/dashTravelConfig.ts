@@ -18,6 +18,12 @@ export const DASH_TRAVEL_CONFIG = {
    * gotowości. Przy szybkim combo „nic się nie dzieje” bywało po prostu wciśnięciem o klatkę za wcześnie. 0 = bez bufora.
    */
   inputBufferMs: 110,
+  /**
+   * Opóźniony wybór kierunku (krok 210): od wciśnięcia Spacji do startu dasha mija tyle ms, by dojść mógł drugi klawisz
+   * skosu (palce nie naciskają jednocześnie — 20–40 ms różnicy wystarcza, by dash poszedł osią zamiast skosu). Nie czeka,
+   * gdy kierunek jest już skosem. 0 = wyłączone (domyślnie, do oceny); `?settle=40` włącza w adresie.
+   */
+  directionSettleMs: 0,
   /** Przy tyle px reszty dash uznajemy za dokończony. */
   arriveEpsilonPx: 0.5,
   /** Zakres długości klatki (ms), którym liczymy prędkość ostatniego kroku — chroni przed zerem i skokami. */

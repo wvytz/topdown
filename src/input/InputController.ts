@@ -8,6 +8,8 @@ import type { PlayerDevices } from '@/systems/coopDevices';
 import { SOLO_DEVICES } from '@/systems/coopDevices';
 import { inputProbe } from '@/systems/inputProbe';
 import { resolveAxis, staleKeyCodes } from '@/systems/axisInput';
+import { DASH_TRAVEL_CONFIG } from '@/config/dashTravelConfig';
+import { DashSettle, settleFromSearch } from '@/systems/DashSettle';
 import { rawKeys } from '@/input/RawKeys';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import type { HeldKey } from '@/systems/axisInput';
@@ -61,6 +63,7 @@ export class InputController implements PlayerInput {
   private readonly padAim = new PadAimTracker();
   private lastPointer: Vector2 | null = null;
   private readonly mouse: boolean;
+  private readonly dashSettle = new DashSettle(settleFromSearch(typeof window === 'undefined' ? '' : window.location.search, DASH_TRAVEL_CONFIG.directionSettleMs));
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -129,9 +132,11 @@ export class InputController implements PlayerInput {
     }
 
     const move = pad ? combineMovement(keyboardMove, pad.move) : keyboardMove;
-    const dash = this.justDown('dash') || (pad?.dash ?? false);
+    const dashPressed = this.justDown('dash') || (pad?.dash ?? false);
+    if (dashPressed) inputProbe.dashPresses++;
+    // Opóźniony wybór kierunku (krok 210, domyślnie wyłączony): dash rusza po `settleMs`, z kierunkiem z tamtej chwili.
+    const dash = this.dashSettle.update(this.scene.time.now, dashPressed, move.x !== 0 && move.y !== 0);
     inputProbe.move = move;
-    if (dash) inputProbe.dashPresses++;
     return {
       move,
       aim,
@@ -144,7 +149,12 @@ export class InputController implements PlayerInput {
   }
 
   private justDown(key: 'dash' | 'interact' | 'ultimate'): boolean {
-    return this.keys !== null && Phaser.Input.Keyboard.JustDown(this.keys[key]);
+    if (this.keys === null) return false;
+    // Phaser gubi stuknięcie krótsze niż klatka (keydown i keyup w jednej klatce) — dokładamy własny zapis (krok 210).
+    // Oba odczyty zawsze, żeby jedno wciśnięcie nie wystrzeliło w dwóch klatkach.
+    const phaser = Phaser.Input.Keyboard.JustDown(this.keys[key]);
+    const raw = rawKeys.consumePress(this.keys[key].keyCode);
+    return phaser || raw;
   }
 
   /**
