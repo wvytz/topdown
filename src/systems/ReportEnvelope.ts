@@ -1,6 +1,7 @@
 import type { InputRecording } from '@/core/diagnosticsTypes';
 import { DIAGNOSTICS } from '@/config/diagnosticsConfig';
 import type { DiagSession } from '@/systems/Diagnostics';
+import { endedAbnormally } from '@/systems/Diagnostics';
 
 /**
  * Koperta zgłoszenia diagnostycznego (krok 57) — kontrakt z workerem (`worker/src/reports.js`, wersja 1):
@@ -96,7 +97,7 @@ export function buildEnvelope(input: EnvelopeInput): ReportEnvelope {
       ...(floor !== undefined ? { floor } : {}),
       ...(hero !== undefined ? { hero } : {}),
       ...(seed !== undefined ? { seed } : {}),
-      abnormalPrev: previous !== undefined && !previous.endedCleanly,
+      abnormalPrev: previous !== undefined && endedAbnormally(previous),
     },
     text,
     ...(attachments.length > 0 ? { attachments } : {}),

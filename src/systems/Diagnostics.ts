@@ -35,6 +35,11 @@ export interface DiagSession {
   readonly lastBeat: DiagBeat | null;
   /** true, gdy strona zdążyła zgłosić zamknięcie (pagehide/beforeunload); false = urwana (awaria, zabicie karty). */
   readonly endedCleanly: boolean;
+  /**
+   * Czy w chwili ostatniego zapisu karta była ukryta/w tle (visibilitychange). Brak pola (stare zapisy) = widoczna.
+   * Bezpiecznik kart uśpionych: przeglądarka zabija ukryte karty bez `pagehide`, więc urwana sesja z `hidden` to nie awaria.
+   */
+  readonly hidden?: boolean;
 }
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -60,6 +65,7 @@ export class DiagnosticLog {
   private events: DiagEvent[] = [];
   private beat: DiagBeat | null = null;
   private endedCleanly = false;
+  private hidden = false;
   private errors = 0;
 
   constructor(
@@ -95,6 +101,11 @@ export class DiagnosticLog {
     this.endedCleanly = true;
   }
 
+  /** Karta schowana w tle (true) albo znów widoczna (false). */
+  setHidden(hidden: boolean): void {
+    this.hidden = hidden;
+  }
+
   get errorCount(): number {
     return this.errors;
   }
@@ -107,13 +118,22 @@ export class DiagnosticLog {
       events: [...this.events],
       lastBeat: this.beat,
       endedCleanly: this.endedCleanly,
+      hidden: this.hidden,
     };
   }
 }
 
-/** Sesja urwana bez zgłoszenia zamknięcia (twarde wyrzucenie, zabicie karty przez przeglądarkę, awaria) — poza pierwszym uruchomieniem. */
+/**
+ * Sesja urwana bez zgłoszenia zamknięcia (twarde wyrzucenie, awaria przy widocznej karcie) — poza pierwszym uruchomieniem.
+ * Karta zabita w tle (`endedInBackground`) to nie awaria: przeglądarki usypiają i zwalniają ukryte karty bez `pagehide`.
+ */
 export function endedAbnormally(previous: DiagSession | null | undefined): boolean {
-  return !!previous && !previous.endedCleanly;
+  return !!previous && !previous.endedCleanly && previous.hidden !== true;
+}
+
+/** Sesja urwana, gdy karta była w tle (uśpiona/zwolniona przez przeglądarkę) — fałszywy alarm, nie wysyłamy z niej raportu awarii. */
+export function endedInBackground(previous: DiagSession | null | undefined): boolean {
+  return !!previous && !previous.endedCleanly && previous.hidden === true;
 }
 
 /** Nowa lista sesji do zapisu: bieżąca na końcu, najstarsze wypadają; po przekroczeniu rozmiaru tniemy zdarzenia od najstarszych. */
