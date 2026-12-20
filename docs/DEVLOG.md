@@ -7148,3 +7148,12 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 - **Przeglądarki graczy:** klucze magazynu tablic v1 → v2 (`HIGHSCORE_BOARDS`: rekordy lokalne, kolejka niewysłanych wyników, zapamiętane miejsce w menu). Bez tego lokalne rekordy wróciłyby na ekran startowy i stara kolejka wysłałaby stare wyniki na czystą tablicę (na PC i w telefonie, `.mobile`). Gra kasuje klucze v1 przy tworzeniu tablic (`purgeLegacyHighscores`, `HIGHSCORE_LEGACY_KEYS`). Kolejny reset: podbić `v2` → `v3`, dopisać v2 do kluczy zastarzałych.
 - **Uwaga do wdrożenia:** dopóki gracze mają starą wersję gry, ich kolejka (v1) może wysłać stare wyniki po resecie; po wdrożeniu tej zmiany warto jeszcze raz uruchomić skrypt (kopia + skasowanie są idempotentne).
 - **Testy:** `tests/persistence/highscoreBoards.test.ts` (klucze v2 różne od v1, kasowanie starych razem z `.mobile`, bez rzucania); istniejące testy biorą klucze z konfiguracji. Pełny `vitest` 3397 zielonych, `tsc` czysty.
+
+## Krok 203 — Archiwum starych prób w laboratorium (laboratorium) `#decyzja` `#laboratorium`
+
+**Skąd:** zgoda właściciela 20.12.2026 na zasadę „stare próby idą do archiwum”, żeby lista w `/topdown/lab/` nie rosła w nieskończoność. Tylko strona `public/lab.html`, bez zmian w grze.
+
+- **Zasada:** wpis `EXPERIMENTS` ma 4. element — datę dodania lub ostatniej zmiany (`RRRR-MM-DD`; przy zmianie próby podbijamy datę). Wpis starszy niż `ARCHIVE_AFTER_DAYS` (30, jedna stała w kodzie strony) trafia sam do zwiniętej sekcji „Archiwum (N)” pod listą. Linki w archiwum działają jak dotąd, kod prób w grze nie jest ruszany. Wpis bez daty nigdy nie jest archiwizowany. Sekcja jest ukryta, gdy archiwum jest puste. Na stronie jedno zdanie opisuje zasadę.
+- **Daty początkowe** (z historii gita): Czarodziejka (krok 201) 2026-12-20, wszystkie próby i zgniatacze 2026-12-16 (krok 196–199 zmieniały je ostatnio). Pierwsze wpisy trafią więc do archiwum po 15.01.2027.
+- **Podgląd bez czekania:** `?dzis=RRRR-MM-DD` podstawia „dzisiaj” (np. `lab/?dzis=2027-01-17` — Czarodziejka na liście, 7 prób w archiwum).
+- **Weryfikacja:** strona w Playwrightcie z trzema datami (dziś: 8 na liście; 17.01.2027: 1 + 7; 1.03.2027: 0 + 8), bez błędów w konsoli, zrzut sekcji rozwiniętej.
