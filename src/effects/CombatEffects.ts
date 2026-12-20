@@ -2,7 +2,7 @@ import { SoundCue, sound } from '@/audio/SoundBoard';
 import { UiText, uiText } from '@/ui/UiText';
 import Phaser from 'phaser';
 import { RENDER_DEPTH } from '@/config/renderLayers';
-import { AREA_TELEGRAPH_VISUAL, BLAST_VISUAL, BLINK_VISUAL, NOVA_VISUAL, ORB_SPLASH_VISUAL } from '@/config/spriteConfig';
+import { AREA_TELEGRAPH_VISUAL, BLAST_VISUAL, BLINK_VISUAL, NOVA_VISUAL, ORB_SPLASH_VISUAL, ULTIMATE_VISUAL } from '@/config/spriteConfig';
 import { SORCERY_COLORS } from '@/config/heroColorConfig';
 import { FireEffects } from '@/effects/FireEffects';
 import { SludgeEffects } from '@/effects/SludgeEffects';
@@ -142,6 +142,21 @@ export class CombatEffects {
     ring.setScale(startScale);
     dynamicLights.flash(this.scene, x, y, radius, LightKind.Magic);
     this.scene.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: durationMs, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
+  }
+
+  /**
+   * Fala Supernowej (krok 201): gruby, jasny pierścień rośnie od środka do promienia fali, a drugi, wewnętrzny, goni go
+   * z opóźnieniem — wyraźnie widać, dokąd sięga. Dłuższy i mocniejszy niż zwykła fala uderzeniowa (`nova`).
+   */
+  supernovaWave(x: number, y: number, radius: number): void {
+    const v = ULTIMATE_VISUAL.supernova;
+    const outer = this.scene.add.circle(x, y, radius, SORCERY_COLORS.base, v.ringFillAlpha).setStrokeStyle(v.ringStroke, SORCERY_COLORS.core, 1).setDepth(RENDER_DEPTH.groundFlash);
+    const inner = this.scene.add.circle(x, y, radius * 0.8, SORCERY_COLORS.base, 0).setStrokeStyle(2, SORCERY_COLORS.light, 0.9).setDepth(RENDER_DEPTH.groundFlash);
+    outer.setScale(0.15);
+    inner.setScale(0.1);
+    dynamicLights.flash(this.scene, x, y, radius * 1.4, LightKind.Magic);
+    this.scene.tweens.add({ targets: outer, scale: 1, alpha: 0, duration: v.ringMs, ease: 'Cubic.easeOut', onComplete: () => outer.destroy() });
+    this.scene.tweens.add({ targets: inner, scale: 1, alpha: 0, duration: v.ringMs, delay: 70, ease: 'Cubic.easeOut', onComplete: () => inner.destroy() });
   }
 
   /** Teleport Czarodziejki (krok 181): fioletowy pierścień zapada się do jasnego jądra w miejscu startu i przybycia. */

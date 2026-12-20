@@ -301,6 +301,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** Promień do HUD; null u barbarzyńcy. */
+  /** Krok 201: Przeciążenie promienia Supernowej (Czarodziejka); inni bohaterowie nic nie robią. */
+  overchargeBeam(until: number, floor: number): void {
+    this.beam?.overcharge(until, floor);
+  }
+
+  /** Krok 201: promień świeci w Przeciążeniu (rysunek jest wtedy jaśniejszy). */
+  isBeamOvercharged(now: number): boolean {
+    return this.beam?.isOvercharged(now) ?? false;
+  }
+
   beamStatus(now: number): BeamHudData | null {
     return this.beam ? { active: this.beam.isActive(), readiness: this.beam.readiness(now) } : null;
   }

@@ -1054,6 +1054,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         this.enemies.resolveSplash(strike);
         this.bossFight.resolveSplash(strike, attacker);
       },
+      clearShots: (center, radius) => this.projectiles.clearInRadius(center, radius),
       dash: (sweep, alreadyHit, attacker) => {
         this.enemies.resolveDashSweep(sweep, alreadyHit);
         this.bossFight.resolveDashSweep(sweep, alreadyHit, attacker);
