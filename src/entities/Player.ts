@@ -18,6 +18,9 @@ import { HERO_CORPSE_TINT, HERO_HURT_POSE_MS, HERO_VISUALS, LOOT_ATLAS, LOOT_FRA
 import { facingDirection } from '@/systems/Facing';
 import { playerAnimationState } from '@/systems/PlayerAnimation';
 import { DirectionalAnimator } from '@/entities/DirectionalAnimator';
+import { DASH_TRAVEL_CONFIG } from '@/config/dashTravelConfig';
+import { inputProbe } from '@/systems/inputProbe';
+import { DashTravel } from '@/systems/DashTravel';
 import { DashController } from '@/systems/DashController';
 import { Health } from '@/systems/Health';
 import { computeVelocity } from '@/systems/MovementSystem';
@@ -134,6 +137,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private bloodShield = 0;
   private attackCycle: AttackCycle;
   private dash: DashController;
+  /** Droga bieżącego dasha (krok 209) — dokładna długość zamiast „na czas”. */
+  private readonly dashTravel = new DashTravel();
+  /** Do kiedy wciśnięty dash czeka na odnowienie (krok 209); 0 = nic nie czeka. */
+  private dashBufferUntil = 0;
   /**
    * Asysta kierunku dasha (krok 208) — ustawiana tylko na czas próby (Zalewana komnata), poza nią null, więc dash jest wszędzie
    * jednakowy. Dostaje kierunek gracza, zwraca poprawiony albo null (bez zmian).
@@ -503,15 +510,44 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // Zaplątany (krok 126): stoi w miejscu — bez ruchu, dasha i animacji chodu; atakuje dalej.
     const rooted = this.root.isRooted(now);
     if (rooted) actions = { ...actions, move: { x: 0, y: 0 }, dash: false };
-    if (actions.dash) {
+    if (rooted) this.dashBufferUntil = 0;
+    // Krok 209: Spacja wciśnięta tuż przed końcem odnowienia (albo w trakcie dasha) nie przepada — dash rusza, gdy tylko może.
+    if (actions.dash || now < this.dashBufferUntil) {
       const moving = actions.move.x !== 0 || actions.move.y !== 0;
       const wanted = moving ? actions.move : { x: Math.cos(this.aimAngle), y: Math.sin(this.aimAngle) };
       const direction = this.dashAssist && !this.dash.isDashing(now) ? (this.dashAssist(wanted, now) ?? wanted) : wanted;
-      if (this.dash.tryStart(now, direction)) {
+      if (this.dash.tryStart(now, direction, DASH_TRAVEL_CONFIG.enabled ? DASH_TRAVEL_CONFIG.timeoutFactor : 1)) {
         this.dashCount++;
+        inputProbe.dashesStarted++;
+        inputProbe.nominalDashPx = this.dashDistancePx;
+        if (DASH_TRAVEL_CONFIG.enabled) this.dashTravel.begin({ x: this.x, y: this.y }, this.dash.heading, this.dashDistancePx);
         // Dash przerywa promień — jak puszczenie przycisku — i zaczyna serię strzał od nowa.
         this.beam?.interrupt(now);
         this.bow?.interrupt();
+        this.dashBufferUntil = 0;
+      } else if (actions.dash) {
+        this.dashBufferUntil = now + DASH_TRAVEL_CONFIG.inputBufferMs;
+      }
+    }
+    // Krok 209: dash kończy się na dokładnej długości (prędkość × czas), nie „po zegarze” — blink nie lądował raz bliżej, raz dalej.
+    let dashSpeed = this.combat.dash.speed;
+    if (this.dashTravel.active) {
+      const frameMs = this.lastMoveAt === null ? 1000 / 60 : now - this.lastMoveAt;
+      const travel = this.dashTravel.step({ x: this.x, y: this.y }, dashSpeed, frameMs);
+      if (travel.done) {
+        inputProbe.lastDashPx = this.dashTravel.travelled({ x: this.x, y: this.y }) - travel.pullBackPx;
+        if (travel.pullBackPx > 0) {
+          const heading = this.dash.heading;
+          (this.body as Phaser.Physics.Arcade.Body).reset(this.x - heading.x * travel.pullBackPx, this.y - heading.y * travel.pullBackPx);
+        }
+        this.dash.finish(now);
+        this.dashTravel.end();
+      } else if (!this.dash.isDashing(now)) {
+        // Bezpiecznik czasu (np. dash zatrzymany ścianą): cel nieosiągnięty, kończymy tam, gdzie stanął.
+        inputProbe.lastDashPx = this.dashTravel.travelled({ x: this.x, y: this.y });
+        this.dashTravel.end();
+      } else {
+        dashSpeed = travel.speed;
       }
     }
     const beam = this.beam?.update(actions.shoot && !this.dash.isDashing(now), now) ?? { active: false, ticks: 0, charge: 0 };
@@ -522,8 +558,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const bow = this.bow?.update(actions.attack && !volley && !this.dash.isDashing(now), now) ?? null;
 
     if (this.dash.isDashing(now)) {
-      const velocity = this.dash.velocity();
-      this.setVelocity(velocity.x, velocity.y);
+      const heading = this.dash.heading;
+      this.setVelocity(heading.x * dashSpeed, heading.y * dashSpeed);
     } else if (rooted && !this.knockbackStun.isActive(now)) {
       this.setVelocity(this.bubblePush.x + this.windPush.x, this.bubblePush.y + this.windPush.y);
     } else if (!this.knockbackStun.isActive(now)) {

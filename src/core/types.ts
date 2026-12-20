@@ -38,6 +38,8 @@ export enum SceneKey {
   Pause = 'PauseScene',
   /** Ekran co-opu (etap C5): dołączanie i wybór bohaterów. */
   CoopSelect = 'CoopSelectScene',
+  /** Test dasha `?dashtest=1` (krok 210). */
+  DashTest = 'DashTestScene',
 }
 
 export enum TextureKey {

@@ -6,6 +6,13 @@ import { PadAimTracker, PadGameplayReader, combineMovement } from '@/systems/gam
 import { readPadSnapshot, readPadSnapshotAt } from '@/input/padSnapshot';
 import type { PlayerDevices } from '@/systems/coopDevices';
 import { SOLO_DEVICES } from '@/systems/coopDevices';
+import { inputProbe } from '@/systems/inputProbe';
+import { resolveAxis, staleKeyCodes } from '@/systems/axisInput';
+import { DASH_TRAVEL_CONFIG } from '@/config/dashTravelConfig';
+import { DashSettle, settleFromSearch } from '@/systems/DashSettle';
+import { rawKeys } from '@/input/RawKeys';
+import { diag } from '@/diagnostics/DiagnosticsHub';
+import type { HeldKey } from '@/systems/axisInput';
 import type { PlayerInput, PlayerInputContext } from '@/input/playerInput';
 
 interface MovementKeys {
@@ -56,6 +63,7 @@ export class InputController implements PlayerInput {
   private readonly padAim = new PadAimTracker();
   private lastPointer: Vector2 | null = null;
   private readonly mouse: boolean;
+  private readonly dashSettle = new DashSettle(settleFromSearch(typeof window === 'undefined' ? '' : window.location.search, DASH_TRAVEL_CONFIG.directionSettleMs));
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -64,6 +72,7 @@ export class InputController implements PlayerInput {
     const devices = options.devices ?? SOLO_DEVICES;
     this.mouse = (options.mouse ?? true) && devices.mouse;
     this.padIndex = devices.pad;
+    rawKeys.install();
     this.keys = devices.keyboard ? InputController.bindKeys(scene) : null;
 
     // PPM = strzał; wyłączamy menu kontekstowe przeglądarki.
@@ -122,11 +131,17 @@ export class InputController implements PlayerInput {
       aim = { x: origin.x + direction.x * distance, y: origin.y + direction.y * distance };
     }
 
+    const move = pad ? combineMovement(keyboardMove, pad.move) : keyboardMove;
+    const dashPressed = this.justDown('dash') || (pad?.dash ?? false);
+    if (dashPressed) inputProbe.dashPresses++;
+    // Opóźniony wybór kierunku (krok 210, domyślnie wyłączony): dash rusza po `settleMs`, z kierunkiem z tamtej chwili.
+    const dash = this.dashSettle.update(this.scene.time.now, dashPressed, move.x !== 0 && move.y !== 0);
+    inputProbe.move = move;
     return {
-      move: pad ? combineMovement(keyboardMove, pad.move) : keyboardMove,
+      move,
       aim,
       attack: mouseAttack || (pad?.attack ?? false),
-      dash: this.justDown('dash') || (pad?.dash ?? false),
+      dash,
       shoot: mouseShoot || (pad?.shoot ?? false),
       interact: this.justDown('interact') || (pad?.interact ?? false),
       ultimate: this.justDown('ultimate') || (pad?.ultimate ?? false),
@@ -134,17 +149,39 @@ export class InputController implements PlayerInput {
   }
 
   private justDown(key: 'dash' | 'interact' | 'ultimate'): boolean {
-    return this.keys !== null && Phaser.Input.Keyboard.JustDown(this.keys[key]);
+    if (this.keys === null) return false;
+    // Phaser gubi stuknięcie krótsze niż klatka (keydown i keyup w jednej klatce) — dokładamy własny zapis (krok 210).
+    // Oba odczyty zawsze, żeby jedno wciśnięcie nie wystrzeliło w dwóch klatkach.
+    const phaser = Phaser.Input.Keyboard.JustDown(this.keys[key]);
+    const raw = rawKeys.consumePress(this.keys[key].keyCode);
+    return phaser || raw;
+  }
+
+  /**
+   * Zawieszony klawisz (Phaser: wciśnięty, przeglądarka: puszczony) trzymałby bohatera w jedną stronę albo — z przeciwnym —
+   * w miejscu. Puszczamy go i zapisujemy w dzienniku (rzadkie zdarzenie, raz na wciśnięcie).
+   */
+  private releaseStaleKeys(keys: KeyBindings): void {
+    const all = [...Object.values(keys.wasd), ...Object.values(keys.arrows), keys.dash];
+    const stale = staleKeyCodes(all.filter((key) => key.isDown).map((key) => key.keyCode), rawKeys.down);
+    for (const key of all) {
+      if (!stale.includes(key.keyCode)) continue;
+      key.reset();
+      inputProbe.releasedStale++;
+      diag.note('input-stale-key-released', { keyCode: key.keyCode });
+    }
   }
 
   private getMovementIntent(): MovementIntent {
     const keys = this.keys;
     if (!keys) return { x: 0, y: 0 };
-    const pressed = (dir: keyof MovementKeys): boolean => keys.wasd[dir].isDown || keys.arrows[dir].isDown;
+    this.releaseStaleKeys(keys);
+    const held = (dir: keyof MovementKeys): HeldKey[] => [keys.wasd[dir], keys.arrows[dir]].map((key) => ({ down: key.isDown, since: key.timeDown }));
 
+    // Przeciwne kierunki naraz: wygrywa świeższy klawisz (krok 209), nie zero.
     return {
-      x: Number(pressed('right')) - Number(pressed('left')),
-      y: Number(pressed('down')) - Number(pressed('up')),
+      x: resolveAxis(held('left'), held('right')),
+      y: resolveAxis(held('up'), held('down')),
     };
   }
 }

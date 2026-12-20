@@ -11,6 +11,8 @@ import type { TilesetMeta } from '@/core/tilesetTypes';
 import { registerTorchAnimation } from '@/world/Torches';
 import { PROJECTILE_RADIUS } from '@/config/combatConfig';
 import { newRun } from '@/systems/RunState';
+import { dashTestWanted } from '@/scenes/DashTestScene';
+import type { DashTestSceneData } from '@/scenes/DashTestScene';
 import { parseStartOverrides } from '@/systems/startOverrides';
 import { withPracticeLoadout } from '@/scenes/practiceStart';
 import { DEFAULT_HERO, SELECTABLE_HEROES, parseHeroId } from '@/config/heroConfig';
@@ -108,6 +110,12 @@ export function heroParam() {
  * (krok 91). Zwykle menu otwiera sam ekran startowy; tu trafiamy, gdy ekran startowy już się skończył.
  */
 export function startFirstFloor(scene: Phaser.Scene, data: FloorSceneData): void {
+  // Test dasha (krok 210): `?dashtest=1` — puste pole zamiast piętra, bohater z `?hero=` (domyślnie barbarzyńca).
+  if (dashTestWanted(window.location.search)) {
+    const dashData: DashTestSceneData = { hero: heroParam() ?? DEFAULT_HERO };
+    scene.scene.start(SceneKey.DashTest, dashData);
+    return;
+  }
   if (heroParam() !== null) {
     scene.scene.start(SceneKey.Game, data);
     return;
