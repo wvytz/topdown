@@ -55,7 +55,7 @@ export function fitsTrial(room: Room, kind: DeadlyTrialKind, configs: TrialConfi
     case DeadlyTrialKind.Torches:
       return fitsLightTrial(room.width, room.height, configs.light);
     case DeadlyTrialKind.Flood:
-      return fitsFlood(room.width, room.height, configs.flood);
+      return fitsFlood(room.width, room.height, configs.flood, TILE_SIZE);
     case DeadlyTrialKind.Pendulums:
       return fitsPendulums(room.width, room.height, configs.pendulums, TILE_SIZE);
   }

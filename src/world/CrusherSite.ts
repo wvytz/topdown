@@ -15,6 +15,7 @@ import { findRoomEntrances } from '@/dungeon/arenaGates';
 import { DungeonView } from '@/dungeon/DungeonView';
 import { roomCenterTile } from '@/dungeon/trialRooms';
 import type { CombatEffects } from '@/effects/CombatEffects';
+import { AltarAura } from '@/effects/AltarAura';
 import { CrusherView } from '@/effects/CrusherView';
 import { screenFx } from '@/effects/ScreenFx';
 import type { Party } from '@/entities/Party';
@@ -70,6 +71,7 @@ export class CrusherSite {
   readonly layout: CrusherLayout;
   private readonly state: CrusherState;
   private readonly view: CrusherView;
+  private readonly aura: AltarAura;
   private readonly prompt: UiText;
   private readonly origin: Vector2;
   private readonly altarAt: Vector2;
@@ -88,6 +90,8 @@ export class CrusherSite {
     this.altarAt = DungeonView.tileToWorldCenter(roomCenterTile(room));
     this.entrances = findRoomEntrances(deps.floor, room);
     this.view = new CrusherView(scene, this.origin, this.layout, config, deps.axis);
+    // Aura ołtarza (krok 204): mroczna obwódka z energią, która co kilka sekund wybucha bez szkody.
+    this.aura = new AltarAura(scene, this.altarAt, 0);
     this.prompt = uiText(scene, this.altarAt.x, this.altarAt.y - 30, CRUSHER_VISUAL.prompt, { color: DEADLY_TRIAL_VISUAL.prompt, align: 'center' })
       .setOrigin(0.5, 1)
       .setDepth(RENDER_DEPTH.worldText)
@@ -145,6 +149,7 @@ export class CrusherSite {
     this.activatable = false;
     const phase = this.state.phase;
     if (phase === CrusherPhase.Done) return;
+    this.aura.update(now);
 
     if (phase === CrusherPhase.Idle) {
       const hero = party.nearestLiving(this.altarAt);
@@ -190,6 +195,7 @@ export class CrusherSite {
   private activate(hero: Player, now: number): void {
     if (!this.state.start(now)) return;
     this.activator = hero;
+    this.aura.finish(now);
     this.prompt.setVisible(false);
     const { scene, effects, room } = this.deps;
     for (const gate of this.entrances) this.deps.view.sealGate(gate);
@@ -259,6 +265,7 @@ export class CrusherSite {
   private finish(): void {
     const { rng, floorNumber, trial } = this.deps;
     this.view.clearWalls();
+    this.aura.destroy();
     this.view.drawAltar(this.altarAt, 0, 0, true);
     const owner = this.activator ?? this.deps.party.leader;
     const pool = [...this.deps.poolFor(owner)];
