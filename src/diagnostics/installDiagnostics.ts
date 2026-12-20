@@ -111,12 +111,22 @@ export function installDiagnostics(game: Phaser.Game): DiagnosticsHub {
     const canvas = game.canvas;
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      hub.note('webgl-context-lost', undefined, 'error', 'Utracono kontekst WebGL (karta graficzna/pamięć)');
+      // Bezpiecznik kart uśpionych: ukryta karta traci WebGL na życzenie przeglądarki — to nie awaria, więc nie jest krytyczna.
+      if (document.hidden) hub.note('webgl-context-lost-hidden', undefined, 'warn', 'Karta w tle straciła kontekst WebGL (uśpiona przez przeglądarkę)');
+      else hub.note('webgl-context-lost', undefined, 'error', 'Utracono kontekst WebGL (karta graficzna/pamięć)');
     });
-    canvas.addEventListener('webglcontextrestored', () => hub.note('webgl-context-restored', undefined, 'warn', 'Przywrócono kontekst WebGL'));
+    canvas.addEventListener('webglcontextrestored', () => {
+      policy.onRecovered('webgl-context-lost');
+      hub.note('webgl-context-restored', undefined, 'warn', 'Przywrócono kontekst WebGL');
+    });
   });
 
-  document.addEventListener('visibilitychange', () => hub.note('visibility', { hidden: document.hidden }));
+  // Karta w tle: zapisujemy stan od razu — jej urwanie przy następnym starcie nie jest awarią (`endedInBackground`).
+  hub.setHidden(document.hidden);
+  document.addEventListener('visibilitychange', () => {
+    hub.setHidden(document.hidden);
+    hub.note('visibility', { hidden: document.hidden });
+  });
   const clean = () => hub.markCleanEnd();
   window.addEventListener('pagehide', clean);
   window.addEventListener('beforeunload', clean);

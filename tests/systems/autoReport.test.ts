@@ -125,4 +125,35 @@ describe('hub: zgłoszenie automatyczne (krok 58)', () => {
     second.markCleanEnd();
     expect(new DiagnosticsHub(new DiagnosticStorage(fake), {}, () => 9000).previousEndedAbnormally).toBe(false);
   });
+
+  it('bezpiecznik kart uśpionych: sesja urwana w tle to nie awaria i nie zgłasza się jako krytyczna', () => {
+    const fake = new FakeStorage();
+    const first = new DiagnosticsHub(new DiagnosticStorage(fake), {}, () => 1000);
+    first.setHidden(true); // karta schowana, potem przeglądarka ją zwalnia bez pagehide
+    const second = new DiagnosticsHub(new DiagnosticStorage(fake), {}, () => 5000);
+    expect(second.previousEndedAbnormally).toBe(false);
+    expect(second.errorCount).toBe(0);
+    const policy = new AutoReportPolicy();
+    if (second.previousEndedAbnormally) policy.onEvent(5000, 'previous-session-ended-abnormally', 'warn');
+    expect(policy.poll(5000 + DEBOUNCE, 'yes')).toBeNull();
+
+    // Ta sama karta, ale widoczna w chwili urwania (wróciła z tła i padła) — to nadal awaria.
+    const fake2 = new FakeStorage();
+    const a = new DiagnosticsHub(new DiagnosticStorage(fake2), {}, () => 1000);
+    a.setHidden(true);
+    a.setHidden(false);
+    expect(new DiagnosticsHub(new DiagnosticStorage(fake2), {}, () => 5000).previousEndedAbnormally).toBe(true);
+  });
+
+  it('utrata WebGL anulowana po przywróceniu kontekstu (karta wróciła z tła)', () => {
+    const p = new AutoReportPolicy();
+    p.onEvent(0, 'webgl-context-lost', 'error');
+    p.onRecovered('webgl-context-lost');
+    expect(p.hasPending).toBe(false);
+    expect(p.poll(DEBOUNCE, 'yes')).toBeNull();
+    // Przywrócenie nie kasuje innej, prawdziwej awarii.
+    p.onEvent(10_000, 'error:loop', 'error');
+    p.onRecovered('webgl-context-lost');
+    expect(p.poll(10_000 + DEBOUNCE, 'yes')).toBe('send');
+  });
 });
