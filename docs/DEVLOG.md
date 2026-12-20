@@ -7230,3 +7230,17 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=barbarian`: lej i woda z otworu, zjazd, fade, lądowanie przy wejściu z otwartymi kratami i nagrodą, 0 błędów konsoli. Czarodziejka i co-op z człowiekiem nie sprawdzane w przeglądarce.
 
 **Czeka na ocenę** `#ocena`: czy lej i otwór czytelnie „tłumaczą” próbę; czy lądowanie przy wejściu to dobry sens „ruszamy dalej” (alternatywa: prawdziwe przejście do nowego pokoju).
+
+## Krok 208 (laboratorium, gałąź `lab`): asysta dasha i ostatnia para płyt — Zalewana komnata
+
+**Skąd:** ocena właściciela (20.12.2026) `#ocena` `#zalewana-komnata`: skok po skosie na dwie ostatnie płyty jest nieprecyzyjny, ok. 1 próba na 10 kończy się chybionym dashem; czy da się delikatna asysta bez psucia „jednakowości ruchu w każdej lokacji”.
+
+- **Układ:** ostatnia para płyt (ostatnia tonąca i ocalała) zawsze sąsiaduje **w osi**, nigdy tylko po przekątnej (`FloodConfig.finalPairOrthogonal`, `planSinkRounds`: tury, w których zostaje 2 płyty po przekątnej, są odrzucane, do 60 prób, potem plan bez reguły). Gwarancje skoku z kroków 204–205 bez zmian. Okno trafienia w płytę po przekątnej to ok. ±15° (z kąta do jej środka), w osi znacznie szersze, a między sąsiadami w osi jest też mostek.
+- **Asysta dasha** (`systems/Flood.ts` → `assistDashDirection`, `config` → `dashAssist`): tylko w fazie tonięcia i tylko dla ludzkich bohaterów próby (`Player.dashAssist` ustawiany przez `FloodSite` na czas próby i zdejmowany na końcu; bot nie dostaje, poza próbą dash jest taki sam jak wszędzie). Celem jest punkt stojącej płyty najbliższy nominalnemu lądowaniu (długość dasha × kierunek), cofnięty od brzegu o 10 px. Jeśli leży w **stożku ±16°** od kierunku gracza i nie dalej niż **120 px**, kierunek jest dociągany o **85%** odchylenia. Płyta, która utonie w ciągu 150 ms, nie jest celem; kierunek, który już ląduje na płycie, nie jest zmieniany. Działa też dla blinku Czarodziejki (długość = prędkość × czas dasha, 77 px). Efektywne okno trafienia w płytę po skosie jest ok. 1,5–2× szersze.
+- **Wyłączniki:** `FLOOD_CONFIG.dashAssist.enabled` i `?floodAssist=0` w adresie (porównanie).
+- Ograniczenie: asysta zmienia tylko kierunek, nie długość dasha, więc z miejsca, z którego skok po skosie fizycznie nie sięga płyty, nie pomoże.
+
+**Testy:** `tests/systems/floodAssist.test.ts` (14): stożek, zasięg, flaga, fazy poza tonięciem, płyty tonące, szersze okno trafienia, ostatnia para w osi (7 rozmiarów × 120 seedów, także po przelosowaniu przy każdym [E]), gwarancja skoku i spójność. Pełny `npm run build` zielony.
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1` (solo): asysta ustawiona u gracza, brak z `&floodAssist=0`, dash po przekątnej działa, 0 błędów konsoli. Nie sprawdzano ręcznie Czarodziejki ani wpływu na odczucie ruchu.
+
+**Czeka na ocenę** `#ocena`: czy stożek ±16° i 85% to „delikatnie” (można podnieść/obniżyć w `dashAssist`).

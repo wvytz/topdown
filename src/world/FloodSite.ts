@@ -23,7 +23,7 @@ import type { Player } from '@/entities/Player';
 import type { BotRefuge } from '@/ai/PartnerBotBrain';
 import { trialPenalty } from '@/systems/DeadlyTrials';
 import type { FloodBody, FloodConfig, FloodEvent, FloodLayout } from '@/systems/Flood';
-import { FloodPhase, FloodState, planFloodHop, planFloodLayout, plateCenter, replanFloodRounds } from '@/systems/Flood';
+import { FloodPhase, FloodState, assistDashDirection, planFloodHop, planFloodLayout, plateCenter, replanFloodRounds } from '@/systems/Flood';
 import { eventGold } from '@/systems/RoomEvents';
 import { UiText, uiText } from '@/ui/UiText';
 
@@ -48,6 +48,8 @@ export interface FloodSiteDeps {
   readonly poolFor: (hero: Player) => readonly ItemDefinition[];
   readonly dropLoot: (at: Vector2, drops: readonly LootDrop[]) => void;
   readonly onPlayerHit: (player: Player) => void;
+  /** Bohater sterowany przez AI (bot-partner): jego dasha asysta nie dotyczy. */
+  readonly isBot: (hero: Player) => boolean;
 }
 
 /**
@@ -194,8 +196,28 @@ export class FloodSite {
     effects.impact(this.altarAt.x, this.altarAt.y, TILE_SIZE * 0.5);
     sound.play(SoundCue.GatesSlam, this.altarAt);
     this.aura.finish(now);
+    this.installDashAssist();
     this.say(FLOOD_VISUAL.text.rise, FLOOD_VISUAL.colors.rise);
     diag.note('flood-start', { floor: this.deps.floorNumber, plates: this.layout.plates.length, coop: this.deps.party.members.length > 1 });
+  }
+
+  /**
+   * Asysta dasha (krok 208): tylko na czas próby i tylko ludzkim bohaterom (nie botowi). Wyłączają ją flaga
+   * `dashAssist.enabled` w configu i `?floodAssist=0` w adresie (porównanie z asystą i bez).
+   */
+  private installDashAssist(): void {
+    const { config, party, isBot } = this.deps;
+    const off = new URLSearchParams(window.location.search).get('floodAssist') === '0';
+    if (!config.dashAssist.enabled || off) return;
+    for (const hero of party.members) {
+      if (isBot(hero)) continue;
+      hero.dashAssist = (direction, at) =>
+        assistDashDirection(this.layout, this.state, { x: hero.x - this.origin.x, y: hero.y - this.origin.y }, direction, hero.dashDistancePx, at, config);
+    }
+  }
+
+  private clearDashAssist(): void {
+    for (const hero of this.deps.party.members) hero.dashAssist = null;
   }
 
   private say(text: string, color: string): void {
@@ -264,6 +286,7 @@ export class FloodSite {
   private finish(won: boolean): void {
     if (this.opened) return;
     this.opened = true;
+    this.clearDashAssist();
     for (const gate of this.entrances) this.deps.view.releaseGate(gate);
     this.view.destroy();
     this.aura.destroy();

@@ -12,6 +12,19 @@ import type { Rng } from '@/core/random';
  * Liczby: `config/floodConfig.ts`.
  */
 
+/** Asysta dasha: stożek (pół-kąt w stopniach) wokół kierunku gracza, zasięg i siła „dociągnięcia” kierunku do stojącej płyty. */
+export interface FloodDashAssistConfig {
+  readonly enabled: boolean;
+  /** Pół-kąt stożka (°): asysta działa, gdy cel mieści się tak blisko kierunku dasha. */
+  readonly coneDeg: number;
+  /** Jaką część odchylenia znosi asysta (1 = kierunek wprost na cel). */
+  readonly pull: number;
+  /** Najdalszy punkt płyty (px od bohatera), do którego asysta sięga; dalej dash i tak nie doleci. */
+  readonly reachPx: number;
+  /** Cel to punkt płyty cofnięty od jej brzegu o tyle px (lądowanie w głębi, nie na krawędzi). */
+  readonly insetPx: number;
+}
+
 export interface FloodConfig {
   readonly enabled: boolean;
   /** Najmniejszy pokój (w kaflach) — dłuższy bok `longSide`, krótszy `shortSide` (w dowolnym ustawieniu). */
@@ -24,6 +37,10 @@ export interface FloodConfig {
   readonly rerollEachAttempt: boolean;
   /** Tury zatonięć (krok 205): w której turze toną dwie płyty naraz i od której tury czas (odstęp i zapowiedź) skraca się. */
   readonly rounds: { readonly doubleRound: number; readonly fastFromRound: number; readonly fastFactor: number };
+  /** Krok 208: ostatnia para płyt (przedostatnia stojąca i ocalała) sąsiaduje w osi, nie tylko po przekątnej — skok po skosie jest nieprecyzyjny. */
+  readonly finalPairOrthogonal: boolean;
+  /** Krok 208: asysta kierunku dasha wyłącznie w tej próbie (nie zmienia dasha poza nią, nie dotyczy bota). */
+  readonly dashAssist: FloodDashAssistConfig;
   readonly timing: {
     /** Drżenie i zamknięcie krat przed pierwszym przybraniem wody (ms). */
     readonly windupMs: number;
@@ -145,6 +162,11 @@ function adjacent(a: { cx: number; cy: number }, b: { cx: number; cy: number }):
   return (a.cx !== b.cx || a.cy !== b.cy) && Math.abs(a.cx - b.cx) <= 1 && Math.abs(a.cy - b.cy) <= 1;
 }
 
+/** Czy dwie płyty siatki sąsiadują w osi (nie po przekątnej). */
+function orthogonal(a: { cx: number; cy: number }, b: { cx: number; cy: number }): boolean {
+  return Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy) === 1;
+}
+
 /** Czy płyty z `ids` tworzą spójny zbiór (każdą da się osiągnąć skokami po sąsiadach). */
 function connected(plates: readonly FloodPlate[], ids: ReadonlySet<number>): boolean {
   const first = ids.values().next();
@@ -167,6 +189,18 @@ function connected(plates: readonly FloodPlate[], ids: ReadonlySet<number>): boo
  * stojące płyty są spójne, a każda tonąca płyta ma sąsiada, który zostaje po całej turze. Ostatnia płyta zostaje.
  */
 export function planSinkRounds(plates: readonly FloodPlate[], startId: number, config: FloodConfig, rng: Rng): number[][] {
+  // Krok 208: ostatnia para ma sąsiadować w osi; kolejność może wpaść w ślepy zaułek, więc próbujemy kilka razy
+  // (bez reguły na koniec — dla układów, w których nie da się inaczej).
+  if (config.finalPairOrthogonal) {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const rounds = tryPlanSinkRounds(plates, startId, config, rng, true);
+      if (rounds) return rounds;
+    }
+  }
+  return tryPlanSinkRounds(plates, startId, config, rng, false)!;
+}
+
+function tryPlanSinkRounds(plates: readonly FloodPlate[], startId: number, config: FloodConfig, rng: Rng, finalOrthogonal: boolean): number[][] | null {
   const remaining = new Set<number>(plates.map((p) => p.id));
   const sinkRounds: number[][] = [];
   // Zbiór stojących po turze musi być spójny, a każda tonąca płyta ma mieć sąsiada, który zostaje (skok na stojącą).
@@ -174,6 +208,10 @@ export function planSinkRounds(plates: readonly FloodPlate[], startId: number, c
     const rest = new Set(remaining);
     for (const id of picked) rest.delete(id);
     if (rest.size === 0 || !connected(plates, rest)) return false;
+    if (finalOrthogonal && rest.size === 2) {
+      const [a, b] = [...rest];
+      if (!orthogonal(plates[a!]!, plates[b!]!)) return false;
+    }
     return picked.every((id) => [...rest].some((other) => adjacent(plates[id]!, plates[other]!)));
   };
   while (remaining.size > 1) {
@@ -187,6 +225,7 @@ export function planSinkRounds(plates: readonly FloodPlate[], startId: number, c
     }
     if (!picked) {
       let candidates = ids.filter((id) => valid([id]));
+      if (candidates.length === 0) return null;
       if (sinkRounds.length === 0 && candidates.length > 1) candidates = candidates.filter((id) => id !== startId);
       picked = [candidates[rng.int(0, candidates.length - 1)]!];
     }
@@ -551,6 +590,51 @@ export class FloodState {
     this.current = phase;
     this.phaseStart = now;
   }
+}
+
+/**
+ * Asysta dasha (krok 208): gdy w trwającej próbie gracz dashuje w stronę stojącej płyty, ale jego kierunek mija ją o kilka
+ * stopni (skok po skosie jest nieprecyzyjny), kierunek jest lekko dociągany do tej płyty. Celem jest punkt płyty najbliższy
+ * nominalnemu miejscu lądowania, cofnięty od brzegu o `insetPx`. Działa tylko, gdy cel leży w stożku `coneDeg` wokół kierunku
+ * gracza i nie dalej niż `reachPx`. `from` i wynik w pikselach lokalnych (względem początku układu płyt); zwraca jednostkowy
+ * kierunek albo null, gdy asysta nic nie zmienia (wyłączona, próba nie w fazie tonięcia, brak celu w stożku).
+ */
+export function assistDashDirection(
+  layout: FloodLayout,
+  state: FloodState,
+  from: { readonly x: number; readonly y: number },
+  dir: { readonly x: number; readonly y: number },
+  dashPx: number,
+  now: number,
+  config: FloodConfig,
+): { readonly x: number; readonly y: number } | null {
+  const assist = config.dashAssist;
+  if (!assist.enabled || state.phase !== FloodPhase.Sinking) return null;
+  const length = Math.hypot(dir.x, dir.y);
+  if (length === 0) return null;
+  const ux = dir.x / length;
+  const uy = dir.y / length;
+  const here = plateAt(layout, from, 0);
+  const landing = { x: from.x + ux * dashPx, y: from.y + uy * dashPx };
+  const coneRad = (assist.coneDeg * Math.PI) / 180;
+  const aimAngle = Math.atan2(uy, ux);
+  let best: { delta: number; abs: number } | null = null;
+  for (const plate of layout.plates) {
+    if (plate.id === here?.id || !state.standable(plate.id, now + 150)) continue;
+    const inset = Math.min(assist.insetPx, plate.w / 2, plate.h / 2);
+    const target = { x: clamp(landing.x, plate.x + inset, plate.x + plate.w - inset), y: clamp(landing.y, plate.y + inset, plate.y + plate.h - inset) };
+    const distance = Math.hypot(target.x - from.x, target.y - from.y);
+    if (distance < 1 || distance > assist.reachPx) continue;
+    let delta = Math.atan2(target.y - from.y, target.x - from.x) - aimAngle;
+    while (delta > Math.PI) delta -= 2 * Math.PI;
+    while (delta < -Math.PI) delta += 2 * Math.PI;
+    const abs = Math.abs(delta);
+    if (abs > coneRad || (best && abs >= best.abs)) continue;
+    best = { delta, abs };
+  }
+  if (!best || best.abs < 1e-6) return null;
+  const turned = aimAngle + best.delta * clamp(assist.pull, 0, 1);
+  return { x: Math.cos(turned), y: Math.sin(turned) };
 }
 
 /** Co robi bot-partner w tej klatce: dokąd iść (piksele lokalne) i czy teraz dashować. */
