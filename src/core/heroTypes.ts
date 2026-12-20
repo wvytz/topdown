@@ -67,6 +67,17 @@ export interface BeamConfig {
   /** Krok 180: ułamek premii Ostrza (+obrażeń ciosu) doliczany do każdego tyknięcia promienia. */
   readonly bladeDamageFraction: number;
   /**
+   * Krok 201 (balans po przejściu Czarodziejką): premia z Ostrza liczona z `bladeDamageFraction` ląduje tu, a nie
+   * w `damagePerTick` — rośnie z Wyrwą tylko do ×`growth.bonusMultiplier` (podstawa idzie do `damageMultiplier`).
+   * Konfiguracja bohatera podaje 0; ustawia ją `applySorceryModifiers`.
+   */
+  readonly itemBonusPerTick: number;
+  /**
+   * Krok 201: jaką część przyspieszenia z Rękawic (i Rozpędu) dostaje odstęp tyknięć promienia (0..1).
+   * Promień i tak przebija wszystkich w linii, więc pełne tempo ataku robiło z niego najmocniejszą broń gry.
+   */
+  readonly attackSpeedFraction: number;
+  /**
    * Krok 180: co które tyknięcie to „impuls” — niesie statusy broni (bez ogłuszenia), leczy Wampirzym kłem
    * i liczy się jako atak główny (Rozpęd, Fala ostrza). Pierwsze tyknięcie po zapaleniu jest impulsem.
    */
@@ -75,7 +86,7 @@ export interface BeamConfig {
    * Krok 181, Wyrwa (prośba właściciela: promień rosnący wykładniczo): przez `maxChannelMs` obrażenia tyknięcia
    * rosną od ×1 do ×`damageMultiplier`, a szerokość od ×1 do ×`widthMultiplier` — oba jak potęga czasu.
    */
-  readonly growth: { readonly damageMultiplier: number; readonly widthMultiplier: number };
+  readonly growth: { readonly damageMultiplier: number; readonly widthMultiplier: number; readonly bonusMultiplier: number };
 }
 
 export interface SorceryConfig {
@@ -142,6 +153,14 @@ export function archeryOf(kit: HeroKit): ArcheryConfig | null {
   return kit.kind === 'archery' ? kit.archery : null;
 }
 
+/** Fala Supernowej (krok 201). */
+export interface SupernovaWave {
+  /** Opóźnienie od końca rozbiegu (ms). */
+  readonly atMs: number;
+  readonly radius: number;
+  readonly damage: number;
+}
+
 /**
  * Ultimate (R, krok 98 — pomysł właściciela): mocna umiejętność na pasku mocy.
  * Barbarzyńca — Szał, Czarodziejka — Supernowa z tarczą, łucznik — Totem-wabik.
@@ -162,12 +181,24 @@ export type UltimateConfig =
   | {
       readonly kind: 'supernova';
       readonly name: string;
-      /** Wybuch wokół Czarodziejki: magia, odrzut od środka. */
-      readonly radius: number;
-      readonly damage: number;
+      /**
+       * Krok 201 (Czarodziejka: „superumiejętność niewidoczna i bez impactu”): rozbieg (zbierania mocy; bohaterka
+       * już nietykalna), potem kolejne fale uderzeniowe, potem Przeciążenie promienia. Przedtem: jedno kółko 88.
+       */
+      readonly windupMs: number;
+      /** Fale od końca rozbiegu (`atMs`); każda rani wrogów i bossa w swoim promieniu i odrzuca od środka. */
+      readonly waves: readonly SupernovaWave[];
       readonly knockback: number;
-      /** Tarcza po wybuchu: tyle ms bez przyjmowania trafień. */
+      /** Pociski wrogów w promieniu fali znikają (poza falami bossów — to ich mechanika). */
+      readonly clearsShots: boolean;
+      /** Nietykalność od końca rozbiegu: tyle ms bez przyjmowania trafień (rozbieg też jest nietykalny). */
       readonly shieldMs: number;
+      /**
+       * Przeciążenie: od pierwszej fali promień PPM świeci bez blokady i bez limitu czasu, a Wyrwa startuje nie od zera,
+       * tylko od `overchargeFloor` (0..1) swojego narastania.
+       */
+      readonly overchargeMs: number;
+      readonly overchargeFloor: number;
     }
   | {
       readonly kind: 'totem';

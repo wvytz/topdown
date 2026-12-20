@@ -30,7 +30,7 @@ import type { MeleeSwing } from '@/systems/MeleeResolver';
 import type { PlayerLoadout } from '@/systems/PlayerLoadout';
 import { computeHeroLoadout } from '@/systems/PlayerLoadout';
 import type { BeamStrike, OrbSplash } from '@/systems/Sorcery';
-import { beamGrowth, beamPulseStatus, beamReach, crystalPoint, isBeamPulse, splashDamage } from '@/systems/Sorcery';
+import { beamGrowth, beamPulseStatus, beamTickDamage, beamReach, crystalPoint, isBeamPulse, splashDamage } from '@/systems/Sorcery';
 import { Timer } from '@/systems/Timer';
 import type { AimTarget } from '@/systems/touchAim';
 import { applyRage } from '@/systems/Ultimate';
@@ -54,6 +54,8 @@ export interface HeroStrikeTargets {
   beam(beam: BeamStrike, attacker: Player): number;
   /** Rozprysk kuli, fala uderzeniowa i Supernowa — wrogowie i boss. */
   splash(strike: OrbSplash, attacker: Player): void;
+  /** Krok 201: Supernowa zdmuchuje pociski wrogów w kole; zwraca, ile usunęła. */
+  clearShots(center: Vector2, radius: number): number;
   dash(sweep: DashSweep, alreadyHit: Set<object>, attacker: Player): void;
 }
 
@@ -118,6 +120,7 @@ export class HeroCombat {
       effects: deps.effects,
       playerShots: deps.playerShots,
       blast: (strike) => deps.strikes.splash(strike, deps.player),
+      clearShots: (center, radius) => deps.strikes.clearShots(center, radius),
       targets: deps.aimTargets,
       onRageChanged: () => deps.player.applyLoadout(this.loadout()),
       floorNumber: deps.floorNumber,
@@ -476,8 +479,8 @@ export class HeroCombat {
     const length = blocked(from) ? 0 : beamReach(from, angle, config.range, blocked);
     const to = { x: from.x + dir.x * length, y: from.y + dir.y * length };
     const halfWidth = config.halfWidth * beamGrowth(charge, config.growth.widthMultiplier);
-    const damage = this.boost(Math.max(1, Math.round(config.damagePerTick * beamGrowth(charge, config.growth.damageMultiplier))));
-    this.drawBeam(from, to, halfWidth);
+    const damage = this.boost(beamTickDamage(config, charge));
+    this.drawBeam(from, to, halfWidth, player.isBeamOvercharged(now));
     dynamicLights.beam(this.deps.scene, from, to);
     for (let i = 0; i < ticks; i++) {
       // Krok 180: impuls niesie statusy przedmiotów, leczy kłem i liczy się jako atak główny (Rozpęd, Fala ostrza).
@@ -505,13 +508,15 @@ export class HeroCombat {
    * Wyrwa (krok 181) w fiolecie Czarodziejki: trzy warstwy grubości zależnej od `halfWidth` (rośnie z narastaniem),
    * kula energii u kryształu i na końcu; jądro migocze tylko wizualnie (Math.random wolno).
    */
-  private drawBeam(from: Vector2, to: Vector2, halfWidth: number): void {
+  private drawBeam(from: Vector2, to: Vector2, halfWidth: number, overcharged: boolean): void {
     const gfx = this.beamGfx ?? (this.beamGfx = this.deps.scene.add.graphics().setDepth(RENDER_DEPTH.slash));
     const C = SORCERY_COLORS;
     const outer = Math.max(3, Math.round(halfWidth * 2));
     const mid = Math.max(2, Math.round(halfWidth * 1.25));
     const core = Math.max(1, Math.round(halfWidth * 0.5)) + (Math.random() < 0.5 ? 0 : 1);
     gfx.clear();
+    // Przeciążenie Supernowej (krok 201): szeroka, półprzezroczysta otoczka jasnego fioletu wokół zwykłego promienia.
+    if (overcharged) gfx.lineStyle(outer + 6, C.light, 0.4).lineBetween(from.x, from.y, to.x, to.y);
     gfx.lineStyle(outer, C.deep, 1).lineBetween(from.x, from.y, to.x, to.y);
     gfx.lineStyle(mid, C.base, 1).lineBetween(from.x, from.y, to.x, to.y);
     gfx.lineStyle(core, C.core, 1).lineBetween(from.x, from.y, to.x, to.y);

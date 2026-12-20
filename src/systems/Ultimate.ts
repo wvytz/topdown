@@ -71,13 +71,38 @@ export function gaugeConfigFor(hero: HeroDefinition, base: UltimateGaugeConfig):
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
+type Supernova = Extract<UltimateConfig, { kind: 'supernova' }>;
+
+/** Krok 201: oś czasu Supernowej od użycia (ms): pierwsza fala, ostatnia fala i koniec działania (pasek mocy stoi do końca). */
+export function supernovaTimeline(config: Supernova): { readonly firstWaveAt: number; readonly lastWaveAt: number; readonly end: number } {
+  const offsets = config.waves.map((wave) => wave.atMs);
+  const firstWaveAt = config.windupMs + (offsets.length > 0 ? Math.min(...offsets) : 0);
+  const lastWaveAt = config.windupMs + (offsets.length > 0 ? Math.max(...offsets) : 0);
+  const end = Math.max(config.windupMs + config.shieldMs, firstWaveAt + config.overchargeMs, lastWaveAt);
+  return { firstWaveAt, lastWaveAt, end };
+}
+
+/** Krok 201: fale, które mają już wybuchnąć (indeksy od `fired`), gdy od użycia minęło `elapsedMs`. */
+export function dueSupernovaWaves(config: Supernova, elapsedMs: number, fired: number): number[] {
+  const due: number[] = [];
+  for (let i = fired; i < config.waves.length; i++) {
+    if (elapsedMs >= config.windupMs + (config.waves[i]?.atMs ?? Infinity)) due.push(i);
+  }
+  return due;
+}
+
+/** Krok 201: ile procent rozbiegu minęło (0..1) — rozmiar jądra i zapadającego się pierścienia. */
+export function windupProgress(config: Supernova, elapsedMs: number): number {
+  return config.windupMs > 0 ? Math.min(1, Math.max(0, elapsedMs / config.windupMs)) : 1;
+}
+
 /** Jak długo ultimate „trwa” (pasek wtedy stoi): szał, tarcza Supernowej albo totem. */
 export function ultimateActiveMs(ultimate: UltimateConfig): number {
   switch (ultimate.kind) {
     case 'rage':
       return ultimate.durationMs;
     case 'supernova':
-      return ultimate.shieldMs;
+      return supernovaTimeline(ultimate).end;
     case 'totem':
       return ultimate.durationMs;
   }
@@ -89,7 +114,7 @@ export function ultimateGuardMs(ultimate: UltimateConfig): number {
     case 'rage':
       return ultimate.invulnerable ? ultimate.durationMs : 0;
     case 'supernova':
-      return ultimate.shieldMs;
+      return ultimate.windupMs + ultimate.shieldMs;
     case 'totem':
       return 0;
   }

@@ -6867,6 +6867,45 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Czeka na ocenę:** tempo (3,0 → 1,75 s) i czas narastania, szerokość okna przy ścianie, czytelność czerwonych pasów w ciemnych piętrach, wygląd belki (rysowana w kodzie), hak kosy, wymiana płytek wstrzymania (2 s) w co-opie, czy 3 pasy wystarczą.
 
+## Krok 201b — Czarodziejka po przejściu gry (numer 201 dzielony z wpisem „Tablica wyników”; kolejność scalenia: Tablica 201, reset 202, Czarodziejka 201b): słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
+
+**Skąd:** właściciel (20.12.2026) przeszedł grę Czarodziejką (7 pięter, 886 zł, 22 przedmioty, 2 przemiany): „wydaje się zbyt silna, a jej superumiejętność jest bardzo niewidoczna i brakuje jej impactu”. Rdzeń klasy (ciągły promień + chód ze spowolnieniem) zostaje bez zmian (decyzja z kroku 180).
+
+**Przyczyny przewagi** (analiza liczb z `loadout`, te same funkcje co w grze; pojedynczy cel, pełne 3 s Wyrwy + 1 s blokady; Ostrze i Rękawice to dwa przedmioty, które liczą się najbardziej):
+
+| Zestaw | Barbarzyńca | Promień przed | Promień po |
+|---|---|---|---|
+| bez przedmiotów | 48/s | 47/s | 39/s |
+| Ostrze ×2, Rękawice ×1 | 69/s | 71/s | 53/s |
+| Ostrze ×4, Rękawice ×2 | 94/s | 101/s | 76/s |
+| Ostrze ×5, Rękawice ×3 | 113/s | 124/s | 88/s |
+| Ostrze ×8, Rękawice ×5 | 142/s | 158/s | 114/s |
+
+1. **Premia z Ostrza rosła ×4 razem z Wyrwą** (premia wchodziła do `damagePerTick`, a Wyrwa mnoży całe tyknięcie), więc każdy przedmiot na obrażenia był u niej wart czterokrotnie więcej niż u barbarzyńcy.
+2. **Rękawice skracały odstęp tyknięć w pełnej mierze**, a promień przy tym przebija wszystkich w linii (170 px, szerokość ×3) i bije z dystansu — w pojedynkę już wyprzedzał barbarzyńcę, a w tłumie i na bossach z uchylaniem się dochodzą przebicie i bezpieczeństwo.
+3. Do tego kule w czasie blokady promienia, Passa (`outgoingMultiplier` działa na tyknięcia), Fala ostrza i Rozpęd liczone od impulsu promienia (co 3. tyknięcie).
+Bot-partner tego nie pokazuje (nie trzyma PPM jak człowiek): na piętrze 3 z zestawem ×5/×3 Czarodziejka bota robiła 43/s, a barbarzyńca 57/s (`node tools/balance.mjs --items "blade*5,gloves*3,heart*3" --god 1 --floors 3-3 --only boss`) — to samo wąskie gardło co w pomiarze U8e.
+
+**Co zmieniłem (promień):**
+- `damagePerTick` 6 → 5; premia z Ostrza (`bladeDamageFraction` 0,34 → 0,4) jest osobnym polem `itemBonusPerTick` i rośnie z Wyrwą tylko do ×`growth.bonusMultiplier` = 2 (podstawa dalej ×4).
+- `attackSpeedFraction` = 0,5: odstęp tyknięć dostaje połowę przyspieszenia z Rękawic i Rozpędu (`beamCooldownMultiplier`).
+- Efekt: w pojedynkę promień to teraz ok. 75–80% barbarzyńcy w każdym zestawie (test pilnuje przedziału 60–90%), a przewaga zostaje w zasięgu, przebiciu i bezpieczeństwie. HP, chód, kule, teleport i statusy impulsu bez zmian.
+
+**Supernowa (R) od nowa** (`config/heroConfig.ts` `ultimate`, `systems/Ultimate.ts`, `combat/UltimateManager.ts`):
+- **Rozbieg 0,45 s:** pierścień zapada się do jądra, które rośnie i jaśnieje (już nietykalna; dźwięk akordu z `SoundCue.Ultimate`).
+- **3 fale** po 0 / 170 / 340 ms od końca rozbiegu, promienie 90 / 140 / 200 px, obrażenia 50 / 55 / 65 (razem 170 w środku, wcześniej jedno kółko 88, promień 130); każda fala to gruby pierścień z wypełnieniem (`effects.supernovaWave`), tąpnięcie (`SoundCue.Nova`) i odrzut 380. Pierwsza fala daje fioletowy, półprzezroczysty błysk ekranu (nie pełna biel; `reduceFlashes` go pomija) i wstrząs ×2.
+- **Pociski wrogów w kole fali znikają** (`ProjectileManager.clearInRadius`); fale bossów (`waves`) zostają — to ich mechanika.
+- **Przeciążenie 3 s:** od pierwszej fali promień PPM świeci bez limitu i bez blokady (`BeamChannel.overcharge`), a Wyrwa startuje od 55% narastania (×2,1 obrażeń, ×1,8 szerokości na starcie). Widać to: jaśniejsza otoczka wokół promienia i trzy obracające się łuki przy Czarodziejce (mrugają w ostatniej sekundzie). Nietykalność 3 s od końca rozbiegu (jak wcześniej tarcza).
+- **Ile to daje:** na arenie piętra 3 (750 HP, Ostrze ×5, Rękawice ×3, bohaterka stoi 90 px od bossa i trzyma PPM) Supernowa dokłada ok. +300 obrażeń w pierwszych 3,5 s (boss padł po ok. 5 s zamiast po 7–8 s); do porównania — Szał barbarzyńcy dokłada ok. +230 (z konfiguracji: ×1,5 obrażeń na sekundę przez 4 s). Pasek mocy jak dotąd (50 s albo zabicia).
+
+**Narzędzia:** `tools/balance.mjs` dostał `--items <lista|default>` (zestaw jak po przejściu pięter albo własna lista `blade*5,gloves*3`) i `--god 1` (bot nie ginie, mierzymy same obrażenia).
+
+**Testy:** `tests/systems/sorcery.test.ts` (podział premii, `beamCooldownMultiplier`, 60–90% barbarzyńcy dla pięciu zestawów, `BeamChannel.overcharge`: bez limitu, próg Wyrwy, brak blokady po puszczeniu, zniesienie blokady), `tests/systems/ultimate.test.ts` (oś czasu fal, `dueSupernovaWaves`, nietykalność z rozbiegiem). `npm run build` zielony.
+
+**Weryfikacja w grze (Chromium, kroki 16 ms):** `?hero=sorceress&floor=3&seed=7&boss=1` — R: rozbieg, błysk, 3 pierścienie, łuki Przeciążenia, promień z otoczką; bez błędów w konsoli.
+
+**Czeka na ocenę:** czy 75–80% barbarzyńcy w pojedynkę to dobra półka (nie za mało w nawale?), długość rozbiegu 0,45 s, siła 170 + Przeciążenie, czytelność błysku i pierścieni na jasnej posadzce (ruiny) i w ciemnych piętrach, czy Przeciążenie powinno też dawać szybszy chód.
+
 ## Krok 201 — Tablica wyników: kolejka nie blokuje się na odrzuconym wpisie; bezpiecznik kart uśpionych w raportach awarii (laboratorium; numer 201, bo 200 to PR #138) `#uwagi-testera` `#tablica-wynikow` `#diagnostyka`
 
 **Skąd:** uwaga testera bulermiszcz z 2.11 („tablica highscore nie dodaje nowych wyników, cały czas są te same”) i zestawienie testerów z 16.12: crashe w skrzynce to głównie karty w tle (Android Firefox), czyli fałszywe alarmy wykrywacza „sesja urwana”. Właściciel 20.12: „zbadaj sprawę tablicy wyników i dodaj bezpiecznik dla uśpionych kart”.

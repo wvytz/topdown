@@ -2568,6 +2568,26 @@ export const ULTIMATE_VISUAL = {
   totem: { sheet: 'totem', rise: 'rise', idle: 'idle', originY: 33 / 36, wood: 0x8a5a32, woodDark: 0x4e3018, glow: 0xffe08a, height: 25 },
   shakeMs: 160,
   shakeIntensity: 0.006,
+  /**
+   * Supernowa (krok 201): rozbieg — jądro rośnie, a pierścień zapada się z `windupRingRadius` do postaci; fale — grube
+   * pierścienie z jasnym wypełnieniem (`ringMs` ich życia); błysk ekranu i silniejszy wstrząs przy pierwszej fali;
+   * Przeciążenie — obracające się łuki wokół bohaterki.
+   */
+  supernova: {
+    windupRingRadius: 64,
+    windupCoreRadius: 13,
+    ringMs: 480,
+    ringStroke: 5,
+    ringFillAlpha: 0.22,
+    flashMs: 160,
+    flashColor: 0xdcc4ff,
+    flashAlpha: 0.22,
+    shakeMs: 320,
+    shakeIntensity: 0.011,
+    auraRadius: 22,
+    auraArcs: 3,
+    auraSpinMs: 900,
+  },
 } as const;
 
 /** Fala uderzeniowa Czarodziejki (krok 97): pierścień rośnie od środka do promienia fali i gaśnie. */
