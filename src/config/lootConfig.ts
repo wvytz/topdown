@@ -301,30 +301,41 @@ export const HIGHSCORE_CONFIG = {
 /**
  * Tablice wyników (krok 91a): wspinaczka i osobna tablica aren bossów — klucze magazynu i trasy workera.
  * `seenKey` (krok 94): ostatnio oglądane miejsce własnego rekordu na ekranie startowym.
+ *
+ * Wersja klucza (`vN`) podbijamy przy resecie tablic (krok 202, 20.12.2026: v1 → v2): stare lokalne rekordy,
+ * kolejka niewysłanych wyników i zapamiętane miejsca nie trafiają wtedy na wyczyszczoną wspólną tablicę.
+ * Klucze poprzednich wersji — `HIGHSCORE_LEGACY_KEYS` — gra kasuje przy starcie (z przyrostkiem `.mobile` też).
  */
 export const HIGHSCORE_BOARDS = {
   tower: {
-    storageKey: 'tower-crawler.highscores.v1',
-    outboxKey: 'tower-crawler.highscores.outbox.v1',
-    seenKey: 'tower-crawler.highscores.seen.v1',
+    storageKey: 'tower-crawler.highscores.v2',
+    outboxKey: 'tower-crawler.highscores.outbox.v2',
+    seenKey: 'tower-crawler.highscores.seen.v2',
     path: '/scores',
   },
   arenas: {
-    storageKey: 'tower-crawler.arena-highscores.v1',
-    outboxKey: 'tower-crawler.arena-highscores.outbox.v1',
-    seenKey: 'tower-crawler.arena-highscores.seen.v1',
+    storageKey: 'tower-crawler.arena-highscores.v2',
+    outboxKey: 'tower-crawler.arena-highscores.outbox.v2',
+    seenKey: 'tower-crawler.arena-highscores.seen.v2',
     path: '/arena-scores',
   },
   /** Co-op (etap C7, decyzja właściciela: osobna tablica): wynik drużyny = wspólne złoto w chwili śmierci obu. */
   coop: {
-    storageKey: 'tower-crawler.coop-highscores.v1',
-    outboxKey: 'tower-crawler.coop-highscores.outbox.v1',
-    seenKey: 'tower-crawler.coop-highscores.seen.v1',
+    storageKey: 'tower-crawler.coop-highscores.v2',
+    outboxKey: 'tower-crawler.coop-highscores.outbox.v2',
+    seenKey: 'tower-crawler.coop-highscores.seen.v2',
     path: '/coop-scores',
   },
 } as const;
 
 export type HighscoreBoardId = keyof typeof HIGHSCORE_BOARDS;
+
+/** Klucze magazynu sprzed resetu tablic (v1), do usunięcia z przeglądarki gracza. */
+export const HIGHSCORE_LEGACY_KEYS: readonly string[] = [
+  'highscores',
+  'arena-highscores',
+  'coop-highscores',
+].flatMap((board) => [`tower-crawler.${board}.v1`, `tower-crawler.${board}.outbox.v1`, `tower-crawler.${board}.seen.v1`]);
 
 export const PICKUP_CONFIG = {
   /** Z tej odległości mikstury i przedmioty same lecą do gracza. */
