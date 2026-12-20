@@ -1,5 +1,6 @@
 import type { ScoreEntry } from '@/systems/Highscores';
 import type { RemoteScoreSource } from '@/persistence/SharedHighscores';
+import { ScoreRejectedError } from '@/persistence/SharedHighscores';
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -33,7 +34,7 @@ export function createWorkerScoreSource(baseUrl: string, fetchFn: FetchFn, path 
         }),
         signal,
       });
-      if (!response.ok) throw new Error(`scores: HTTP ${response.status}`);
+      if (!response.ok) throw new ScoreRejectedError(response.status, path);
     },
   };
 }

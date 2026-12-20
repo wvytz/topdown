@@ -4,6 +4,7 @@ import type { KeyValueStorage } from '@/persistence/HighscoreStorage';
 import { HighscoreStorage } from '@/persistence/HighscoreStorage';
 import type { RemoteScoreSource } from '@/persistence/SharedHighscores';
 import { SharedHighscores } from '@/persistence/SharedHighscores';
+import { HIGHSCORE_BOARDS } from '@/config/lootConfig';
 import { SeenRankStorage } from '@/persistence/SeenRankStorage';
 
 function memory(): KeyValueStorage & { data: Map<string, string> } {
@@ -18,10 +19,10 @@ describe('wyniki na ekranie startowym (krok 94)', () => {
     const stored: ScoreEntry[] = [{ score: 100, floor: 2, timestamp: 1, name: 'Ala' }];
     const remote: RemoteScoreSource = { fetchTop: async () => [...stored], submit: async (entry) => void stored.push(entry) };
     const storage = memory();
-    storage.setItem('tower-crawler.highscores.outbox.v1', JSON.stringify([{ score: 50, floor: 1, timestamp: 2 }]));
+    storage.setItem(HIGHSCORE_BOARDS.tower.outboxKey, JSON.stringify([{ score: 50, floor: 1, timestamp: 2 }]));
     const shared = new SharedHighscores(new HighscoreStorage(storage, 50, 5), remote, storage, options);
     expect((await shared.fetchShared())?.map((x) => x.score)).toEqual([100, 50]);
-    expect(storage.data.get('tower-crawler.highscores.outbox.v1')).toBe('[]');
+    expect(storage.data.get(HIGHSCORE_BOARDS.tower.outboxKey)).toBe('[]');
   });
 
   it('fetchShared bez usługi albo przy błędzie sieci = null', async () => {

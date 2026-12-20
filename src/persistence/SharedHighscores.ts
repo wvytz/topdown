@@ -13,6 +13,24 @@ export interface RemoteScoreSource {
   submit(entry: ScoreEntry, signal: AbortSignal): Promise<void>;
 }
 
+/**
+ * Worker odrzucił wpis na stałe (np. 400 „invalid entry” albo 403): ponawianie nic nie da.
+ * Tymczasowe odmowy (408, 429, 5xx) i brak sieci to zwykły błąd — wpis zostaje w kolejce.
+ */
+export class ScoreRejectedError extends Error {
+  constructor(
+    readonly status: number,
+    readonly path: string,
+  ) {
+    super(`${path}: HTTP ${status}`);
+    this.name = 'ScoreRejectedError';
+  }
+
+  get permanent(): boolean {
+    return this.status >= 400 && this.status < 500 && this.status !== 408 && this.status !== 429;
+  }
+}
+
 export interface SharedHighscoresOptions {
   readonly maxEntries: number;
   readonly podiumSize: number;
@@ -22,6 +40,8 @@ export interface SharedHighscoresOptions {
   readonly outboxKey?: string;
   /** Porządek tablicy; brak = wspinaczka (złoto, potem piętro). */
   readonly compare?: ScoreComparator;
+  /** Wpis odrzucony na stałe i wyrzucony z kolejki (do dziennika diagnostycznego). */
+  readonly onRejected?: (entry: ScoreEntry, status: number) => void;
 }
 
 
@@ -90,19 +110,24 @@ export class SharedHighscores {
     }
   }
 
-  /** Wysyła kolejkę po kolei; przy pierwszym błędzie przerywa, reszta czeka na następny raz. */
+  /**
+   * Wysyła kolejkę po kolei; przy błędzie tymczasowym (sieć, limit, 5xx) przerywa, reszta czeka na następny raz.
+   * Wpis odrzucony na stałe (np. zły zegar → 400) wypada z kolejki — inaczej stałby na jej czele i blokował
+   * wszystkie późniejsze wyniki („tablica cały czas pokazuje te same wyniki”).
+   */
   private async flushOutbox(remote: RemoteScoreSource): Promise<void> {
     const pending = this.loadOutbox();
-    let sent = 0;
+    let done = 0;
     for (const entry of pending) {
       try {
         await remote.submit(entry, this.timeout());
-      } catch {
-        break;
+      } catch (error) {
+        if (!(error instanceof ScoreRejectedError) || !error.permanent) break;
+        this.options.onRejected?.(entry, error.status);
       }
-      sent++;
+      done++;
     }
-    if (sent > 0) this.saveOutbox(pending.slice(sent));
+    if (done > 0) this.saveOutbox(pending.slice(done));
   }
 
   private get outboxKey(): string {

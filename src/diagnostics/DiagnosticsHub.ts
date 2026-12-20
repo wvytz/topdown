@@ -9,7 +9,7 @@ import { HighscoreStorage } from '@/persistence/HighscoreStorage';
 import type { DiagData, DiagLevel, DiagSession } from '@/systems/Diagnostics';
 import type { ReportKind, SendResult } from '@/systems/ReportEnvelope';
 import { SendThrottle, buildEnvelope } from '@/systems/ReportEnvelope';
-import { DiagnosticLog, describeError, endedAbnormally, formatReport } from '@/systems/Diagnostics';
+import { DiagnosticLog, describeError, endedAbnormally, endedInBackground, formatReport } from '@/systems/Diagnostics';
 import { FEEDBACK_CONFIG } from '@/config/feedbackConfig';
 import { buildFeedbackText, normalizeFeedback } from '@/systems/Feedback';
 
@@ -56,6 +56,9 @@ export class DiagnosticsHub {
         lastBeatS: last?.lastBeat ? Math.round(last.lastBeat.t / 1000) : null,
         ...(last?.lastBeat?.state ?? {}),
       }, 'warn', 'Poprzednia sesja urwała się bez zamknięcia (wyrzucenie, awaria lub zabicie karty)');
+    } else if (endedInBackground(last)) {
+      // Karta uśpiona w tle i zwolniona przez przeglądarkę — zwykłe zdarzenie, bez alarmu i bez raportu awarii.
+      this.note('previous-session-ended-in-background', { previous: last?.id ?? null }, 'info', 'Poprzednia karta została uśpiona w tle');
     } else {
       this.persist();
     }
@@ -98,6 +101,16 @@ export class DiagnosticsHub {
       return this.provider?.() ?? {};
     } catch {
       return { stateProviderFailed: true };
+    }
+  }
+
+  /** Karta schowana (true) albo znów widoczna (false) — zapisujemy od razu, bo ukryta karta może zniknąć bez ostrzeżenia. */
+  setHidden(hidden: boolean): void {
+    try {
+      this.log.setHidden(hidden);
+      this.persist();
+    } catch {
+      // Nic.
     }
   }
 

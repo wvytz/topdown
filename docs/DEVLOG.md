@@ -6772,6 +6772,153 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Weryfikacja w grze:** `?floor=2&seed=7&crusher=1` — stojący pośrodku traci 75 HP z 100 (jedno zgniecenie, bez drugiego), ląduje w luce; dociskanie do ściany i skręt w bok ślizga bez zacięć.
 
+
+## Krok 195 — Zabójcze próby: poziomy zgniatacz, kategoria w kodzie i nowa próba Memory (laboratorium) `#decyzja` `#smiertelne-proby` `#oltarz-zgniatacza` `#memory`
+
+**Skąd:** prośba właściciela 15.12.2026: „ołtarz jest fajny, zrób też jego poziomą wersję”, dodać kategorię zabójczych prób razem z ołtarzem zgniatacza i kolejną pułapkę „memory” — trzeba w odpowiedniej kolejności wchodzić na płytki w sali, płytki podświetlają się na 2 s i trzeba zdążyć; własna wariacja mile widziana. Praca na linii `lab` (PR do `lab`, wdrożenie na `/topdown/lab/`); do `main` tylko za zgodą.
+
+**Co weszło:**
+- **Ołtarz zgniatacza w dwóch kierunkach.** Wariant „poziomy” z prośby rozumiem jako ściany jadące z góry i z dołu (dotychczasowe jechały z boków). Ta sama czysta logika działa na układzie transponowanym (`CrusherAxis`, `crusherDims`, `toLayoutSpace` w `systems/Crusher.ts`): widok rysuje w układzie ruchu i obraca grafikę, `CrusherSite` zamienia współrzędne ciała tam i z powrotem. Pokój pasuje do osi, gdy ma długość ≥ 6 kafli wzdłuż ruchu i ≥ 5 wierszy w poprzek (`config/crusherConfig.ts`). Adresy: `?crusher=h` (z boków), `?crusher=v` (z góry i z dołu), `?crusher=1` (dowolny).
+- **Kategoria „zabójczych prób” w kodzie** (zasady z kroku 194): `config/deadlyTrialConfig.ts` (szansa na piętro — 0 na piętrze 1, 30–35% dalej, kara ≥ 75% maks. HP, nagroda 2 przedmioty i 70 + 15 złota na piętro, czyli ponad 2× sakiewka, wagi rodzajów, wspólna barwa czaszki), `systems/DeadlyTrials.ts` (rodzaje `DeadlyTrialKind`, losowanie kolejności z wagami, kara), `dungeon/DeadlyTrialPlanner.ts` (jedna próba na piętro, najpierw ślepe odnogi, gdy na wylosowany rodzaj nie ma pokoju — następny). Kara i nagroda są wspólne, więc ołtarz i Memory nie mogą się rozjechać (test pilnuje progu 75% i 2× złota). `RoomKind.Memory`, ikonka minimapy wspólna z ołtarzem (czerwona). Adresy: `?memory=1`, `?trial=1` (dowolna).
+- **Memory** (`systems/Memory.ts`, `config/memoryConfig.ts`, `world/MemorySite.ts`, `effects/MemoryView.ts`): pusty pokój z ołtarzem i siatką płytek (odstęp 2 kafli, 6–15 płytek, kafel przejścia między każdą parą). [E] zamyka kraty; płytki świecą po kolei (0,65 s + 0,28 s przerwy), potem „TERAZ TY!” i **2 s na każdy krok** (pierwszy krok rundy +1,5 s na dojście), pasek czasu pod ołtarzem. Pomyłka albo spóźnienie to porażenie (75% maks. HP winnego, bez drugiej szansy, kraty się otwierają bez nagrody); komplet rund to 2 przedmioty i złoto.
+- **Własne wariacje:** (1) **rosnąca sekwencja** jak w „Simon says” — 4 rundy po 3, 4, 5 i 6 płytek, każda runda powtarza poprzednią i dokłada jeden krok; (2) **podział płytek w co-opie** — szachownica dwóch barw (obwódka płytki), płytkę zalicza tylko jej właściciel, więc krok partnera trzeba zostawić partnerowi; pierwsza runda zawsze zawiera płytki obu właścicieli, a gdy właściciel jest powalony, jego płytki zalicza każdy; (3) **wejście liczy się przy przekroczeniu granicy płytki** (stanie na niej od wcześniej nie jest krokiem), a wejście w pokazie i rozgrzewce jest bez kary.
+- **Bot-partner** radzi sobie w obu próbach. Zgniatacz — bez zmian (luka). Memory — `MemorySite.refugeFor`: gdy to jego krok, idzie po kaflach przejścia (BFS bez płytek, `memoryPath`) do swojej płytki, w pozostałym czasie stoi na wolnym kaflu.
+
+**Decyzje (bez pytania, wg wcześniejszej zgody na rekomendowane ścieżki):** „poziomy” = ściany z góry i z dołu; Memory nie zabija z pełnego zdrowia (jak zgniatacz), ale porażka kończy próbę bez nagrody; tylko jedna kara w próbie (kto zawinił, nie cały zespół).
+
+**Testy:** `tests/systems/memory.test.ts` (układ płytek, sekwencje, co-op, droga bota, cały przebieg, okna 2 s), `tests/systems/deadlyTrials.test.ts` (próg 75%, nagroda ≥ 2× sakiewka, wagi, wymuszenia), `tests/dungeon/DeadlyTrialPlanner.test.ts` (zastąpił test planera zgniatacza), rozszerzone `tests/systems/crusher.test.ts` (oś, transpozycja). `npm run build` zielony.
+
+**Weryfikacja w grze (dev, `window.__game`):** `?floor=2&seed=7&crusher=v` — ściany z góry i z dołu, luki jako pionowe pasy, zgniecenie 100 → 25 HP i przeniesienie do luki; `crusher=h` bez zmian. `?memory=1` — przejście 4 rund po kolei (nagroda +85 złota), zła płytka w 2. rundzie → 25 HP i otwarte kraty, brak ruchu w 2. rundzie → porażka po 3,5 s; z `bot=1` bot sam zalicza swoje płytki, bez pomyłek.
+
+**Do oceny:** czytelność pokazu (czas świecenia 0,65 s), długość rund, czy podział płytek w co-opie bawi, siła kary przy porażce.
+
+## Krok 196 — Zabójcze próby po ocenie: runy na płytkach Memory, większe odstępy, szybszy zgniatacz z sypiącym się tynkiem, kara „zostaje 25 HP” (laboratorium) `#ocena` `#decyzja` `#smiertelne-proby` `#memory` `#oltarz-zgniatacza`
+
+**Skąd:** `#ocena` właściciela 16.12.2026 po teście kroku 195: w Memory za łatwo przypadkowo wcisnąć mijaną płytkę (większe odstępy); czytelność jest dobra, ale każda płytka ma dostać unikalny symbol runiczny, który się podświetla zamiast całej płytki; zwężające się ściany nieco szybciej plus efekt sypiącego się tynku; kara za nieudaną próbę ma zawsze zostawiać 25 HP.
+
+**Co weszło:**
+- **Odstępy w Memory:** płytki stoją co 3 kafle (dwa kafle przejścia), gdy pokój mieści 6+ płytek (np. 9×8); w ciasnych pokojach (od 7×5) dalej co 2 (`grid.spacings` `[3, 2]`). Strefa kroku płytki zmalała z ±14 do ±10 px, a sama płytka jest mała (24 px z kafla 32 px), więc mijanie jej bokiem nie liczy się jako krok.
+- **Runy:** 15 różnych znaków 7×7 (`MEMORY_RUNES` w `config/memoryConfig.ts`); każda płytka ma własną (`MemoryPlate.rune`, unikalna w pokoju, losowa z seeda). W pokazie zapala się sama runa (barwa i poświata), a płytka zostaje kamienna; dobry krok zapala runę na zielono, pomyłka na czerwono. W co-opie obwódka płytki pokazuje właściciela.
+- **Zgniatacz szybciej:** czas ruchu ok. −11% (`closeBaseMs` 3200, `closePerTileMs` 340; pokój 9 kafli: ok. 6,3 s zamiast 7 s).
+- **Sypiący się tynk:** drobiny odpadają od czoła każdej jadącej ściany i spadają z sufitu w wolnej części pokoju; im szybciej jadą ściany, tym gęściej (18 → 110 drobin/s), w drżeniu przed ruchem kapie rzadko, w chwili zwarcia leci kurz ze wszystkich czół naraz (`CRUSHER_VISUAL.plaster`). Do tego ciągłe drżenie kamery przez cały ruch ścian (`moveShake`) zamiast jednego wstrząsu na starcie.
+- **Kara „zostaje 25 HP”:** porażka w próbie (zgniecenie i pomyłka w Memory) zostawia bohaterowi dokładnie 25 HP (`penalty.leaveHp` w `config/deadlyTrialConfig.ts`; zasada 4 kategorii zmieniona z „≥ 75% maks. HP”). Kara omija tarcze i nietykalność (`Player.applyTrialPenalty`), żeby była przewidywalna. Kto miał mniej niż 25 HP, zostaje przy swoich (kara nie leczy) — próba nie zabija już nikogo.
+
+**Decyzje (bez pytania):** „zawsze 25 HP” rozumiem jako „do 25 HP”, a nie „ustaw na 25” (to leczyłoby ranne postacie); kategoria dalej ma najwyżej jedną próbę na piętro i nagrodę 2 przedmioty + złoto.
+
+**Testy:** `tests/systems/memory.test.ts` (odstęp 3 i 2 zależnie od pokoju, unikalne runy, strefa mniejsza niż kafel), `tests/systems/deadlyTrials.test.ts` i `crusher.test.ts` (kara zostawia 25 HP, nie leczy). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&memory=1&bot=1` — runy świecą pojedynczo, bot zalicza swoje płytki bez pomyłek; `?crusher=h|v` — zgniecenie 100 → 25 HP, tynk i drżenie widoczne w ruchu ścian.
+
+## Krok 197 — Trzecia zabójcza próba: Pochodnie (próba światła; laboratorium) `#decyzja` `#smiertelne-proby` `#pochodnie`
+
+**Skąd:** propozycja nr 1 z listy trzech kolejnych prób; właściciel 16.12.2026: „bierzemy wszystkie trzy. Przypomnę, że drugi akt ma być trudniejszy i usłany pułapkami”. Dwa pozostałe pomysły (Zalewana komnata, Wahadła) robią równolegle inne wątki, więc ten wpis dotyka wspólnych plików minimalnie (enum rodzajów, waga, planer, adres). Praca na linii `lab` (PR do `lab`, wdrożenie na `/topdown/lab/`); do `main` tylko za zgodą. **Numer kroku:** inne wątki mogły wziąć ten sam numer — przy scalaniu DEVLOG przenumerować.
+
+**Co weszło:**
+- **Zasada próby:** [E] przy ołtarzu zamyka kraty, pokój tonie w ciemności (1,8 s), a wzdłuż ścian stoi 6–8 zgaszonych pochodni (parzyście, równo na obwodzie, z dala od wejść). Bohater niesie iskrę — wystarczy podejść do pochodni (zasięg 20 px, bez przycisku). **Trzeba, żeby paliły się wszystkie naraz**, zanim minie 20 s od startu zegara.
+- **Gaśnięcie od najdalszej:** zapalona pochodnia pali się ograniczony czas i gaśnie; pochodnie dalej od ołtarza palą się krócej (−250 ms na kafel względem najbliższej). Czas palenia wynika z szacunku okrążenia (`idealTourMs`: zachłanna trasa od ołtarza po wszystkich pochodniach w tempie 170 px/s) × 1,6 — w pokoju 9×8 to okrążenie ok. 1,5 s, a palenie ok. 2,4 s, więc trzeba biec po obwodzie, ścinać rogi i najlepiej dashować. Płonącej pochodni nie da się „dolać”, zgasłą można zapalić od nowa (stąd 20 s na kilka podejść). Zapalenie następuje przy **wejściu** w zasięg iskry, więc stanie obok nie zapala w kółko.
+- **Co-op (własna wariacja):** każdy bohater niesie iskrę swojej barwy (niebieska i pomarańczowa), pochodnie mają te dwie barwy na przemian, a pochodnię zapala tylko ten, kogo jest barwa (powalony partner → zapala każdy). Barwy leżą na przemian, więc każdy obchodzi cały obwód (co drugą pochodnię) — czas palenia zostaje taki sam (`burn.coopScale` 1). Porażka obciąża tego, kto zostawił więcej zgaszonych pochodni swojej barwy (remis i solo — aktywującego).
+- **Wygląd:** mrok to osobna warstwa tylko nad pokojem (`effects/LightTrialView.ts`, z kręgami światła bohaterów i palących się pochodni, które maleją wraz z paliwem); płomienie i iskry leżą nad mrokiem; zgaszone pochodnie mają tlący się pierścień, żeby dało się je znaleźć w ciemności; ostatnie 28% paliwa płomień miga. Rysowane w kodzie (jak zgniatacz i Memory). Pasek czasu pod ołtarzem i licznik „5/8” nad nim.
+- **Kategoria:** `DeadlyTrialKind.Torches`, `RoomKind.Torches` (pusty pokój z ołtarzem, planery wrogów i kapliczek go pomijają), waga 2 (jak Memory), kara ze wspólnego configu — porażka zostawia 25 HP, nagroda 2 przedmioty i złoto. Nic nowego w zasadach kategorii.
+- **Bot-partner:** zapala najbliższą zgaszoną pochodnię swojej barwy; gdy wypaliła się pod nim, odchodzi za zasięg iskry i wraca; poza pokojem wraca do gracza jak zawsze (`LightTrialSite.refugeFor`).
+- **Adres:** `?torches=1` wymusza próbę (`?trial=1` losuje dowolną z czterech).
+- Pliki: `systems/LightTrial.ts` (czysta logika), `config/lightTrialConfig.ts` (wszystkie liczby), `world/LightTrialSite.ts`, `effects/LightTrialView.ts`.
+
+**Decyzje (bez pytania):** „gaszą się od najdalszej” — rozumiem jako krótszy czas palenia pochodni dalej od ołtarza (przy tej samej chwili zapalenia najdalsza gaśnie pierwsza); „wszystkie w ok. 20 s” — jako wszystkie naraz w oknie 20 s; porażka tylko przez upływ czasu (nie przez pierwsze zgaśnięcie), żeby można było poprawiać.
+
+**Testy:** `tests/systems/lightTrial.test.ts` (układ: parzysta liczba, obwód, wejścia wolne, determinizm; czasy palenia: dalsze gasną wcześniej, okrążenie mieści się w paleniu z zapasem poniżej 2×; przebieg: wygrana, zbyt wolne okrążenie, brak „dolewania”, porażka po 20 s, co-op: kolor i wina), rozszerzone `deadlyTrials.test.ts` i `DeadlyTrialPlanner.test.ts`. `npm run build` zielony.
+
+**Weryfikacja w grze:** `?hero=barbarian&floor=2&seed=7&torches=1` — ciemność, tlące się pierścienie, okrążenie teleportem → „ZALICZONE!”; bez ruchu po 20 s: 100 → 25 HP i kraty w górę; z `&bot=1`: bot zapala swoje pochodnie (poza pokojem sam wraca do gracza), wygrana we dwoje.
+
+**Do oceny:** czas palenia (zapas okrążenia 1,6×), jasność mroku i widoczność zgaszonych pochodni, czy 20 s to dość na poprawki, czy w co-opie podział na barwy jest czytelny.
+## Krok 198 — Zalewana komnata: próba wody (zabójcza próba, laboratorium) `#decyzja` `#smiertelne-proby` `#zalewana-komnata`
+
+**Skąd:** propozycja nr 2 z trzech nowych zabójczych prób (koordynator 16.12.2026); właściciel: „bierzemy wszystkie trzy” i przypomniał, że **drugi akt ma być trudniejszy i usłany pułapkami** — wodę warto potem przenieść do Aktu II. Dwie pozostałe próby (Pochodnie, Wahadła) robią równolegle inne wątki, więc zmiany we wspólnych plikach są minimalne.
+
+**Jak to działa:** pusty pokój z ołtarzem-czaszką na kamiennej wyspie w jednym z narożników siatki wysp (kamienne płyty 2×2 kafle, przerwa 1 kafel — dash ma ok. 2 kafli). [E] zamyka kraty (1,8 s drżenia), potem trujący szlam zalewa podłogę **od muru do środka** (pierścień co 0,52 s). Po zalaniu wynurza się **przełącznik** w przeciwległym narożniku (do tego czasu jest pod wodą — nie da się go zająć wcześniej). Trzeba dojść do niego **przeskokami dashem z wyspy na wyspę**; każda wyspa **kruszy się po jednym użyciu** (2,7 s po pierwszym kroku, pęka na ostatnią sekundę), a startowa po 4,6 s od początku przybierania. Kto stoi w wodzie (poza dashem) dłużej niż 0,16 s, ponosi karę całej kategorii (zostaje 25 HP), próba kończy się bez nagrody i woda opada. Dotknięcie wynurzonego przełącznika = wygrana: 2 przedmioty i złoto z wspólnego configu.
+
+**Układ (`planFloodLayout`):** siatka do 3×3 wysp; start i przełącznik w przeciwległych narożnikach, więc trasa ma zawsze ≥ 2 przeskoki; reszta wysp losowa (60%), każda osiągalna ze startu — ślepe zaułki robią z trasy zagadkę (kruszą się po użyciu). Pokój co najmniej 8×5 albo 5×8 (`fitsFlood`).
+
+**Co-op i bot:** wygrywa pierwszy, kto dotknie przełącznika; porażka któregokolwiek bohatera kończy próbę dla obu, a karę dostaje winny. **Bot-partner** skacze sam: `planFloodHop` (czysta logika) wybiera najkrótszą trasę po stojących wyspach, staje w miejscu, z którego lądowanie wypada w głębi następnej wyspy, i dashuje. W mózgu bota `refuge` może teraz nieść znacznik `dash` (`BotRefuge`), a do odnowienia dasha bot stoi (`refugeDashCooldownMs` 760 ms — odnowienie bota z walki to 1200 ms, za wolno na przeskoki).
+
+**Pliki:** `config/floodConfig.ts` (wszystkie liczby i napisy), `systems/Flood.ts` (układ, stan, plan bota), `world/FloodSite.ts`, `effects/FloodView.ts` (woda, płyty, pęknięcia, dźwignia — rysowane w kodzie), `?flood=1`. Wspólne punkty z innymi próbami: `DeadlyTrialKind.Flood`, `RoomKind.Flood`, waga `flood` w `DEADLY_TRIAL_CONFIG`, `TrialConfigs.flood`, `setupTrial` i `refuge` w `GameScene`, kraty w `FloorDressing`, `?flood=1` w `startOverrides` — przy scalaniu z Pochodniami i Wahadłami to ostatnie miejsca do ręcznego zszycia, numer kroku też.
+
+**Decyzje (bez pytania):** przełącznik zalany do końca przybierania (inaczej dałoby się czekać na nim od początku); kara i nagroda bez zmian względem kategorii; wyspy 2×2 z przerwą 1 kafel, bo dash ma stałą długość (przedmioty zmieniają tylko jego odnowienie).
+
+**Testy:** `tests/systems/flood.test.ts` — dopasowanie pokoju, układ (wyspy w pokoju, przerwy, ≥ 2 przeskoki, osiągalność, deterministyczność), fazy i czasy, zwłoka w wodzie, kruszenie, wygrana, **symulacja bota na 7 rozmiarach pokoi × 80 seedów** (też z dashem 77 px Czarodziejki), plus planer próby (`DeadlyTrialPlanner.test.ts`). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=1` — bot przeskakuje po wyspach i dotyka przełącznika (wygrana, kraty się otwierają); `?floor=3&seed=3&flood=1` bez ruchu — wyspa startowa się wali, bohater zostaje z 25 HP.
+
+## Krok 199 — Wahadła: zabójcza próba rytmu (laboratorium; numer 199 — trzy równoległe wątki miały 197; kolejność scalenia: Pochodnie 197, Zalewana komnata 198, Wahadła 199) `#decyzja` `#smiertelne-proby` `#wahadla`
+
+**Skąd:** koordynator zaproponował trzy kolejne zabójcze próby (Pochodnie, Zalewana komnata, Wahadła); właściciel 16.12.2026: „bierzemy wszystkie trzy. Przypomnę, że drugi akt ma być trudniejszy i usłany pułapkami”. Ten krok to próba nr 3 — Wahadła (pozostałe dwie powstają w osobnych wątkach; wspólne pliki, czyli `DeadlyTrialKind`, `RoomKind`, planer i `GameScene`, zmieniłem minimalnie).
+
+**Co weszło:**
+- **Próba:** `DeadlyTrialKind.Pendulums` / `RoomKind.Pendulums`, wymuszenie `?pendulums=1`, losowanie z wagą 2 (razem ze zgniataczem 2 i Memory 2). Pasuje pokój o dłuższym boku ≥ 9 kafli i krótszym ≥ 5 (to ok. połowa zwykłych pokoi); dłuższy bok to oś drogi, więc działa poziomo i pionowo, a koniec startowy jest po stronie wejść do pokoju.
+- **Przebieg:** [E] przy ołtarzu startowym zamyka kraty, 1,8 s wstępu (drżenie, belki się „rozkręcają”), potem 3 pasy co 64 px w poprzek drogi. Na każdym pasie kołysze się belka (parzyste pasy: **wahadło**, nieparzyste: **kosa**, dłuższa, z hakiem) od ściany do ściany; pośrodku zostaje przy ścianie co najmniej 38 px wolnej posadzki. Kto stoi w belce (ciało = promień 7 px), przegrywa: zostaje z 25 HP (wspólna kara kategorii, `applyTrialPenalty`), kraty otwierają się po 1,7 s, bez nagrody. Meta za ostatnim pasem (zielony cokół): 2 przedmioty i złoto jak w pozostałych próbach.
+- **Narastający rytm:** okres wahnięcia spada z 3,0 s do 1,75 s przez 24 s od startu (`tempo` w `config/pendulumConfig.ts`); fazy pasów to losowa kolejność `0, ½, ¼, ¾` z seeda, więc okna otwierają się w różnych momentach. Sygnalizacja: **dźwięk** — „tyk” na pasie w każdym skrajnym wychyleniu (dwa razy na okres, z miejsca pasa), **obraz** — czerwona strefa na podłodze pod belką i pasy, które pulsują z prędkością belki i błyskają przy „tyku”; szyny zawieszenia z uchwytami przy ścianach.
+- **Co-op:** na podłodze w środku odstępu przed każdym pasem jest płytka wstrzymania. Kto na niej stoi, zatrzymuje belkę tego pasa w miejscu (wstrzymana belka robi się jasnoniebieska) na najwyżej 2 s; potem płytka się blokuje i ładuje (łuk wokół płytki), działa znowu po naładowaniu do 1 s. Partner musi przejść, więc stojący na płytce sam przechodzi dopiero po zejściu z niej. Próbę wygrywają dopiero wszyscy żywi bohaterowie na mecie (powalony nie blokuje).
+- **Bot-partner:** przechodzi próbę sam (`PendulumSite.refugeFor` → `pendulumBotTarget`): idzie po krawędzi pokoju, staje tuż przed pasem i rusza, gdy belka nie dosięgnie go w żadnym możliwym czasie przejścia (okno liczone dla chodu 140–260 px/s). Nie używa płytek wstrzymania.
+- **Wydajność i klatki:** belki liczone w podkrokach po 16 ms, żeby wolna klatka nie przeskoczyła stojącego bohatera; zegar belek idzie razem z zegarem gry (ucięcie dopiero przy przerwie > 250 ms).
+
+**Decyzje (bez pytania):** (1) zamiast jednego „długiego wahadła na pas” belka jest zamachem w poprzek pasa (od ściany do ściany), bo w widoku z góry tylko tak okno przejścia jest czytelne; (2) trafienie kończy próbę natychmiast jak pomyłka w Memory (bez drugiej szansy); (3) dash nie daje nietykalności w belce — pomaga tylko szybkością; (4) pasy są po 3 (pokój ma maks. 10 kafli); przy dłuższych pokojach w przyszłości do 4 (`lanes.max`).
+
+**Testy:** `tests/systems/pendulums.test.ts` (układ i wymiary, obie osie i odwrócenie, fazy z seeda, płytki co-op, trafienia, przebieg próby i wygrana w co-opie, wstrzymanie i ładowanie płytek, bot przechodzi wszystkie pokoje/seedy/prędkości także przy wolnych klatkach 50 ms, w końcowym tempie przy ścianie jest okno ≥ 2× dłuższe niż przejście), `tests/dungeon/DeadlyTrialPlanner.test.ts`, `tests/systems/deadlyTrials.test.ts`, `tests/systems/startOverrides.pendulums.test.ts`. `npm run build` zielony.
+
+**Weryfikacja w grze (Chromium bez GPU):** `?hero=barbarian&floor=2&seed=7&pendulums=1&bot=1` — bot (Czarodziejka) przechodzi 3 pasy 5/5 razy, po przeniesieniu lidera na metę 110 złota i 2 przedmioty, kraty w górę; `?hero=archer&floor=3&seed=3&pendulums=1` — pokój pionowy (oś y), wejście w belkę → 85 → 25 HP, kraty otwierają się, bez błędów w konsoli. Pierwsza wersja bota ginęła na ostatnim pasie przy wolnych klatkach (zatrzymywał się za miejscem oczekiwania, w strefie ostrzegawczej) — poprawione (cofa się na miejsce oczekiwania) i objęte testem klatek 50 ms.
+
+**Czeka na ocenę:** tempo (3,0 → 1,75 s) i czas narastania, szerokość okna przy ścianie, czytelność czerwonych pasów w ciemnych piętrach, wygląd belki (rysowana w kodzie), hak kosy, wymiana płytek wstrzymania (2 s) w co-opie, czy 3 pasy wystarczą.
+
+## Krok 201 — Tablica wyników: kolejka nie blokuje się na odrzuconym wpisie; bezpiecznik kart uśpionych w raportach awarii (laboratorium; numer 201, bo 200 to PR #138) `#uwagi-testera` `#tablica-wynikow` `#diagnostyka`
+
+**Skąd:** uwaga testera bulermiszcz z 2.11 („tablica highscore nie dodaje nowych wyników, cały czas są te same”) i zestawienie testerów z 16.12: crashe w skrzynce to głównie karty w tle (Android Firefox), czyli fałszywe alarmy wykrywacza „sesja urwana”. Właściciel 20.12: „zbadaj sprawę tablicy wyników i dodaj bezpiecznik dla uśpionych kart”.
+
+**Śledztwo (tablica):** worker i baza działają — tabela `scores` ma 55 wpisów, ostatni z 7.12, odczyt `GET /scores` jest `no-store`, limit 50 wpisów, serwer przyjmuje poprawne wyniki. W bazie nie ma żadnego wyniku bulermiszcza z 2.11 (jego wpisy: 17.10, 7.11, 13.11), więc albo grał w tym czasie bez zapisu, albo wynik nie doszedł. Dwie przyczyny w kodzie:
+- **Projekt ekranu (najpewniejsze):** ekran startowy pokazuje tylko top 3 oraz *najlepszy* własny wynik. Run z piętra 1 (złoto 0–300) nigdy nie wejdzie do top 3 i nie zmienia „najlepszego własnego” (u niego 855, miejsce 6), więc lista wygląda zawsze tak samo. Nowe wyniki widać tylko na ekranie śmierci. **Propozycja, nie wdrożona (zmiana wyglądu menu):** dopisać do sekcji wiersz „Ostatni: N zł · piętro P · miejsce M”.
+- **Błąd (naprawiony):** kolejka niewysłanych wyników (`SharedHighscores.flushOutbox`) przy KAŻDYM błędzie przerywała wysyłkę. Wpis odrzucony na stałe przez workera (400 „invalid entry” — np. zegar komputera przesunięty o >24 h, zły bohater; 403 — zły origin) zostawał na czele kolejki na zawsze i blokował wszystkie późniejsze wyniki. Teraz odmowa 4xx (poza 408/429) wyrzuca wpis z kolejki i wysyłka idzie dalej; błędy tymczasowe (sieć, 429, 503, 5xx) nadal zatrzymują kolejkę do następnej próby. Wyrzucenie zapisuje zdarzenie `score-rejected` w dzienniku (F9). Czy to dotknęło bulermiszcza — nie da się stwierdzić (kolejka jest w jego przeglądarce).
+
+**Bezpiecznik kart uśpionych:** przeglądarki usypiają i zwalniają ukryte karty bez `pagehide`, więc następny start widział „sesję urwaną” i (za zgodą) wysyłał raport `crash`. Teraz: (1) dziennik zapamiętuje, czy karta była ukryta w chwili ostatniego zapisu (`DiagSession.hidden`, ustawiane z `visibilitychange`); urwana sesja z `hidden` to zdarzenie informacyjne `previous-session-ended-in-background`, bez pytania o zgodę i bez wysyłki, a `abnormalPrev` w raporcie jej nie liczy (`endedInBackground`, `endedAbnormally`); (2) utrata WebGL na ukrytej karcie to `webgl-context-lost-hidden` (ostrzeżenie, nie krytyczne); (3) `webglcontextrestored` anuluje oczekujące zgłoszenie z utraty WebGL (`AutoReportPolicy.onRecovered`). Prawdziwe błędy JS i awarie widocznej karty działają jak dotąd.
+
+**Testy:** `sharedHighscores.test.ts` (400 nie blokuje kolejki, 429/503 zatrzymują, `permanent`), `remoteScores.test.ts` (kod HTTP w błędzie), `autoReport.test.ts` (karta uśpiona w tle, anulowanie po przywróceniu WebGL), `diagnostics.test.ts` (`endedInBackground`, stary zapis bez pola).
+
+## Krok 201b — Czarodziejka po przejściu gry (numer 201 dzielony z wpisem „Tablica wyników”): słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
+
+**Skąd:** właściciel (20.12.2026) przeszedł grę Czarodziejką (7 pięter, 886 zł, 22 przedmioty, 2 przemiany): „wydaje się zbyt silna, a jej superumiejętność jest bardzo niewidoczna i brakuje jej impactu”. Rdzeń klasy (ciągły promień + chód ze spowolnieniem) zostaje bez zmian (decyzja z kroku 180).
+
+**Przyczyny przewagi** (analiza liczb z `loadout`, te same funkcje co w grze; pojedynczy cel, pełne 3 s Wyrwy + 1 s blokady; Ostrze i Rękawice to dwa przedmioty, które liczą się najbardziej):
+
+| Zestaw | Barbarzyńca | Promień przed | Promień po |
+|---|---|---|---|
+| bez przedmiotów | 48/s | 47/s | 39/s |
+| Ostrze ×2, Rękawice ×1 | 69/s | 71/s | 53/s |
+| Ostrze ×4, Rękawice ×2 | 94/s | 101/s | 76/s |
+| Ostrze ×5, Rękawice ×3 | 113/s | 124/s | 88/s |
+| Ostrze ×8, Rękawice ×5 | 142/s | 158/s | 114/s |
+
+1. **Premia z Ostrza rosła ×4 razem z Wyrwą** (premia wchodziła do `damagePerTick`, a Wyrwa mnoży całe tyknięcie), więc każdy przedmiot na obrażenia był u niej wart czterokrotnie więcej niż u barbarzyńcy.
+2. **Rękawice skracały odstęp tyknięć w pełnej mierze**, a promień przy tym przebija wszystkich w linii (170 px, szerokość ×3) i bije z dystansu — w pojedynkę już wyprzedzał barbarzyńcę, a w tłumie i na bossach z uchylaniem się dochodzą przebicie i bezpieczeństwo.
+3. Do tego kule w czasie blokady promienia, Passa (`outgoingMultiplier` działa na tyknięcia), Fala ostrza i Rozpęd liczone od impulsu promienia (co 3. tyknięcie).
+Bot-partner tego nie pokazuje (nie trzyma PPM jak człowiek): na piętrze 3 z zestawem ×5/×3 Czarodziejka bota robiła 43/s, a barbarzyńca 57/s (`node tools/balance.mjs --items "blade*5,gloves*3,heart*3" --god 1 --floors 3-3 --only boss`) — to samo wąskie gardło co w pomiarze U8e.
+
+**Co zmieniłem (promień):**
+- `damagePerTick` 6 → 5; premia z Ostrza (`bladeDamageFraction` 0,34 → 0,4) jest osobnym polem `itemBonusPerTick` i rośnie z Wyrwą tylko do ×`growth.bonusMultiplier` = 2 (podstawa dalej ×4).
+- `attackSpeedFraction` = 0,5: odstęp tyknięć dostaje połowę przyspieszenia z Rękawic i Rozpędu (`beamCooldownMultiplier`).
+- Efekt: w pojedynkę promień to teraz ok. 75–80% barbarzyńcy w każdym zestawie (test pilnuje przedziału 60–90%), a przewaga zostaje w zasięgu, przebiciu i bezpieczeństwie. HP, chód, kule, teleport i statusy impulsu bez zmian.
+
+**Supernowa (R) od nowa** (`config/heroConfig.ts` `ultimate`, `systems/Ultimate.ts`, `combat/UltimateManager.ts`):
+- **Rozbieg 0,45 s:** pierścień zapada się do jądra, które rośnie i jaśnieje (już nietykalna; dźwięk akordu z `SoundCue.Ultimate`).
+- **3 fale** po 0 / 170 / 340 ms od końca rozbiegu, promienie 90 / 140 / 200 px, obrażenia 50 / 55 / 65 (razem 170 w środku, wcześniej jedno kółko 88, promień 130); każda fala to gruby pierścień z wypełnieniem (`effects.supernovaWave`), tąpnięcie (`SoundCue.Nova`) i odrzut 380. Pierwsza fala daje fioletowy, półprzezroczysty błysk ekranu (nie pełna biel; `reduceFlashes` go pomija) i wstrząs ×2.
+- **Pociski wrogów w kole fali znikają** (`ProjectileManager.clearInRadius`); fale bossów (`waves`) zostają — to ich mechanika.
+- **Przeciążenie 3 s:** od pierwszej fali promień PPM świeci bez limitu i bez blokady (`BeamChannel.overcharge`), a Wyrwa startuje od 55% narastania (×2,1 obrażeń, ×1,8 szerokości na starcie). Widać to: jaśniejsza otoczka wokół promienia i trzy obracające się łuki przy Czarodziejce (mrugają w ostatniej sekundzie). Nietykalność 3 s od końca rozbiegu (jak wcześniej tarcza).
+- **Ile to daje:** na arenie piętra 3 (750 HP, Ostrze ×5, Rękawice ×3, bohaterka stoi 90 px od bossa i trzyma PPM) Supernowa dokłada ok. +300 obrażeń w pierwszych 3,5 s (boss padł po ok. 5 s zamiast po 7–8 s); do porównania — Szał barbarzyńcy dokłada ok. +230 (z konfiguracji: ×1,5 obrażeń na sekundę przez 4 s). Pasek mocy jak dotąd (50 s albo zabicia).
+
+**Narzędzia:** `tools/balance.mjs` dostał `--items <lista|default>` (zestaw jak po przejściu pięter albo własna lista `blade*5,gloves*3`) i `--god 1` (bot nie ginie, mierzymy same obrażenia).
+
+**Testy:** `tests/systems/sorcery.test.ts` (podział premii, `beamCooldownMultiplier`, 60–90% barbarzyńcy dla pięciu zestawów, `BeamChannel.overcharge`: bez limitu, próg Wyrwy, brak blokady po puszczeniu, zniesienie blokady), `tests/systems/ultimate.test.ts` (oś czasu fal, `dueSupernovaWaves`, nietykalność z rozbiegiem). `npm run build` zielony.
+
+**Weryfikacja w grze (Chromium, kroki 16 ms):** `?hero=sorceress&floor=3&seed=7&boss=1` — R: rozbieg, błysk, 3 pierścienie, łuki Przeciążenia, promień z otoczką; bez błędów w konsoli.
+
+**Czeka na ocenę:** czy 75–80% barbarzyńcy w pojedynkę to dobra półka (nie za mało w nawale?), długość rozbiegu 0,45 s, siła 170 + Przeciążenie, czytelność błysku i pierścieni na jasnej posadzce (ruiny) i w ciemnych piętrach, czy Przeciążenie powinno też dawać szybszy chód.
+
 ## Znane ograniczenia i backlog
 
 Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w „Archiwum backlogu” na końcu pliku.
@@ -6991,3 +7138,13 @@ Dawny backlog bez zmian, do wyszukiwania historii decyzji i ocen. Aktualne listy
 **Trzy wersje zasadzki (krok 183)** `#zasadzka` `#zaduch`: czekają na ocenę — tempo kaskady (1,4 s), siła wzmocnień bossa i nagroda za Uciekiniera, czy splątanie (−40%) i strzały w mroku są czytelne, wygląd Zaducha. Pomysł na później: dać szansę złapania uciekiniera (trafienie w locie) — na `upgrade-fable` krok U8f (dotyk w locie).
 
 **Pożeracz jako kula z ciał (krok 184)** `#grzybowy-pozeracz`: czeka na ocenę — wygląd kuli, tempo szarpanego chodu, częstotliwość chwytu i leczenie z ugryzienia.
+
+## Krok 202 — Reset tablic wyników (laboratorium; po przejściu gry Czarodziejką `#ocena`) `#decyzja` `#tablica-wynikow`
+
+Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testów, więc tablice zerujemy. Balans Czarodziejki to osobny wątek.
+
+- **Wspólne tablice (D1 `tower-crawler-scores`):** skasowane `scores` (56 → 0), `arena_scores` (17 → 0), `coop_scores` (1 → 0); `reports` (6) i `contributors` nietknięte. Kopia przed skasowaniem: JSON z każdej tablicy i `przywroc-2026-12-20.sql` w `/mnt/project-files/backup-wynikow/` (przywrócenie: `npx wrangler d1 execute tower-crawler-scores --remote --file=przywroc-2026-12-20.sql`).
+- **Powtarzalny sposób:** `worker/scripts/reset-scores.sh` — bez `--apply` tylko zlicza; z `--apply` robi kopię, sprawdza zgodność liczby wierszy kopii z bazą, kasuje trzy tablice i wypisuje liczby przed/po.
+- **Przeglądarki graczy:** klucze magazynu tablic v1 → v2 (`HIGHSCORE_BOARDS`: rekordy lokalne, kolejka niewysłanych wyników, zapamiętane miejsce w menu). Bez tego lokalne rekordy wróciłyby na ekran startowy i stara kolejka wysłałaby stare wyniki na czystą tablicę (na PC i w telefonie, `.mobile`). Gra kasuje klucze v1 przy tworzeniu tablic (`purgeLegacyHighscores`, `HIGHSCORE_LEGACY_KEYS`). Kolejny reset: podbić `v2` → `v3`, dopisać v2 do kluczy zastarzałych.
+- **Uwaga do wdrożenia:** dopóki gracze mają starą wersję gry, ich kolejka (v1) może wysłać stare wyniki po resecie; po wdrożeniu tej zmiany warto jeszcze raz uruchomić skrypt (kopia + skasowanie są idempotentne).
+- **Testy:** `tests/persistence/highscoreBoards.test.ts` (klucze v2 różne od v1, kasowanie starych razem z `.mobile`, bez rzucania); istniejące testy biorą klucze z konfiguracji. Pełny `vitest` 3397 zielonych, `tsc` czysty.

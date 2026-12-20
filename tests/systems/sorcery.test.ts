@@ -11,6 +11,7 @@ import { Health } from '@/systems/Health';
 import type { MeleeTarget } from '@/systems/MeleeResolver';
 import { computeHeroLoadout } from '@/systems/PlayerLoadout';
 import { NEW_RUN, RunState, newRun } from '@/systems/RunState';
+import { beamCooldownMultiplier, beamTickDamage } from '@/systems/Sorcery';
 import { BeamChannel, OrbSeries, beamGrowth, beamPulseStatus, beamReach, isBeamPulse, crystalPoint, distanceToSegment, orbitOffsets, resolveBeam, resolveSplash } from '@/systems/Sorcery';
 
 const sorceress = HERO_DEFINITIONS[HeroId.Sorceress];
@@ -283,9 +284,10 @@ describe('rozprysk kuli (krok 50)', () => {
 describe('promień z przedmiotami (krok 180)', () => {
   const beamOf = (items: ItemId[]) => sorceryOf(loadout(items).kit)!.beam;
 
-  it('Ostrze dokłada połowę premii do tyknięcia promienia', () => {
-    expect(beamOf([]).damagePerTick).toBe(beamConfig.damagePerTick);
-    expect(beamOf([ItemId.Blade]).damagePerTick).toBeGreaterThan(beamConfig.damagePerTick);
+  it('Ostrze dokłada ułamek premii jako osobny dodatek, a nie do obrażeń podstawy (krok 201)', () => {
+    expect(beamOf([]).itemBonusPerTick).toBe(0);
+    expect(beamOf([ItemId.Blade, ItemId.Blade]).itemBonusPerTick).toBeGreaterThan(0);
+    expect(beamOf([ItemId.Blade]).damagePerTick).toBe(beamConfig.damagePerTick);
   });
 
   it('Rękawice skracają odstęp tyknięć', () => {
@@ -331,5 +333,74 @@ describe('Wyrwa i teleport (krok 181)', () => {
     expect(beamConfig.growth.widthMultiplier).toBeGreaterThan(1);
     expect(sorceress.combat.dash.blink).toBe(true);
     expect(barbarian.combat.dash.blink).toBeFalsy();
+  });
+});
+
+describe('balans promienia po przejściu Czarodziejką (krok 201)', () => {
+  const dps = (items: ItemId[]): number => {
+    const beam = sorceryOf(loadout(items).kit)!.beam;
+    let damage = 0;
+    for (let t = 0; t < beam.maxChannelMs; t += beam.tickMs) damage += beamTickDamage(beam, t / beam.maxChannelMs);
+    return damage / ((beam.maxChannelMs + beam.lockoutMs) / 1000);
+  };
+  const barbarianDps = (items: ItemId[]): number => {
+    const { combat } = computeHeroLoadout(barbarian, items, ITEM_DEFINITIONS, STAT_LIMITS, ITEM_EFFECTS);
+    return combat.meleeDamage / (combat.attackCooldownMs / 1000);
+  };
+  const copies = (id: ItemId, n: number): ItemId[] => Array.from({ length: n }, () => id);
+
+  it('premia z przedmiotów rośnie z Wyrwą wolniej niż podstawa', () => {
+    const beam = sorceryOf(loadout([...copies(ItemId.Blade, 5)]).kit)!.beam;
+    expect(beam.growth.bonusMultiplier).toBeLessThan(beam.growth.damageMultiplier);
+    expect(beamTickDamage(beam, 1)).toBeLessThan(beam.damagePerTick * beam.growth.damageMultiplier + beam.itemBonusPerTick * beam.growth.damageMultiplier);
+  });
+
+  it('Rękawice przyspieszają promień słabiej niż ciosy barbarzyńcy', () => {
+    expect(beamCooldownMultiplier(0.5, 0.5)).toBeCloseTo(0.75);
+    expect(beamCooldownMultiplier(0.5, 1)).toBe(0.5);
+    expect(beamCooldownMultiplier(0.5, 0)).toBe(1);
+    const gloves = copies(ItemId.Gloves, 5);
+    expect(sorceryOf(loadout(gloves).kit)!.beam.tickMs).toBeGreaterThan(Math.round(beamConfig.tickMs * 0.5));
+  });
+
+  it('w pojedynkę promień z przedmiotami nie dorównuje barbarzyńcy (ma jeszcze zasięg i przebicie)', () => {
+    for (const [blades, gloves] of [[0, 0], [2, 1], [4, 2], [5, 3], [8, 5]] as const) {
+      const items = [...copies(ItemId.Blade, blades), ...copies(ItemId.Gloves, gloves)];
+      expect(dps(items)).toBeLessThan(barbarianDps(items) * 0.9);
+      expect(dps(items)).toBeGreaterThan(barbarianDps(items) * 0.6);
+    }
+  });
+});
+
+describe('Przeciążenie promienia (krok 201)', () => {
+  it('w Przeciążeniu promień nie gaśnie po limicie, a Wyrwa zaczyna od progu', () => {
+    const channel = new BeamChannel(beamConfig);
+    channel.overcharge(10_000, 0.55);
+    expect(channel.update(true, 0).charge).toBeCloseTo(0.55);
+    // dłużej niż maxChannelMs: bez Przeciążenia byłaby już blokada
+    const late = channel.update(true, beamConfig.maxChannelMs + 500);
+    expect(late.active).toBe(true);
+    expect(late.charge).toBe(1);
+    expect(channel.readiness(beamConfig.maxChannelMs + 500)).toBe(1);
+  });
+
+  it('puszczenie przycisku w Przeciążeniu nie wchodzi w blokadę; po jego końcu wraca zwykłe zachowanie', () => {
+    const channel = new BeamChannel(beamConfig);
+    channel.overcharge(5000, 0.5);
+    channel.update(true, 0);
+    expect(channel.update(false, 100).active).toBe(false);
+    expect(channel.update(true, 150).active).toBe(true);
+    // po końcu Przeciążenia, przy trwającym świeceniu dłuższym niż limit, promień gaśnie z blokadą
+    expect(channel.update(true, 5200).active).toBe(false);
+    expect(channel.update(true, 5300).active).toBe(false);
+  });
+
+  it('Przeciążenie znosi trwającą blokadę', () => {
+    const channel = new BeamChannel(beamConfig);
+    channel.update(true, 0);
+    channel.update(false, 100);
+    expect(channel.update(true, 200).active).toBe(false);
+    channel.overcharge(3000, 0);
+    expect(channel.update(true, 300).active).toBe(true);
   });
 });

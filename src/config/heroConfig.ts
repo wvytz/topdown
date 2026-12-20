@@ -98,7 +98,7 @@ export const HERO_DEFINITIONS: Readonly<Record<HeroId, HeroDefinition>> = {
         beam: {
           range: 170,
           halfWidth: 5,
-          damagePerTick: 6,
+          damagePerTick: 5,
           tickMs: 200,
           knockback: 25,
           moveSpeedMultiplier: 0.6,
@@ -109,14 +109,32 @@ export const HERO_DEFINITIONS: Readonly<Record<HeroId, HeroDefinition>> = {
           // Krok 180: Ostrze +3 → +2 na tyknięcie (+10/s, u barbarzyńcy +3 co 0,42 s ≈ +7/s, ale promień przebija);
           // impuls co 3. tyknięcie (0,6 s): statusy, kieł, Rozpęd i Fala ostrza.
           // Krok 181: Ostrze 0,5 → 0,34 (+1 na tyknięcie), bo premia też rośnie ×4 z Wyrwą.
-          bladeDamageFraction: 0.34,
+          bladeDamageFraction: 0.4,
+          itemBonusPerTick: 0,
+          attackSpeedFraction: 0.5,
           pulseEveryTicks: 3,
-          growth: { damageMultiplier: 4, widthMultiplier: 3 },
+          growth: { damageMultiplier: 4, widthMultiplier: 3, bonusMultiplier: 2 },
         },
       },
     },
-    // Krok 98 (pomysł właściciela: tarcza i „gigawybuch”): wielka fala wokół niej, potem 3 s tarczy.
-    ultimate: { kind: 'supernova', name: 'Supernowa', radius: 130, damage: 88, knockback: 420, shieldMs: 3000 },
+    // Krok 98 (pomysł właściciela: tarcza i „gigawybuch”), krok 201 (przejście Czarodziejką: „niewidoczna, bez impactu”):
+    // rozbieg 0,45 s (zbiera moc, już nietykalna), 3 narastające fale (razem 170 obrażeń w środku, wcześniej jedno kółko 88),
+    // znikanie pocisków wrogów i 3 s Przeciążenia: promień bez blokady, Wyrwa startuje od 55% narastania.
+    ultimate: {
+      kind: 'supernova',
+      name: 'Supernowa',
+      windupMs: 450,
+      waves: [
+        { atMs: 0, radius: 90, damage: 50 },
+        { atMs: 170, radius: 140, damage: 55 },
+        { atMs: 340, radius: 200, damage: 65 },
+      ],
+      knockback: 380,
+      clearsShots: true,
+      shieldMs: 3000,
+      overchargeMs: 3000,
+      overchargeFloor: 0.55,
+    },
   },
   [HeroId.Archer]: {
     id: HeroId.Archer,

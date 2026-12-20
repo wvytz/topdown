@@ -4,7 +4,7 @@ import { compareScores } from '@/systems/Highscores';
 import type { KeyValueStorage } from '@/persistence/HighscoreStorage';
 import { HighscoreStorage } from '@/persistence/HighscoreStorage';
 import type { RemoteScoreSource } from '@/persistence/SharedHighscores';
-import { SharedHighscores } from '@/persistence/SharedHighscores';
+import { ScoreRejectedError, SharedHighscores } from '@/persistence/SharedHighscores';
 
 const e = (score: number, timestamp = score): ScoreEntry => ({ score, floor: 1, timestamp });
 
@@ -95,5 +95,48 @@ describe('SharedHighscores', () => {
     const { shared } = setup(remote);
     const result = await shared.recordShared(e(10));
     expect(result?.board.top.map((r) => r.entry.score)).toEqual([40, 10]);
+  });
+
+  it('wpis odrzucony na stałe (400) nie blokuje kolejki — kolejne wyniki dochodzą', async () => {
+    const remote = new FakeRemote();
+    const rejected: number[] = [];
+    remote.submit = async (entry) => {
+      if (entry.score === 13) throw new ScoreRejectedError(400, '/scores');
+      remote.stored.push(entry);
+    };
+    const storage = memoryStorage();
+    const shared = new SharedHighscores(new HighscoreStorage(storage, 50, 3), remote, storage, { ...OPTIONS, maxOutbox: 20, onRejected: (entry) => void rejected.push(entry.score) });
+    await shared.recordShared(e(13));
+    await shared.recordShared(e(20));
+    expect(remote.stored.map((x) => x.score)).toEqual([20]);
+    expect(rejected).toEqual([13]);
+    // Kolejka jest pusta: zepsuty wpis nie wraca przy każdej wysyłce.
+    await shared.recordShared(e(30));
+    expect(rejected).toEqual([13]);
+  });
+
+  it('odmowa tymczasowa (429, 503) zatrzymuje kolejkę, wpisy zostają do następnej próby', async () => {
+    const remote = new FakeRemote();
+    let status = 429;
+    remote.submit = async (entry) => {
+      if (status !== 200) throw new ScoreRejectedError(status, '/scores');
+      remote.stored.push(entry);
+    };
+    const { shared } = setup(remote);
+    await shared.recordShared(e(5));
+    status = 503;
+    await shared.recordShared(e(6));
+    expect(remote.stored).toHaveLength(0);
+    status = 200;
+    await shared.recordShared(e(7));
+    expect(remote.stored.map((x) => x.score)).toEqual([5, 6, 7]);
+  });
+
+  it('ScoreRejectedError.permanent: 4xx poza 408/429', () => {
+    expect(new ScoreRejectedError(400, 'p').permanent).toBe(true);
+    expect(new ScoreRejectedError(403, 'p').permanent).toBe(true);
+    expect(new ScoreRejectedError(408, 'p').permanent).toBe(false);
+    expect(new ScoreRejectedError(429, 'p').permanent).toBe(false);
+    expect(new ScoreRejectedError(503, 'p').permanent).toBe(false);
   });
 });
