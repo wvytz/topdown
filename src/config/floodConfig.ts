@@ -16,6 +16,10 @@ export const FLOOD_CONFIG: FloodConfig = {
   // Siatka 3×2 płyt (6 sztuk) potrzebuje 8×5 kafli (albo 5×8).
   room: { longSide: 8, shortSide: 5 },
   lattice: { plateSizePx: 64, gapPx: 24, maxPerAxis: 3, minPlates: 6 },
+  // Krok 206 (ocena właściciela): wąski mostek (6 px, z zapasem 3 px na bok ok. 12 px pasa) — ostateczność „na farcie”.
+  bridge: { widthPx: 6, slackPx: 3 },
+  // Test w laboratorium: kolejność zatonięć losuje się od nowa przy każdym [E], więc po pierwszym razie nie znasz trasy.
+  rerollEachAttempt: true,
   // Krok 205 (ocena właściciela): w drugiej turze toną dwie płyty naraz, od trzeciej odstęp i zapowiedź są o połowę krótsze.
   rounds: { doubleRound: 2, fastFromRound: 3, fastFactor: 0.5 },
   timing: {
@@ -39,12 +43,14 @@ export const FLOOD_CONFIG: FloodConfig = {
 
 /** Wygląd i napisy (czysto wizualne). */
 export const FLOOD_VISUAL = {
-  /** Trucizna: głębia, jasna grzywa fali i bąble. */
-  water: { deep: 0x1f5a38, mid: 0x2f7f45, foam: 0xb6f07a, glint: 0xd8ffa0, alpha: 0.9 },
-  /** Kamień płyt: ściana boczna, wierzch, krawędź, pęknięcia i nacieg wody przed zatonięciem. */
-  stone: { side: 0x3f3e36, top: 0x8a8979, edge: 0xb3b2a1, crack: 0x25241f, seep: 0x7fe05a },
-  /** O ile px płyta jest wypiętrzona nad posadzką (ściana boczna) i jak głęboko tonie. */
-  raise: { height: 8, sinkMs: 520 },
+  /** Trucizna: głębia (ciemna, żeby jasne płyty odcinały się od wody), jasna grzywa fali i bąble. */
+  water: { deep: 0x0f3824, mid: 0x1f5f35, foam: 0xb6f07a, glint: 0xd8ffa0, alpha: 0.92 },
+  /** Kamień płyt: wierzch (jasny), ściana boczna (górna jaśniejsza, dolna przy wodzie ciemna), krawędź, pęknięcia, nacieg. */
+  stone: { side: 0x5a594e, sideLow: 0x2a2923, top: 0x9d9c8a, edge: 0xd0cfbb, crack: 0x25241f, seep: 0x7fe05a, mossy: 0x4a6a3a },
+  /** Mostek: wierzch na poziomie płyt i jego krawędzie. */
+  bridge: { top: 0x8d8c7b, edge: 0xbfbea9, rim: 0x2a2923 },
+  /** O ile px płyta jest wypiętrzona nad wodą (ściana boczna pod płytą) i jak długo tonie. */
+  raise: { height: 14, sinkMs: 520 },
   shake: { windup: { ms: 900, intensity: 0.0028 }, fail: { ms: 500, intensity: 0.007 } },
   prompt: '[E] Uruchom próbę',
   text: {

@@ -7202,3 +7202,17 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=barbarian` z P1 przypiętym na ocalałej płycie — bot przeszedł obie fazy tempa, próba skończyła się wygraną, bez błędów w konsoli.
 
 **Czeka na ocenę** `#ocena`: czy 0,75 s zapowiedzi i ok. 1 s między turami to dobry „arcade” czy za ciasno (pokrętła: `rounds.fastFactor`, `timing.warnMs`), czy dwie płyty naraz wystarczy w turze 2, czy dać dwie płyty także w dalszych turach przy pokoju 3×3.
+
+## Krok 206 — Zalewana komnata: mostki, więcej głębi płyt i losowa trasa przy każdym podejściu (laboratorium) `#ocena` `#smiertelne-proby` `#zalewana-komnata`
+
+**Skąd:** ocena właściciela po kroku 205 (20.12.2026): jest trudniej; (1) dodać wąskie połączenia między płytami, po których w ostateczności „na farcie” da się przebiec na sąsiednią; (2) więcej głębi i kontrastu między płytami a wodą, żeby czuć podniesienie; (3) do testów losowo znikające płyty — po pierwszym razie wiadomo już, gdzie iść.
+
+- **Mostki** (`FloodLayout.bridges`, `config/floodConfig.ts` → `bridge`): wąski pas (6 px) na środku przerwy między płytami sąsiadującymi w osi (nie po przekątnej). Bezpieczny pas to szerokość mostka plus zapas 3 px na bok, czyli ok. 12 px — trzeba trafić środkiem ciała w wąski pas, więc to ostateczność „na farcie”, a nie zamiennik dasha (przy przerwie 24 px samo brnięcie w wodzie nadal topi). Mostek stoi, dopóki stoją obie łączone płyty, i znika razem z tonącą; stojący na nim w tej chwili wpada. Bot mostków nie używa.
+- **Głębia i kontrast** (`effects/FloodView.ts`, `FLOOD_VISUAL`): woda ciemniejsza, kamień płyt jaśniejszy; ściana boczna 14 px (górna połowa jaśniejsza, dolna przy wodzie ciemna) z zielonym odbiciem i pianką na linii wody, trójwarstwowy cień rzucony na wodę, skosy światła na wierzchu płyty, mostki na poziomie płyt z własnym cieniem.
+- **Losowa trasa (test):** `rerollEachAttempt` — przy każdym [E] kolejność zatonięć losuje się od nowa (`replanFloodRounds`, ten sam układ płyt, ołtarz i mostki), a strumień RNG pochodzi z chwili uruchomienia, nie z seeda piętra. Wyjątek od zasady „losowość deterministyczna” świadomie dla laboratorium: gracz ma za każdym razem inną trasę (w testach 40 losowań dało ponad 20 różnych kolejności). Gwarancje tur zostają (spójne stojące płyty, skok z każdej tonącej na stojącą). Wyłączenie: `rerollEachAttempt: false`.
+
+**Testy:** `tests/systems/flood.test.ts` (49): mostki (tylko osie, w przerwie, wąskie, pas bezpieczny wąski, znikają z płytą), replan (te same płyty/mostki/start, nowe tury z gwarancjami, różnorodność, deterministyczny dla strumienia). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1` — zrzuty zalewania i tonięcia (płyty wyraźnie podniesione nad wodą, mostki widoczne, zapowiedź nacieku); `bot=barbarian` z graczem na ocalałej płycie wygrywa po przelosowaniu trasy, bez błędów w konsoli.
+
+**Czeka na ocenę** `#ocena`: czy pas mostka (ok. 12 px) to „na farcie”, a nie za łatwo/za trudno; czy kontrast i głębia wystarczają; czy losowanie przy każdym [E] zostaje też poza testami.

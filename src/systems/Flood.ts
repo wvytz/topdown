@@ -18,6 +18,10 @@ export interface FloodConfig {
   readonly room: { readonly longSide: number; readonly shortSide: number };
   /** Siatka płyt: bok płyty i przerwa w px (dash ma ok. 70 px), najwięcej płyt w osi i najmniej płyt w próbie. */
   readonly lattice: { readonly plateSizePx: number; readonly gapPx: number; readonly maxPerAxis: number; readonly minPlates: number };
+  /** Wąskie mostki (krok 206) między ortogonalnie sąsiednimi płytami: da się nimi przebiec „na farcie”, gdy dash jest w odnowieniu. */
+  readonly bridge: { readonly widthPx: number; readonly slackPx: number };
+  /** Czy kolejność zatonięć losuje się od nowa przy każdym uruchomieniu ołtarza (test: trasy nie da się zapamiętać). */
+  readonly rerollEachAttempt: boolean;
   /** Tury zatonięć (krok 205): w której turze toną dwie płyty naraz i od której tury czas (odstęp i zapowiedź) skraca się. */
   readonly rounds: { readonly doubleRound: number; readonly fastFromRound: number; readonly fastFactor: number };
   readonly timing: {
@@ -63,11 +67,24 @@ export interface FloodPlate {
   readonly cy: number;
 }
 
+/** Mostek między dwiema sąsiednimi płytami: prostokąt w pikselach lokalnych i id łączonych płyt. */
+export interface FloodBridge {
+  readonly id: number;
+  readonly a: number;
+  readonly b: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
 export interface FloodLayout {
   readonly widthTiles: number;
   readonly heightTiles: number;
   readonly tilePx: number;
   readonly plates: readonly FloodPlate[];
+  /** Mostki między ortogonalnymi sąsiadami (stoją, dopóki stoją obie płyty). */
+  readonly bridges: readonly FloodBridge[];
   /** Płyta z ołtarzem (w narożniku siatki). */
   readonly startId: number;
   /** Tury zatonięć: id płyt toniętych naraz w danej turze (druga tura ma dwie). Ocalałej płyty tu nie ma. */
@@ -140,21 +157,10 @@ function connected(plates: readonly FloodPlate[], ids: ReadonlySet<number>): boo
 }
 
 /**
- * Układ płyt: pełna siatka (każda płyta ma sąsiada na jeden dash), ołtarz na płycie w losowym narożniku. Kolejność
- * zatonięć jest losowa, ale po każdym zatonięciu stojące płyty tworzą spójny zbiór — więc z płyty, która ma utonąć,
- * zawsze jest skok na inną stojącą. Pierwsza nie jest płytą startową (bohaterowie dopiero się rozglądają).
+ * Tury zatonięć (krok 205): tura 1 — jedna płyta (nie startowa), tura 2 — dwie naraz, dalej po jednej. Po każdej turze
+ * stojące płyty są spójne, a każda tonąca płyta ma sąsiada, który zostaje po całej turze. Ostatnia płyta zostaje.
  */
-export function planFloodLayout(widthTiles: number, heightTiles: number, tilePx: number, config: FloodConfig, rng: Rng): FloodLayout {
-  const grid = lattice(widthTiles * tilePx, heightTiles * tilePx, config);
-  const { cols, rows } = grid;
-  const size = config.lattice.plateSizePx;
-  const plates: FloodPlate[] = [];
-  for (let cy = 0; cy < rows; cy++) {
-    for (let cx = 0; cx < cols; cx++) {
-      plates.push({ id: cy * cols + cx, x: grid.x0 + cx * grid.period, y: grid.y0 + cy * grid.period, w: size, h: size, cx, cy });
-    }
-  }
-  const startId = (rng.chance(0.5) ? 0 : rows - 1) * cols + (rng.chance(0.5) ? 0 : cols - 1);
+export function planSinkRounds(plates: readonly FloodPlate[], startId: number, config: FloodConfig, rng: Rng): number[][] {
   const remaining = new Set<number>(plates.map((p) => p.id));
   const sinkRounds: number[][] = [];
   // Zbiór stojących po turze musi być spójny, a każda tonąca płyta ma mieć sąsiada, który zostaje (skok na stojącą).
@@ -181,10 +187,63 @@ export function planFloodLayout(widthTiles: number, heightTiles: number, tilePx:
     sinkRounds.push(picked);
     for (const id of picked) remaining.delete(id);
   }
+  return sinkRounds;
+}
+
+/**
+ * Układ płyt: pełna siatka (każda płyta ma sąsiada na jeden dash), ołtarz na płycie w losowym narożniku. Kolejność
+ * zatonięć jest losowa, ale po każdym zatonięciu stojące płyty tworzą spójny zbiór — więc z płyty, która ma utonąć,
+ * zawsze jest skok na inną stojącą. Pierwsza nie jest płytą startową (bohaterowie dopiero się rozglądają).
+ */
+export function planFloodLayout(widthTiles: number, heightTiles: number, tilePx: number, config: FloodConfig, rng: Rng): FloodLayout {
+  const grid = lattice(widthTiles * tilePx, heightTiles * tilePx, config);
+  const { cols, rows } = grid;
+  const size = config.lattice.plateSizePx;
+  const plates: FloodPlate[] = [];
+  for (let cy = 0; cy < rows; cy++) {
+    for (let cx = 0; cx < cols; cx++) {
+      plates.push({ id: cy * cols + cx, x: grid.x0 + cx * grid.period, y: grid.y0 + cy * grid.period, w: size, h: size, cx, cy });
+    }
+  }
+  const startId = (rng.chance(0.5) ? 0 : rows - 1) * cols + (rng.chance(0.5) ? 0 : cols - 1);
+  const sinkRounds = planSinkRounds(plates, startId, config, rng);
   const links = plates.map((a) => plates.filter((b) => adjacent(a, b)).map((b) => b.id));
   let maxRing = 0;
   for (let ty = 0; ty < heightTiles; ty++) for (let tx = 0; tx < widthTiles; tx++) maxRing = Math.max(maxRing, tileRing({ widthTiles, heightTiles }, tx, ty));
-  return { widthTiles, heightTiles, tilePx, plates, startId, sinkRounds, sinkOrder: sinkRounds.flat(), survivorId: [...remaining][0]!, ringCount: maxRing + 1, links };
+  return withRounds({ widthTiles, heightTiles, tilePx, plates, bridges: planBridges(plates, config), startId, sinkRounds: [], sinkOrder: [], survivorId: 0, ringCount: maxRing + 1, links }, sinkRounds);
+}
+
+/** Układ z podaną kolejnością tur (ocalała płyta to ta, której w turach brak). */
+function withRounds(layout: FloodLayout, sinkRounds: readonly (readonly number[])[]): FloodLayout {
+  const sinkOrder = sinkRounds.flat();
+  const survivorId = layout.plates.find((p) => !sinkOrder.includes(p.id))!.id;
+  return { ...layout, sinkRounds, sinkOrder, survivorId };
+}
+
+/** Ten sam układ płyt z nową, losową kolejnością zatonięć (przy każdym uruchomieniu ołtarza — trasy nie da się zapamiętać). */
+export function replanFloodRounds(layout: FloodLayout, config: FloodConfig, rng: Rng): FloodLayout {
+  return withRounds(layout, planSinkRounds(layout.plates, layout.startId, config, rng));
+}
+
+/** Mostki między płytami sąsiadującymi w osi (nie po przekątnej): wąski pas na środku wspólnej przerwy. */
+function planBridges(plates: readonly FloodPlate[], config: FloodConfig): FloodBridge[] {
+  const bridges: FloodBridge[] = [];
+  const width = config.bridge.widthPx;
+  for (const a of plates) {
+    for (const b of plates) {
+      if (b.id <= a.id) continue;
+      if (a.cy === b.cy && Math.abs(a.cx - b.cx) === 1) {
+        const left = a.cx < b.cx ? a : b;
+        const right = left === a ? b : a;
+        bridges.push({ id: bridges.length, a: a.id, b: b.id, x: left.x + left.w, y: left.y + (left.h - width) / 2, w: right.x - (left.x + left.w), h: width });
+      } else if (a.cx === b.cx && Math.abs(a.cy - b.cy) === 1) {
+        const top = a.cy < b.cy ? a : b;
+        const bottom = top === a ? b : a;
+        bridges.push({ id: bridges.length, a: a.id, b: b.id, x: top.x + (top.w - width) / 2, y: top.y + top.h, w: width, h: bottom.y - (top.y + top.h) });
+      }
+    }
+  }
+  return bridges;
 }
 
 export function plateCenter(plate: FloodPlate): { x: number; y: number } {
@@ -361,6 +420,21 @@ export class FloodState {
     return !this.sunk.has(id) && now < this.sinkAt(id);
   }
 
+  /** Czy mostek stoi: obie łączone płyty jeszcze stoją. */
+  bridgeStanding(bridge: FloodBridge, now: number): boolean {
+    return this.standable(bridge.a, now) && this.standable(bridge.b, now);
+  }
+
+  /** Czy punkt (piksele lokalne) jest na stojącym mostku (z niewielkim zapasem `bridge.slackPx` na boki). */
+  onBridge(point: { readonly x: number; readonly y: number }, now: number): boolean {
+    const slack = this.config.bridge.slackPx;
+    for (const bridge of this.layout.bridges) {
+      if (point.x < bridge.x - slack || point.x > bridge.x + bridge.w + slack || point.y < bridge.y - slack || point.y > bridge.y + bridge.h + slack) continue;
+      if (this.bridgeStanding(bridge, now)) return true;
+    }
+    return false;
+  }
+
   /** Czy kafel jest już zalany (pierścień dotarł). */
   tileFlooded(tx: number, ty: number, now: number): boolean {
     if (this.current === FloodPhase.Idle || this.current === FloodPhase.Windup) return false;
@@ -372,6 +446,7 @@ export class FloodState {
     if (this.current === FloodPhase.Idle || this.current === FloodPhase.Windup) return true;
     const plate = plateAt(this.layout, point, this.config.edgeSlackPx);
     if (plate && this.standable(plate.id, now)) return true;
+    if (this.onBridge(point, now)) return true;
     const tile = tileOf(this.layout, point);
     return tile === null || !this.tileFlooded(tile.tx, tile.ty, now);
   }
