@@ -6,6 +6,9 @@ import { PadAimTracker, PadGameplayReader, combineMovement } from '@/systems/gam
 import { readPadSnapshot, readPadSnapshotAt } from '@/input/padSnapshot';
 import type { PlayerDevices } from '@/systems/coopDevices';
 import { SOLO_DEVICES } from '@/systems/coopDevices';
+import { inputProbe } from '@/systems/inputProbe';
+import { resolveAxis } from '@/systems/axisInput';
+import type { HeldKey } from '@/systems/axisInput';
 import type { PlayerInput, PlayerInputContext } from '@/input/playerInput';
 
 interface MovementKeys {
@@ -122,11 +125,15 @@ export class InputController implements PlayerInput {
       aim = { x: origin.x + direction.x * distance, y: origin.y + direction.y * distance };
     }
 
+    const move = pad ? combineMovement(keyboardMove, pad.move) : keyboardMove;
+    const dash = this.justDown('dash') || (pad?.dash ?? false);
+    inputProbe.move = move;
+    if (dash) inputProbe.dashPresses++;
     return {
-      move: pad ? combineMovement(keyboardMove, pad.move) : keyboardMove,
+      move,
       aim,
       attack: mouseAttack || (pad?.attack ?? false),
-      dash: this.justDown('dash') || (pad?.dash ?? false),
+      dash,
       shoot: mouseShoot || (pad?.shoot ?? false),
       interact: this.justDown('interact') || (pad?.interact ?? false),
       ultimate: this.justDown('ultimate') || (pad?.ultimate ?? false),
@@ -140,11 +147,12 @@ export class InputController implements PlayerInput {
   private getMovementIntent(): MovementIntent {
     const keys = this.keys;
     if (!keys) return { x: 0, y: 0 };
-    const pressed = (dir: keyof MovementKeys): boolean => keys.wasd[dir].isDown || keys.arrows[dir].isDown;
+    const held = (dir: keyof MovementKeys): HeldKey[] => [keys.wasd[dir], keys.arrows[dir]].map((key) => ({ down: key.isDown, since: key.timeDown }));
 
+    // Przeciwne kierunki naraz: wygrywa świeższy klawisz (krok 209), nie zero.
     return {
-      x: Number(pressed('right')) - Number(pressed('left')),
-      y: Number(pressed('down')) - Number(pressed('up')),
+      x: resolveAxis(held('left'), held('right')),
+      y: resolveAxis(held('up'), held('down')),
     };
   }
 }

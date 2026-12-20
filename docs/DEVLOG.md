@@ -7244,3 +7244,22 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Weryfikacja w grze:** `?floor=2&seed=7&flood=1` (solo): asysta ustawiona u gracza, brak z `&floodAssist=0`, dash po przekątnej działa, 0 błędów konsoli. Nie sprawdzano ręcznie Czarodziejki ani wpływu na odczucie ruchu.
 
 **Czeka na ocenę** `#ocena`: czy stożek ±16° i 85% to „delikatnie” (można podnieść/obniżyć w `dashAssist`).
+
+## Krok 209 (laboratorium, gałąź `lab`): ostatni klawisz na osi i dokładna długość dasha, diagnostyka `?input=1`
+
+**Skąd:** ocena właściciela (20.12.2026) `#ocena`: (1) przy szybkim combo (lewo/prawo/góra + Spacja, dash po skosie) postać „stoi zamrożona”; (2) Czarodziejką trudniej trafić w zamierzone miejsce; asysta dasha z kroku 208 nie jest zauważalna.
+
+**Wnioski z kodu:**
+- Klawisze czyta Phaser (`addKey`, bez `repeat`, `JustDown` dla Spacji, reset na `blur`/ukrytej karcie) — silnik **obsługuje wiele klawiszy naraz**; sam nie blokuje żadnej kombinacji. Zamrożenie ma dwie możliwe przyczyny: (a) **sprzęt** — większość klawiatur (zwłaszcza membranowych) nie rozróżnia np. 3 strzałek + Spacji (ghosting), wtedy przeglądarka w ogóle nie dostaje zdarzenia ostatniego klawisza; (b) **kod** — przeciwne kierunki liczyły się jako 0 (`prawo − lewo`), więc przy przerzucaniu A→D (D wciśnięte, zanim A puszczone) ruch na chwilę gasł, a dash z zerowym ruchem leciał **w stronę myszy**, nie w stronę ruchu.
+- Długość dasha: prędkość × czas było liczone po zegarze, a ciało porusza się co klatkę (krok 114), więc dash trwał do końca klatki, w której minął limit: blink Czarodziejki (nominalnie 77 px) lądował **77–95 px** przy 60 FPS, 77–83 przy 144 Hz, a >100 px przy ~23 FPS. Asysta z kroku 208 celowała w nominalne 77 px, więc przy takim rozrzucie często nie widać efektu.
+
+**Zrobione:**
+- **Ostatni klawisz** (`systems/axisInput.ts`, `resolveAxis`): przy przeciwnych klawiszach (WASD i strzałki razem) wygrywa wciśnięty później (`Key.timeDown`); puszczenie świeższego oddaje oś starszemu; remis = 0. Dotyczy lewo/prawo i góra/dół.
+- **Dokładna długość dasha** (`systems/DashTravel.ts`, `config/dashTravelConfig.ts`, `Player`): dash liczy przebytą drogę wzdłuż kierunku; ostatnia klatka dostaje prędkość, która zatrzymuje ciało co do piksela (`min(prędkość, reszta / czas klatki)`), przelot (skok klatki) jest cofany wzdłuż toru. Zegar dasha ma zapas ×1,6 tylko jako bezpiecznik (ściana — dash stoi w miejscu). Dotyczy **wszystkich** bohaterów (średnia długość bez zmian: barbarzyńca 70 px, Czarodziejka 77 px, tylko bez rozrzutu). Wyłącznik: `DASH_TRAVEL_CONFIG.enabled`.
+- **Diagnostyka `?input=1`** (`diagnostics/InputOverlay.ts`, `systems/InputTrace.ts`, `systems/inputProbe.ts`): nakładka w prawym górnym rogu — co widzi przeglądarka (surowe `keydown`/`keyup` z czasami), rekord klawiszy naraz, co gra z tego rozumie (kierunek ruchu), licznik wciśnięć Spacji i dashy, długość ostatniego dasha. Jeśli przy kombinacji ostatniego klawisza **nie ma** na liście „przeglądarka widzi”, to klawiatura/system go nie wysłał (nie błąd gry).
+- Asysta dasha z kroku 208: nie zmieniałem jej siły; jest aktywna tylko w próbie wody, u ludzkich bohaterów. Po tej poprawce celuje w faktyczne lądowanie, więc powinna być odczuwalna.
+
+**Nie zrobione (propozycja):** bufor wciśnięcia Spacji (~100 ms przed końcem odnowienia dasha) — dziś Spacja w trakcie odnowienia przepada, co przy szybkim combo też wygląda jak „nic się nie dzieje”.
+
+**Testy:** `tests/systems/axisInput.test.ts`, `DashTravel.test.ts` (blink = 77 px przy 20–240 FPS i różnych fazach klatki), `InputTrace.test.ts`. Pełny `npm run build` zielony.
+**Weryfikacja w przeglądarce (Chromium, ~25 FPS):** `?hero=sorceress&input=1`: A potem D → ruch x=+1 (świeższy), po puszczeniu D → x=−1; 8 dashów po skosie: 77,0 px (jeden 64 — ściana) wobec 77–117 px przed zmianą; 0 błędów.

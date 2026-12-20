@@ -14,6 +14,11 @@ export class Timer {
     this.endsAt = other.endsAt;
   }
 
+  /** Kończy odliczanie od razu (nie wydłuża już rozpoczętego). */
+  stop(now: number): void {
+    if (now < this.endsAt) this.endsAt = now;
+  }
+
   isActive(now: number): boolean {
     return now < this.endsAt;
   }

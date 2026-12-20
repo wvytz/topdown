@@ -1,6 +1,7 @@
 import { installPerfMeter } from '@/diagnostics/PerfMeter';
 import { installFrameHold } from '@/effects/FrameHold';
 import { screenFx } from '@/effects/ScreenFx';
+import { inputOverlayWanted, installInputOverlay } from '@/diagnostics/InputOverlay';
 import { perfMeterWanted } from '@/systems/FrameStats';
 import Phaser from 'phaser';
 import { PAUSE_CLOCK_KEY } from '@/config/pauseConfig';
@@ -103,6 +104,8 @@ export function startGame(options: GameStartOptions): Phaser.Game {
   game.events.once(Phaser.Core.Events.READY, () => screenFx.bindRenderer(game));
   // Licznik wydajności (krok U0): `?perf=1` — także w wersji produkcyjnej, do pomiaru na telefonie.
   if (perfMeterWanted(window.location.search)) installPerfMeter(game);
+  // Diagnostyka wejścia (krok 209): `?input=1` — co widzi przeglądarka, co rozumie gra, długość dasha.
+  if (inputOverlayWanted(window.location.search)) installInputOverlay();
   diag.note('platform', { platform: options.platform });
   // Dźwięk (krok 116): przeglądarka odblokowuje go dopiero po pierwszym geście gracza.
   sound.install(window);
