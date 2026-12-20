@@ -20,3 +20,12 @@ export function resolveAxis(negative: readonly HeldKey[], positive: readonly Hel
   if (neg === pos) return 0;
   return pos > neg ? 1 : -1;
 }
+
+/**
+ * Zawieszone klawisze (krok 209): Phaser uważa je za wciśnięte, a przeglądarka już je puściła (zgubiony `keyup`,
+ * np. zdarzenie przyszło, gdy scena nie przyjmowała wejścia). Zwraca kody klawiszy do puszczenia.
+ * Odwrotny przypadek (przeglądarka ma wciśnięty, Phaser nie) zostawiamy — to np. zdarzenie `defaultPrevented`.
+ */
+export function staleKeyCodes(phaserDown: readonly number[], browserDown: ReadonlySet<number>): number[] {
+  return phaserDown.filter((code) => !browserDown.has(code));
+}

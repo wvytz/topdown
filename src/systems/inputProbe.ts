@@ -11,6 +11,8 @@ export const inputProbe = {
   dashPresses: 0,
   /** Ile dashy faktycznie ruszyło (reszta trafiła na odnowienie). */
   dashesStarted: 0,
+  /** Ile razy gra puściła „zawieszony” klawisz (Phaser miał wciśnięty, przeglądarka już nie). */
+  releasedStale: 0,
   /** Długość ostatniego dasha w px (od startu do zatrzymania). */
   lastDashPx: 0,
   /** Nominalna długość dasha w px (prędkość × czas). */

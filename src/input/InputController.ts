@@ -7,7 +7,9 @@ import { readPadSnapshot, readPadSnapshotAt } from '@/input/padSnapshot';
 import type { PlayerDevices } from '@/systems/coopDevices';
 import { SOLO_DEVICES } from '@/systems/coopDevices';
 import { inputProbe } from '@/systems/inputProbe';
-import { resolveAxis } from '@/systems/axisInput';
+import { resolveAxis, staleKeyCodes } from '@/systems/axisInput';
+import { rawKeys } from '@/input/RawKeys';
+import { diag } from '@/diagnostics/DiagnosticsHub';
 import type { HeldKey } from '@/systems/axisInput';
 import type { PlayerInput, PlayerInputContext } from '@/input/playerInput';
 
@@ -67,6 +69,7 @@ export class InputController implements PlayerInput {
     const devices = options.devices ?? SOLO_DEVICES;
     this.mouse = (options.mouse ?? true) && devices.mouse;
     this.padIndex = devices.pad;
+    rawKeys.install();
     this.keys = devices.keyboard ? InputController.bindKeys(scene) : null;
 
     // PPM = strzał; wyłączamy menu kontekstowe przeglądarki.
@@ -144,9 +147,25 @@ export class InputController implements PlayerInput {
     return this.keys !== null && Phaser.Input.Keyboard.JustDown(this.keys[key]);
   }
 
+  /**
+   * Zawieszony klawisz (Phaser: wciśnięty, przeglądarka: puszczony) trzymałby bohatera w jedną stronę albo — z przeciwnym —
+   * w miejscu. Puszczamy go i zapisujemy w dzienniku (rzadkie zdarzenie, raz na wciśnięcie).
+   */
+  private releaseStaleKeys(keys: KeyBindings): void {
+    const all = [...Object.values(keys.wasd), ...Object.values(keys.arrows), keys.dash];
+    const stale = staleKeyCodes(all.filter((key) => key.isDown).map((key) => key.keyCode), rawKeys.down);
+    for (const key of all) {
+      if (!stale.includes(key.keyCode)) continue;
+      key.reset();
+      inputProbe.releasedStale++;
+      diag.note('input-stale-key-released', { keyCode: key.keyCode });
+    }
+  }
+
   private getMovementIntent(): MovementIntent {
     const keys = this.keys;
     if (!keys) return { x: 0, y: 0 };
+    this.releaseStaleKeys(keys);
     const held = (dir: keyof MovementKeys): HeldKey[] => [keys.wasd[dir], keys.arrows[dir]].map((key) => ({ down: key.isDown, since: key.timeDown }));
 
     // Przeciwne kierunki naraz: wygrywa świeższy klawisz (krok 209), nie zero.

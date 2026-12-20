@@ -13,6 +13,11 @@ export const DASH_TRAVEL_CONFIG = {
    * kończy go przez limit czasu, więc nietykalność nie wydłuża się o więcej niż ten zapas.
    */
   timeoutFactor: 1.6,
+  /**
+   * Bufor wejścia: Spacja wciśnięta na tyle ms przed końcem odnowienia (albo w trakcie dasha) wykona dash od razu po jego
+   * gotowości. Przy szybkim combo „nic się nie dzieje” bywało po prostu wciśnięciem o klatkę za wcześnie. 0 = bez bufora.
+   */
+  inputBufferMs: 110,
   /** Przy tyle px reszty dash uznajemy za dokończony. */
   arriveEpsilonPx: 0.5,
   /** Zakres długości klatki (ms), którym liczymy prędkość ostatniego kroku — chroni przed zerem i skokami. */

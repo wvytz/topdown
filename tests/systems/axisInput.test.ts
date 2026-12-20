@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveAxis } from '@/systems/axisInput';
+import { resolveAxis, staleKeyCodes } from '@/systems/axisInput';
 
 const up = (since: number) => ({ down: true, since });
 const none = { down: false, since: 500 };
@@ -28,5 +28,13 @@ describe('resolveAxis', () => {
   it('dokładny remis zostaje zerem; znacznik 0 też się liczy jako wciśnięty', () => {
     expect(resolveAxis([up(100)], [up(100)])).toBe(0);
     expect(resolveAxis([up(0)], [none])).toBe(-1);
+  });
+});
+
+describe('staleKeyCodes', () => {
+  it('zwraca klawisze wciśnięte w Phaserze, a puszczone w przeglądarce', () => {
+    expect(staleKeyCodes([65, 68, 32], new Set([68]))).toEqual([65, 32]);
+    expect(staleKeyCodes([], new Set([65]))).toEqual([]);
+    expect(staleKeyCodes([65], new Set([65]))).toEqual([]);
   });
 });

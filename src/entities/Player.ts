@@ -139,6 +139,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private dash: DashController;
   /** Droga bieżącego dasha (krok 209) — dokładna długość zamiast „na czas”. */
   private readonly dashTravel = new DashTravel();
+  /** Do kiedy wciśnięty dash czeka na odnowienie (krok 209); 0 = nic nie czeka. */
+  private dashBufferUntil = 0;
   /**
    * Asysta kierunku dasha (krok 208) — ustawiana tylko na czas próby (Zalewana komnata), poza nią null, więc dash jest wszędzie
    * jednakowy. Dostaje kierunek gracza, zwraca poprawiony albo null (bez zmian).
@@ -508,7 +510,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // Zaplątany (krok 126): stoi w miejscu — bez ruchu, dasha i animacji chodu; atakuje dalej.
     const rooted = this.root.isRooted(now);
     if (rooted) actions = { ...actions, move: { x: 0, y: 0 }, dash: false };
-    if (actions.dash) {
+    if (rooted) this.dashBufferUntil = 0;
+    // Krok 209: Spacja wciśnięta tuż przed końcem odnowienia (albo w trakcie dasha) nie przepada — dash rusza, gdy tylko może.
+    if (actions.dash || now < this.dashBufferUntil) {
       const moving = actions.move.x !== 0 || actions.move.y !== 0;
       const wanted = moving ? actions.move : { x: Math.cos(this.aimAngle), y: Math.sin(this.aimAngle) };
       const direction = this.dashAssist && !this.dash.isDashing(now) ? (this.dashAssist(wanted, now) ?? wanted) : wanted;
@@ -520,6 +524,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         // Dash przerywa promień — jak puszczenie przycisku — i zaczyna serię strzał od nowa.
         this.beam?.interrupt(now);
         this.bow?.interrupt();
+        this.dashBufferUntil = 0;
+      } else if (actions.dash) {
+        this.dashBufferUntil = now + DASH_TRAVEL_CONFIG.inputBufferMs;
       }
     }
     // Krok 209: dash kończy się na dokładnej długości (prędkość × czas), nie „po zegarze” — blink nie lądował raz bliżej, raz dalej.
