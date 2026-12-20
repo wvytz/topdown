@@ -7099,3 +7099,13 @@ Dawny backlog bez zmian, do wyszukiwania historii decyzji i ocen. Aktualne listy
 **Trzy wersje zasadzki (krok 183)** `#zasadzka` `#zaduch`: czekają na ocenę — tempo kaskady (1,4 s), siła wzmocnień bossa i nagroda za Uciekiniera, czy splątanie (−40%) i strzały w mroku są czytelne, wygląd Zaducha. Pomysł na później: dać szansę złapania uciekiniera (trafienie w locie) — na `upgrade-fable` krok U8f (dotyk w locie).
 
 **Pożeracz jako kula z ciał (krok 184)** `#grzybowy-pozeracz`: czeka na ocenę — wygląd kuli, tempo szarpanego chodu, częstotliwość chwytu i leczenie z ugryzienia.
+
+## Krok 202 — Reset tablic wyników (laboratorium; po przejściu gry Czarodziejką `#ocena`) `#decyzja` `#tablica-wynikow`
+
+Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testów, więc tablice zerujemy. Balans Czarodziejki to osobny wątek.
+
+- **Wspólne tablice (D1 `tower-crawler-scores`):** skasowane `scores` (56 → 0), `arena_scores` (17 → 0), `coop_scores` (1 → 0); `reports` (6) i `contributors` nietknięte. Kopia przed skasowaniem: JSON z każdej tablicy i `przywroc-2026-12-20.sql` w `/mnt/project-files/backup-wynikow/` (przywrócenie: `npx wrangler d1 execute tower-crawler-scores --remote --file=przywroc-2026-12-20.sql`).
+- **Powtarzalny sposób:** `worker/scripts/reset-scores.sh` — bez `--apply` tylko zlicza; z `--apply` robi kopię, sprawdza zgodność liczby wierszy kopii z bazą, kasuje trzy tablice i wypisuje liczby przed/po.
+- **Przeglądarki graczy:** klucze magazynu tablic v1 → v2 (`HIGHSCORE_BOARDS`: rekordy lokalne, kolejka niewysłanych wyników, zapamiętane miejsce w menu). Bez tego lokalne rekordy wróciłyby na ekran startowy i stara kolejka wysłałaby stare wyniki na czystą tablicę (na PC i w telefonie, `.mobile`). Gra kasuje klucze v1 przy tworzeniu tablic (`purgeLegacyHighscores`, `HIGHSCORE_LEGACY_KEYS`). Kolejny reset: podbić `v2` → `v3`, dopisać v2 do kluczy zastarzałych.
+- **Uwaga do wdrożenia:** dopóki gracze mają starą wersję gry, ich kolejka (v1) może wysłać stare wyniki po resecie; po wdrożeniu tej zmiany warto jeszcze raz uruchomić skrypt (kopia + skasowanie są idempotentne).
+- **Testy:** `tests/persistence/highscoreBoards.test.ts` (klucze v2 różne od v1, kasowanie starych razem z `.mobile`, bez rzucania); istniejące testy biorą klucze z konfiguracji. Pełny `vitest` 3397 zielonych, `tsc` czysty.

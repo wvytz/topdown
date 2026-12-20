@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HIGHSCORE_BOARDS } from '@/config/lootConfig';
 import type { ScoreEntry } from '@/systems/Highscores';
 import { buildScoreboard, compareScores, insertScore, isNameChar, sanitizePlayerName } from '@/systems/Highscores';
 import type { KeyValueStorage } from '@/persistence/HighscoreStorage';
@@ -104,10 +105,10 @@ describe('HighscoreStorage', () => {
 
   it('uszkodzone dane w magazynie nie psują gry', () => {
     const storage = new FakeStorage();
-    storage.data.set('tower-crawler.highscores.v1', '{to nie json');
+    storage.data.set(HIGHSCORE_BOARDS.tower.storageKey, '{to nie json');
     expect(new HighscoreStorage(storage, 50, 3).record(e(5)).rank).toBe(1);
 
-    storage.data.set('tower-crawler.highscores.v1', JSON.stringify([e(9), { score: 'x' }, null, 7]));
+    storage.data.set(HIGHSCORE_BOARDS.tower.storageKey, JSON.stringify([e(9), { score: 'x' }, null, 7]));
     expect(new HighscoreStorage(storage, 50, 3).load()).toEqual([e(9)]);
   });
 
