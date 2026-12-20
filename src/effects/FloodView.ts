@@ -4,18 +4,21 @@ import { FLOOD_CONFIG, FLOOD_VISUAL } from '@/config/floodConfig';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import type { Vector2 } from '@/core/types';
 import type { FloodLayout, FloodPlate, FloodState } from '@/systems/Flood';
-import { FloodPhase } from '@/systems/Flood';
+import { FloodPhase, tileRing } from '@/systems/Flood';
 
 /** O ile ms przed zalaniem kafla woda zaczyna go zalewać (płynne podejście fali). */
 const LEAD_MS = 360;
 
 /**
- * Widok Zalewanej komnaty (kroki 198, 204): trujące rozlewisko i kamienne płyty wypiętrzone nad posadzką (ściana
+ * Widok Zalewanej komnaty (kroki 198, 204, 207): pokój to wielki lej — tarasy schodzą ku otworowi pośrodku, z którego
+ * wypływa woda — a po wygranej ocalała płyta zjeżdża w otwór. Trujące rozlewisko i kamienne płyty wypiętrzone nad posadzką (ściana
  * boczna, cień). Płyta, której pora utonąć, zapowiada się: pęka, drży i zalewa ją zielony nacieg od brzegów; po
  * zatonięciu opada, a pod wodą zostaje jej ciemny obrys. Na płycie startowej stoi ołtarz-czaszka. Wszystko rysowane
  * w kodzie. Tylko rysuje; zasady liczy `systems/Flood`.
  */
 export class FloodView {
+  private readonly funnel: Phaser.GameObjects.Graphics;
+  private readonly pit: Phaser.GameObjects.Graphics;
   private readonly water: Phaser.GameObjects.Graphics;
   private readonly stones: Phaser.GameObjects.Graphics;
   private readonly props: Phaser.GameObjects.Graphics;
@@ -27,9 +30,72 @@ export class FloodView {
     private readonly origin: Vector2,
     private readonly layout: FloodLayout,
   ) {
+    this.funnel = scene.add.graphics().setDepth(RENDER_DEPTH.floorHazard + 0.05);
+    this.pit = scene.add.graphics().setDepth(RENDER_DEPTH.floorHazard + 0.1);
     this.water = scene.add.graphics().setDepth(RENDER_DEPTH.floorHazard + 0.2);
     this.stones = scene.add.graphics().setDepth(RENDER_DEPTH.crusher - 0.4);
     this.props = scene.add.graphics().setDepth(RENDER_DEPTH.crusher - 0.2);
+    this.drawFunnel();
+  }
+
+  /** Tarasy leja: kafle ciemnieją ku otworowi, a między pierścieniami leży cień „stopnia” z jasną krawędzią. Rysowane raz. */
+  private drawFunnel(): void {
+    const { layout } = this;
+    const T = layout.tilePx;
+    const g = this.funnel.clear();
+    const max = Math.max(1, layout.ringCount - 1);
+    const sides: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let ty = 0; ty < layout.heightTiles; ty++) {
+      for (let tx = 0; tx < layout.widthTiles; tx++) {
+        const r = tileRing(layout, tx, ty);
+        const depth = 1 - r / max;
+        const x = Math.round(this.origin.x + tx * T);
+        const y = Math.round(this.origin.y + ty * T);
+        g.fillStyle(0x07090d, 0.05 + 0.5 * Math.pow(depth, 1.3)).fillRect(x, y, T, T);
+        if (r === 0) g.fillStyle(0x010203, 0.55).fillRect(x, y, T, T);
+        for (const [dx, dy] of sides) {
+          const nx = tx + dx;
+          const ny = ty + dy;
+          if (nx < 0 || ny < 0 || nx >= layout.widthTiles || ny >= layout.heightTiles || tileRing(layout, nx, ny) <= r) continue;
+          // Ściana stopnia (cień po stronie niższego tarasu) i jasna krawędź na wyższym.
+          const riser = r === 0 ? 7 : 4;
+          const shade = r === 0 ? 0.7 : 0.38;
+          if (dx === 1) g.fillStyle(0x000000, shade).fillRect(x + T - riser, y, riser, T);
+          else if (dx === -1) g.fillStyle(0x000000, shade).fillRect(x, y, riser, T);
+          else if (dy === 1) g.fillStyle(0x000000, shade).fillRect(x, y + T - riser, T, riser);
+          else g.fillStyle(0x000000, shade).fillRect(x, y, T, riser);
+          const lip = 0.2 + 0.1 * depth;
+          if (dx === 1) g.fillStyle(0xd7dac6, lip).fillRect(x + T, y, 1, T);
+          else if (dx === -1) g.fillStyle(0xd7dac6, lip).fillRect(x - 1, y, 1, T);
+          else if (dy === 1) g.fillStyle(0xd7dac6, lip).fillRect(x, y + T, T, 1);
+          else g.fillStyle(0xd7dac6, lip).fillRect(x, y - 1, T, 1);
+        }
+      }
+    }
+  }
+
+  /** Środek pokoju (świat) — tam jest otwór. */
+  private get center(): Vector2 {
+    return { x: this.origin.x + (this.layout.widthTiles * this.layout.tilePx) / 2, y: this.origin.y + (this.layout.heightTiles * this.layout.tilePx) / 2 };
+  }
+
+  /** Otwór przed wodą: ciemna toń z zielonym żarem, który narasta przed uruchomieniem (grzmot) i słabnie, gdy woda wypływa. */
+  private drawPit(state: FloodState, now: number): void {
+    const g = this.pit.clear();
+    if (state.risen || state.phase === FloodPhase.Win) return;
+    const c = this.center;
+    const windup = state.phase === FloodPhase.Windup;
+    const beat = windup ? 0.3 + 0.25 * Math.sin(now / 65) : 0.1 + 0.07 * Math.sin(now / 520);
+    const W = FLOOD_VISUAL.water;
+    g.fillStyle(W.foam, beat * 0.6).fillEllipse(c.x, c.y, 70, 46);
+    g.fillStyle(W.glint, beat).fillEllipse(c.x, c.y, 34, 22);
+    if (windup) {
+      for (let i = 0; i < 8; i++) {
+        const p = (now / 500 + i * 0.173) % 1;
+        const a = i * 2.4;
+        g.fillStyle(W.foam, 0.7 * (1 - p)).fillRect(Math.round(c.x + Math.cos(a) * 10 * (1 + p)), Math.round(c.y - p * 20 + Math.sin(a) * 4), 2, 2);
+      }
+    }
   }
 
   /** Płyta utonęła: opada jeszcze chwilę, potem zostaje po niej obrys pod wodą. */
@@ -43,13 +109,12 @@ export class FloodView {
     const W = FLOOD_VISUAL.water;
     const water = this.water.clear();
     const risen = state.phase !== FloodPhase.Idle && state.phase !== FloodPhase.Windup;
-    const windup = state.phase === FloodPhase.Windup;
 
     if (risen) {
       const wet = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < layout.widthTiles && ty < layout.heightTiles && state.tileFlooded(tx, ty, now);
       for (let ty = 0; ty < layout.heightTiles; ty++) {
         for (let tx = 0; tx < layout.widthTiles; tx++) {
-          const ring = Math.min(tx, ty, layout.widthTiles - 1 - tx, layout.heightTiles - 1 - ty);
+          const ring = tileRing(layout, tx, ty);
           const floodAt = state.risesAt + ring * FLOOD_CONFIG.timing.ringMs;
           // Podejście fali: zanim pierścień zostanie zalany, woda już wsiąka w posadzkę (alfa rośnie).
           const level = Math.max(0, Math.min(1, (now - (floodAt - LEAD_MS)) / LEAD_MS));
@@ -80,15 +145,22 @@ export class FloodView {
         }
       }
     }
-    if (windup) {
-      // Zapowiedź w oknie przygotowania: sam obwód pokoju lekko lśni zielenią (tam woda zacznie przybierać).
-      const pulse = 0.12 + 0.1 * Math.sin(now / 160);
-      const x = this.origin.x;
-      const y = this.origin.y;
-      const w = layout.widthTiles * T;
-      const h = layout.heightTiles * T;
-      water.fillStyle(W.foam, pulse).fillRect(x, y, w, 3).fillRect(x, y + h - 3, w, 3).fillRect(x, y, 3, h).fillRect(x + w - 3, y, 3, h);
+    if (risen) {
+      // Gejzer w otworze: przez pierwsze pierścienie woda tryska z środka (bąble i pianka unoszą się z otworu).
+      const since = now - state.risesAt;
+      const life = FLOOD_CONFIG.timing.ringMs * 3;
+      if (since < life) {
+        const c = this.center;
+        const k = 1 - since / life;
+        for (let i = 0; i < 16; i++) {
+          const p = (now / 420 + i * 0.137) % 1;
+          const a = i * 2.39996;
+          const reach = 8 + p * 30 * (0.5 + k);
+          water.fillStyle(i % 3 === 0 ? W.glint : W.foam, 0.8 * k * (1 - p)).fillRect(Math.round(c.x + Math.cos(a) * reach), Math.round(c.y + Math.sin(a) * reach * 0.6 - p * 16 * k), 2, 3);
+        }
+      }
     }
+    this.drawPit(state, now);
 
     this.drawPlates(state, now, risen);
   }
@@ -102,6 +174,10 @@ export class FloodView {
       const x = Math.round(this.origin.x + plate.x);
       const y = Math.round(this.origin.y + plate.y);
       const sunk = this.sunkAt.get(plate.id);
+      if (state.phase === FloodPhase.Win && plate.id === this.layout.survivorId) {
+        this.drawDescent(g, x, y, plate, state.descent(now), now);
+        continue;
+      }
       if (!state.standable(plate.id, now)) {
         // Utonęła: przez chwilę opada pod taflę, potem zostaje ciemny obrys (pod wodą widać, gdzie była).
         const progress = sunk === undefined ? 1 : Math.min(1, (now - sunk) / R.sinkMs);
@@ -117,6 +193,26 @@ export class FloodView {
       if (plate.id === this.layout.startId) this.drawAltar(p, x + plate.w / 2, y + plate.h / 2, now, risen);
     }
     this.drawBridges(g, state, now);
+  }
+
+  /**
+   * Zjazd ocalałej płyty w otwór (krok 207): wokół płyty rozwiera się ciemny szyb, płyta maleje i ciemnieje, jakby jechała
+   * w dół, a na koniec gaśnie w czerni; kamera w tym czasie ciemnieje (scena).
+   */
+  private drawDescent(g: Phaser.GameObjects.Graphics, x: number, y: number, plate: FloodPlate, p: number, now: number): void {
+    const R = FLOOD_VISUAL.raise;
+    const grow = Math.min(1, p * 2.5);
+    g.fillStyle(0x020304, 0.9 * grow).fillRect(x - 6 * grow, y - 6 * grow, plate.w + 12 * grow, plate.h + 12 * grow + R.height * 0.4);
+    g.lineStyle(2, FLOOD_VISUAL.stone.edge, 0.5 * grow).strokeRect(x - 6 * grow, y - 6 * grow, plate.w + 12 * grow, plate.h + 12 * grow + R.height * 0.4);
+    const scale = 1 - 0.38 * p;
+    const w = plate.w * scale;
+    const h = plate.h * scale;
+    const fade = 1 - 0.9 * Math.max(0, (p - 0.45) / 0.55);
+    const dx = (plate.w - w) / 2;
+    const dy = (plate.h - h) / 2 + p * R.height;
+    this.drawSlab(g, x + dx, y + dy, { ...plate, w, h }, fade, p * 0.6, now);
+    // Poświata szybu: z dołu bije chłodne światło windy.
+    g.fillStyle(FLOOD_VISUAL.water.glint, 0.12 * grow * (1 - p * 0.5)).fillRect(x - 3, y - 3, plate.w + 6, plate.h + 6);
   }
 
   /** Mostki: wąski pas kamienia na poziomie płyt, ze ścianą pod spodem; znikają razem z płytą, którą łączą. */
@@ -214,12 +310,17 @@ export class FloodView {
   }
 
   clear(): void {
+    this.funnel.clear();
+    this.pit.clear();
     this.water.clear();
     this.stones.clear();
     this.props.clear();
   }
 
+  /** Koniec próby: woda, płyty i mostki znikają, lej z otworem zostaje jako wystrój pokoju. */
   destroy(): void {
+    this.pit.clear();
+    this.pit.destroy();
     this.water.destroy();
     this.stones.destroy();
     this.props.destroy();

@@ -39,8 +39,9 @@ export interface FloodConfig {
     readonly warnMs: number;
     /** Jak długo po ostatnim zatonięciu trzeba jeszcze stać na suchym, żeby wygrać (ms). */
     readonly finalHoldMs: number;
-    /** Po wygranej i porażce: jak długo kraty zostają, zanim woda opadnie i się otworzą (ms). */
-    readonly winHoldMs: number;
+    /** Po wygranej: jak długo trwa zjazd ocalałej płyty w otwór, zanim bohaterowie wyjadą na dole i kraty się otworzą (ms). */
+    readonly descentMs: number;
+    /** Po porażce: jak długo kraty zostają, zanim woda opadnie i się otworzą (ms). */
     readonly failHoldMs: number;
   };
   /** Ile ms z rzędu bohater może stać w wodzie (poza dashem), zanim próba się skończy (ms). */
@@ -129,9 +130,14 @@ export function fitsFlood(width: number, height: number, config: FloodConfig, ti
   return grid.cols >= 2 && grid.rows >= 2 && grid.cols * grid.rows >= config.lattice.minPlates;
 }
 
-/** Pierścień kafla: 0 przy murze, rośnie ku środkowi pokoju. */
+/**
+ * Pierścień kafla (krok 207): 0 przy otworze pośrodku pokoju-leja, rośnie ku murom (odległość Czebyszewa od środka, w dół).
+ * Woda wypływa z otworu i rozlewa się kolejnymi pierścieniami; poziomy leja (tarasy) są narysowane wg tych samych pierścieni.
+ */
 export function tileRing(layout: Pick<FloodLayout, 'widthTiles' | 'heightTiles'>, tx: number, ty: number): number {
-  return Math.min(tx, ty, layout.widthTiles - 1 - tx, layout.heightTiles - 1 - ty);
+  const dx = Math.abs(tx - (layout.widthTiles - 1) / 2);
+  const dy = Math.abs(ty - (layout.heightTiles - 1) / 2);
+  return Math.floor(Math.max(dx, dy));
 }
 
 /** Czy dwie płyty siatki sąsiadują (także po przekątnej) — między nimi mieści się jeden dash. */
@@ -323,7 +329,7 @@ export type FloodEvent =
   | { readonly kind: 'sinking' }
   | { readonly kind: 'warn'; readonly plate: number }
   | { readonly kind: 'sink'; readonly plate: number }
-  | { readonly kind: 'win' }
+  | { readonly kind: 'win' }  // początek zjazdu płyty
   | { readonly kind: 'fail'; readonly slot: 0 | 1 }
   | { readonly kind: 'done'; readonly won: boolean };
 
@@ -380,6 +386,13 @@ export class FloodState {
   /** Chwila ostatniego zatonięcia. */
   get lastSinkAt(): number {
     return this.sinkStart + (this.offsets[this.offsets.length - 1] ?? 0);
+  }
+
+  /** Postęp zjazdu ocalałej płyty po wygranej: 0 do wygranej, potem 0..1 do końca próby (krok 207). */
+  descent(now: number): number {
+    if (this.current === FloodPhase.Done && this.won) return 1;
+    if (this.current !== FloodPhase.Win) return 0;
+    return Math.max(0, Math.min(1, (now - this.phaseStart) / this.config.timing.descentMs));
   }
 
   /** Chwila wygranej: ostatnie zatonięcie plus czas na suchym. */
@@ -464,7 +477,7 @@ export class FloodState {
         }
         break;
       case FloodPhase.Win:
-        if (now - this.phaseStart >= t.winHoldMs) {
+        if (now - this.phaseStart >= t.descentMs) {
           this.enter(FloodPhase.Done, now);
           events.push({ kind: 'done', won: true });
         }

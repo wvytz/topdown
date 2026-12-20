@@ -7216,3 +7216,17 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Weryfikacja w grze:** `?floor=2&seed=7&flood=1` — zrzuty zalewania i tonięcia (płyty wyraźnie podniesione nad wodą, mostki widoczne, zapowiedź nacieku); `bot=barbarian` z graczem na ocalałej płycie wygrywa po przelosowaniu trasy, bez błędów w konsoli.
 
 **Czeka na ocenę** `#ocena`: czy pas mostka (ok. 12 px) to „na farcie”, a nie za łatwo/za trudno; czy kontrast i głębia wystarczają; czy losowanie przy każdym [E] zostaje też poza testami.
+
+## Krok 207 (laboratorium, gałąź `lab`): lej i zjazd płyty — Zalewana komnata
+
+**Skąd:** prośba właściciela (20.12.2026) `#decyzja` `#zalewana-komnata`: „na środku pomieszczenia jest otwór, a całe pomieszczenie to wielki lej, który po aktywacji zapełni się wodą i zostawi te 9 płyt… po skończonej próbie nasza płyta zjedzie na dół i ruszymy dalej”.
+
+- **Lej** (`effects/FloodView.ts`, rysowany raz): posadzka ciemnieje ku środkowi tarasami (pierścienie od otworu), między tarasami ciemny uskok i jasna krawędź, w środku czarny otwór ze zielonym żarem, który pulsuje i drży mocniej w zapowiedzi. Lej zostaje w pokoju po próbie jako dekoracja.
+- **Woda z otworu:** `tileRing` liczy teraz odległość (Czebyszewa) od środka pokoju, więc woda tryska z otworu (gejzer piany) i rozlewa się ku murom (`ringMs` 430).
+- **Zjazd:** po wygranej (`descentMs` 2800, dawniej `winHoldMs`) ocalała płyta z bohaterami (także partnerem) jedzie w otwór: rozwiera się szyb, płyta maleje i gaśnie, kamera drży i ciemnieje (`FloodState.descent(now)` daje postęp 0..1), bohaterowie są unieruchomieni na płycie. Po zjeździe lądują przy wejściu do pokoju („piętro niżej” = dalszy ciąg piętra), kraty idą w górę, nagroda wypada obok nich.
+- Zasady próby bez zmian (kara 25 HP, wspólna nagroda, tury zatonięć, mostki, losowanie przy [E], bot).
+
+**Testy:** `tests/systems/flood.test.ts` (49): pierścienie od środka, woda od otworu, `descent()`. `npm run build` zielony.
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=barbarian`: lej i woda z otworu, zjazd, fade, lądowanie przy wejściu z otwartymi kratami i nagrodą, 0 błędów konsoli. Czarodziejka i co-op z człowiekiem nie sprawdzane w przeglądarce.
+
+**Czeka na ocenę** `#ocena`: czy lej i otwór czytelnie „tłumaczą” próbę; czy lądowanie przy wejściu to dobry sens „ruszamy dalej” (alternatywa: prawdziwe przejście do nowego pokoju).

@@ -72,6 +72,9 @@ export class FloodSite {
   private activator: Player | null = null;
   private activatable = false;
   private opened = false;
+  /** Zjazd ocalałej płyty trwa (po wygranej); przy końcu zjazdu ekran ciemnieje. */
+  private descending = false;
+  private faded = false;
 
   constructor(private readonly deps: FloodSiteDeps) {
     const { room, config, rng, scene } = deps;
@@ -165,6 +168,11 @@ export class FloodSite {
       if (this.state.wading(body, now)) hero.applyTerrainSlow(config.wade, now);
     }
     for (const event of events) this.handle(event, now);
+    if (this.descending && !this.faded && this.state.descent(now) >= 0.68) {
+      this.faded = true;
+      const left = Math.max(120, (1 - this.state.descent(now)) * this.deps.config.timing.descentMs);
+      this.deps.scene.cameras.main.fadeOut(left, 0, 0, 0);
+    }
     if (events.some((e) => e.kind === 'done')) return;
     this.view.draw(this.state, now);
   }
@@ -220,11 +228,18 @@ export class FloodSite {
         sound.play(SoundCue.Explosion, at);
         break;
       }
-      case 'win':
+      case 'win': {
+        // Zjazd (krok 207): ocalała płyta z bohaterami jedzie w otwór; do końca zjazdu stoją na niej (unieruchomienie).
         this.say(T.win, FLOOD_VISUAL.colors.win);
-        effects.impact(this.altarAt.x, this.altarAt.y, 18);
-        sound.play(SoundCue.Shrine, this.altarAt);
+        const at = this.plateWorld(this.layout.survivorId);
+        effects.impact(at.x, at.y, TILE_SIZE * 0.8);
+        sound.play(SoundCue.Shrine, at);
+        sound.play(SoundCue.AmbRumble, at);
+        screenFx.shake(scene.cameras.main, this.deps.config.timing.descentMs * 0.8, 0.0022, { force: true });
+        for (const hero of this.deps.party.members) hero.applyRoot({ durationMs: this.deps.config.timing.descentMs, immunityMs: 0 }, now);
+        this.descending = true;
         break;
+      }
       case 'fail': {
         const { party } = this.deps;
         const named = party.members[event.slot];
@@ -264,9 +279,17 @@ export class FloodSite {
     for (let i = 0; i < trial.rewardItems && pool.length > 0; i++) {
       drops.push({ kind: PickupKind.Item, itemId: pool.splice(rng.int(0, pool.length - 1), 1)[0]!.id });
     }
-    // Nagroda wypada na środku pokoju — po opadnięciu wody jest tam zawsze sucho (płyta startowa mogła utonąć).
+    // Zjazd płyty (krok 207): bohaterowie lądują „piętro niżej” — przy wejściu do pokoju, a nagroda czeka obok nich.
     const room = this.deps.room;
-    const center = { x: (room.x + room.width / 2) * TILE_SIZE, y: (room.y + room.height / 2) * TILE_SIZE };
+    const door = this.entrances[0] ?? { x: room.x + Math.floor(room.width / 2), y: room.y + Math.floor(room.height / 2) };
+    const tx = Math.min(room.x + room.width - 2, Math.max(room.x + 1, door.x));
+    const ty = Math.min(room.y + room.height - 2, Math.max(room.y + 1, door.y));
+    const landing = { x: (tx + 0.5) * TILE_SIZE, y: (ty + 0.5) * TILE_SIZE };
+    this.deps.party.members.forEach((hero, i) => {
+      (hero.body as Phaser.Physics.Arcade.Body).reset(landing.x + i * 20, landing.y);
+    });
+    this.deps.scene.cameras.main.fadeIn(600, 0, 0, 0);
+    const center = landing;
     this.deps.dropLoot(center, drops);
     this.deps.effects.impact(center.x, center.y, 18);
     sound.play(SoundCue.Shrine, center);
