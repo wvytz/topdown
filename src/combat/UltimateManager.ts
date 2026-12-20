@@ -7,7 +7,8 @@ import type { CombatEffects } from '@/effects/CombatEffects';
 import type { PlayerShotManager, ShotLook } from '@/combat/PlayerShotManager';
 import type { OrbSplash } from '@/systems/Sorcery';
 import type { AimTarget } from '@/systems/touchAim';
-import { nearestInRange } from '@/systems/Ultimate';
+import { dueSupernovaWaves, nearestInRange, supernovaTimeline, windupProgress } from '@/systems/Ultimate';
+import { SORCERY_COLORS } from '@/config/heroColorConfig';
 import { facingDirection } from '@/systems/Facing';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import { ARCHER_ARROW_VISUAL, HERO_SPRITES_V2, SPRITE_SHEETS, ULTIMATE_VISUAL, animationKey } from '@/config/spriteConfig';
@@ -15,6 +16,15 @@ import { diag } from '@/diagnostics/DiagnosticsHub';
 import { screenFx } from '@/effects/ScreenFx';
 
 type Totem = Extract<UltimateConfig, { kind: 'totem' }>;
+type Supernova = Extract<UltimateConfig, { kind: 'supernova' }>;
+
+/** Trwająca Supernowa (krok 201): rozbieg, fale, Przeciążenie. */
+interface ActiveNova {
+  readonly config: Supernova;
+  readonly startedAt: number;
+  /** Ile fal już wybuchło. */
+  fired: number;
+}
 
 export interface UltimateManagerDeps {
   readonly scene: Phaser.Scene;
@@ -27,6 +37,8 @@ export interface UltimateManagerDeps {
   readonly targets: () => Iterable<AimTarget>;
   /** Szał zaczął się albo skończył — scena przelicza loadout gracza. */
   readonly onRageChanged: () => void;
+  /** Supernowa zdmuchuje pociski wrogów w kole (krok 201); zwraca liczbę usuniętych. */
+  readonly clearShots: (center: Vector2, radius: number) => number;
   readonly floorNumber: number;
 }
 
@@ -48,6 +60,9 @@ interface ActiveTotem {
 export class UltimateManager {
   private rageUntil: number | null = null;
   private shieldUntil = -Infinity;
+  private nova: ActiveNova | null = null;
+  /** Koniec Przeciążenia promienia (krok 201): do tego czasu wokół bohaterki kręcą się łuki. */
+  private overchargeUntil = -Infinity;
   private totem: ActiveTotem | null = null;
   private readonly aura: Phaser.GameObjects.Graphics;
 
@@ -77,11 +92,9 @@ export class UltimateManager {
         this.deps.onRageChanged();
         return;
       case 'supernova': {
-        const center = { x: player.x, y: player.y };
-        this.deps.blast({ center, radius: ultimate.radius, damage: ultimate.damage, knockback: ultimate.knockback, now, source: center, exclude: null });
-        effects.nova(center.x, center.y, ultimate.radius);
-        sound.play(SoundCue.Nova, center);
-        this.shieldUntil = now + ultimate.shieldMs;
+        // Krok 201: wybuch nie jest już natychmiastowy — rozbieg, fale i Przeciążenie liczy `update`.
+        this.nova = { config: ultimate, startedAt: now, fired: 0 };
+        this.shieldUntil = now + ultimate.windupMs + ultimate.shieldMs;
         return;
       }
       case 'totem': {
@@ -108,9 +121,88 @@ export class UltimateManager {
     if (this.deps.player.isDead) {
       this.removeTotem();
       this.shieldUntil = -Infinity;
+      this.nova = null;
+      this.overchargeUntil = -Infinity;
     }
+    this.updateNova(now);
     this.drawAura(now);
     this.updateTotem(now);
+  }
+
+  /** Krok 201: fale Supernowej w swoich chwilach; pierwsza fala zapala Przeciążenie promienia i błyska ekranem. */
+  private updateNova(now: number): void {
+    const nova = this.nova;
+    if (!nova) return;
+    const { config } = nova;
+    const elapsed = now - nova.startedAt;
+    const { player, effects, scene } = this.deps;
+    for (const index of dueSupernovaWaves(config, elapsed, nova.fired)) {
+      const wave = config.waves[index];
+      if (!wave) continue;
+      const center = { x: player.x, y: player.y };
+      if (nova.fired === 0) {
+        const v = ULTIMATE_VISUAL.supernova;
+        this.flashScreen();
+        screenFx.shake(scene.cameras.main, v.shakeMs, v.shakeIntensity);
+        this.overchargeUntil = now + config.overchargeMs;
+        player.overchargeBeam(this.overchargeUntil, config.overchargeFloor);
+      }
+      this.deps.blast({ center, radius: wave.radius, damage: wave.damage, knockback: config.knockback, now, source: center, exclude: null });
+      const cleared = config.clearsShots ? this.deps.clearShots(center, wave.radius) : 0;
+      effects.supernovaWave(center.x, center.y, wave.radius);
+      sound.play(SoundCue.Nova, center);
+      diag.note('supernova-wave', { floor: this.deps.floorNumber, wave: index, cleared });
+      nova.fired++;
+    }
+    if (now - nova.startedAt >= supernovaTimeline(config).end) this.nova = null;
+  }
+
+  /**
+   * Krótki, półprzezroczysty błysk fioletu na cały widok (nie pełna biel — nie zasłania walki); przy „mniej błysków” pomijany.
+   * Prostokąt w świecie: kamera ma zoom, więc liczymy go z `worldView`.
+   */
+  private flashScreen(): void {
+    if (!screenFx.profile.screenFlash) return;
+    const { scene } = this.deps;
+    const v = ULTIMATE_VISUAL.supernova;
+    const view = scene.cameras.main.worldView;
+    const flash = scene.add
+      .rectangle(view.centerX, view.centerY, view.width * 1.3, view.height * 1.3, v.flashColor, v.flashAlpha)
+      .setDepth(RENDER_DEPTH.combatFx);
+    scene.tweens.add({ targets: flash, alpha: 0, duration: v.flashMs, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
+  }
+
+  /** Rozbieg Supernowej: pierścień zapada się do jądra, które rośnie i jaśnieje; po nim łuki Przeciążenia. */
+  private drawNovaAura(now: number): void {
+    const { player } = this.deps;
+    const v = ULTIMATE_VISUAL.supernova;
+    const nova = this.nova;
+    if (nova && nova.fired === 0) {
+      const t = windupProgress(nova.config, now - nova.startedAt);
+      const ring = v.windupRingRadius * (1 - t) + player.radius;
+      this.aura.lineStyle(2, SORCERY_COLORS.light, 0.35 + 0.6 * t).strokeCircle(player.x, player.y, ring);
+      this.aura.lineStyle(1, SORCERY_COLORS.base, 0.3 + 0.4 * t).strokeCircle(player.x, player.y, ring * 0.6 + player.radius * 0.4);
+      this.aura.fillStyle(SORCERY_COLORS.core, 0.25 + 0.6 * t).fillCircle(player.x, player.y, v.windupCoreRadius * (0.3 + 0.7 * t));
+      this.aura.fillStyle(SORCERY_COLORS.light, 0.18 * t).fillCircle(player.x, player.y, v.windupCoreRadius * 2.2 * t);
+      return;
+    }
+    if (now < this.overchargeUntil) {
+      // Przeciążenie: obracające się łuki; mrugają w ostatniej sekundzie, żeby było widać koniec.
+      const left = this.overchargeUntil - now;
+      const blink = left > 800 || Math.floor(now / 90) % 2 === 0;
+      if (!blink) return;
+      const spin = ((now % v.auraSpinMs) / v.auraSpinMs) * Math.PI * 2;
+      const radius = player.radius + v.auraRadius - 8;
+      const arc = (Math.PI * 2) / v.auraArcs;
+      this.aura.lineStyle(3, SORCERY_COLORS.core, 0.9);
+      for (let i = 0; i < v.auraArcs; i++) {
+        const from = spin + i * arc;
+        this.aura.beginPath();
+        this.aura.arc(player.x, player.y, radius, from, from + arc * 0.55);
+        this.aura.strokePath();
+      }
+      this.aura.lineStyle(1, SORCERY_COLORS.light, 0.55).strokeCircle(player.x, player.y, radius + 3);
+    }
   }
 
   /** Poświata wokół bohatera: czerwona w szale, błękitna tarcza po Supernowej. */
@@ -125,6 +217,7 @@ export class UltimateManager {
       this.aura.fillStyle(ULTIMATE_VISUAL.shield, 0.12).fillCircle(player.x, player.y, player.radius + 8);
       this.aura.lineStyle(2, ULTIMATE_VISUAL.shield, 0.6 + 0.3 * pulse).strokeCircle(player.x, player.y, player.radius + 8);
     }
+    this.drawNovaAura(now);
   }
 
   private updateTotem(now: number): void {

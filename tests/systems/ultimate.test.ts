@@ -6,7 +6,7 @@ import { ITEM_DEFINITIONS, ITEM_EFFECTS, STAT_LIMITS } from '@/config/lootConfig
 import { ULTIMATE_GAUGE } from '@/config/ultimateConfig';
 import { computeHeroLoadout } from '@/systems/PlayerLoadout';
 import { ItemId } from '@/core/lootTypes';
-import { UltimateGauge, applyRage, gaugeConfigFor, nearestInRange, ultimateActiveMs, ultimateGuardMs } from '@/systems/Ultimate';
+import { UltimateGauge, applyRage, dueSupernovaWaves, gaugeConfigFor, nearestInRange, supernovaTimeline, ultimateActiveMs, ultimateGuardMs, windupProgress } from '@/systems/Ultimate';
 
 const gauge = (startCharge = 0) => new UltimateGauge({ passivePerSec: 0.1, perKill: 0.25, startCharge });
 type Rage = Extract<UltimateConfig, { kind: 'rage' }>;
@@ -102,5 +102,47 @@ describe('totem: wybór celu', () => {
     const far = { x: 500, y: 0 };
     expect(nearestInRange({ x: 0, y: 0 }, [near, far, nearer], 100)).toBe(nearer);
     expect(nearestInRange({ x: 0, y: 0 }, [far], 100)).toBeNull();
+  });
+});
+
+describe('Supernowa (krok 201)', () => {
+  const nova = HERO_DEFINITIONS.sorceress.ultimate as Extract<UltimateConfig, { kind: 'supernova' }>;
+
+  it('ma rozbieg, kilka narastających fal i Przeciążenie', () => {
+    expect(nova.kind).toBe('supernova');
+    expect(nova.windupMs).toBeGreaterThan(0);
+    expect(nova.waves.length).toBeGreaterThanOrEqual(3);
+    const radii = nova.waves.map((w) => w.radius);
+    expect([...radii].sort((a, b) => a - b)).toEqual(radii);
+    expect(nova.overchargeMs).toBeGreaterThan(0);
+    expect(nova.overchargeFloor).toBeGreaterThan(0);
+    expect(nova.overchargeFloor).toBeLessThan(1);
+  });
+
+  it('łączny wybuch mocno przebija dawne 88 obrażeń', () => {
+    const total = nova.waves.reduce((sum, w) => sum + w.damage, 0);
+    expect(total).toBeGreaterThanOrEqual(150);
+  });
+
+  it('fale wybuchają po rozbiegu, każda raz', () => {
+    expect(dueSupernovaWaves(nova, nova.windupMs - 1, 0)).toEqual([]);
+    expect(dueSupernovaWaves(nova, nova.windupMs, 0)).toEqual([0]);
+    expect(dueSupernovaWaves(nova, nova.windupMs + 10_000, 0)).toEqual(nova.waves.map((_, i) => i));
+    expect(dueSupernovaWaves(nova, nova.windupMs + 10_000, nova.waves.length)).toEqual([]);
+    expect(dueSupernovaWaves(nova, nova.windupMs + 10_000, 1)).toEqual(nova.waves.map((_, i) => i).slice(1));
+  });
+
+  it('nietykalność obejmuje rozbieg, a pasek stoi do końca Przeciążenia', () => {
+    expect(ultimateGuardMs(nova)).toBe(nova.windupMs + nova.shieldMs);
+    const timeline = supernovaTimeline(nova);
+    expect(timeline.firstWaveAt).toBe(nova.windupMs);
+    expect(timeline.end).toBeGreaterThanOrEqual(timeline.firstWaveAt + nova.overchargeMs);
+    expect(ultimateActiveMs(nova)).toBe(timeline.end);
+  });
+
+  it('postęp rozbiegu rośnie od 0 do 1', () => {
+    expect(windupProgress(nova, 0)).toBe(0);
+    expect(windupProgress(nova, nova.windupMs / 2)).toBeCloseTo(0.5);
+    expect(windupProgress(nova, nova.windupMs * 3)).toBe(1);
   });
 });

@@ -29,10 +29,22 @@ export function applySorceryModifiers(base: SorceryConfig, mods: StatModifiers, 
     },
     beam: {
       ...base.beam,
-      damagePerTick: Math.max(1, base.beam.damagePerTick + Math.round(mods.meleeDamage * base.beam.bladeDamageFraction)),
-      tickMs: Math.max(1, Math.round(base.beam.tickMs * cooldown)),
+      itemBonusPerTick: Math.max(0, Math.round(mods.meleeDamage * base.beam.bladeDamageFraction)),
+      tickMs: Math.max(1, Math.round(base.beam.tickMs * beamCooldownMultiplier(cooldown, base.beam.attackSpeedFraction))),
     },
   };
+}
+
+/** Krok 201: mnożnik odstępu tyknięć promienia — `fraction` przyspieszenia z mnożnika czasu ataku `cooldown`. */
+export function beamCooldownMultiplier(cooldown: number, fraction: number): number {
+  return 1 + (cooldown - 1) * Math.min(1, Math.max(0, fraction));
+}
+
+/** Krok 201: obrażenia tyknięcia promienia przy postępie narastania `charge` (0..1): podstawa ×damageMultiplier, premia z przedmiotów ×bonusMultiplier. */
+export function beamTickDamage(beam: BeamConfig, charge: number): number {
+  const base = beam.damagePerTick * beamGrowth(charge, beam.growth.damageMultiplier);
+  const bonus = beam.itemBonusPerTick * beamGrowth(charge, beam.growth.bonusMultiplier);
+  return Math.max(1, Math.round(base + bonus));
 }
 
 /** Krok 180: czy `tick`-te tyknięcie promienia (od 0, od zapalenia) jest impulsem. */
@@ -177,15 +189,31 @@ export class BeamChannel {
   private startedAt = 0;
   private nextTickAt = 0;
   private lockedUntil = -Infinity;
+  /** Krok 201, Przeciążenie Supernowej: do tej chwili promień nie ma limitu ani blokady, a narastanie startuje od `overchargeFloor`. */
+  private overchargeUntil = -Infinity;
+  private overchargeFloor = 0;
 
   constructor(private config: BeamConfig) {}
+
+  /** Przeciążenie do `until` (ms); `floor` — od jakiej części narastania Wyrwy zaczyna się promień (0..1). */
+  overcharge(until: number, floor: number): void {
+    this.overchargeUntil = until;
+    this.overchargeFloor = Math.min(1, Math.max(0, floor));
+    // Trwająca blokada znika — ultimate ma być użyteczne od razu.
+    this.lockedUntil = -Infinity;
+  }
+
+  isOvercharged(now: number): boolean {
+    return now < this.overchargeUntil;
+  }
 
   setConfig(config: BeamConfig): void {
     this.config = config;
   }
 
   update(held: boolean, now: number): BeamTick {
-    if (this.channeling && (!held || now - this.startedAt >= this.config.maxChannelMs)) this.stop(now);
+    const over = this.isOvercharged(now);
+    if (this.channeling && (!held || (!over && now - this.startedAt >= this.config.maxChannelMs))) this.stop(now);
     if (!this.channeling && held && now >= this.lockedUntil) {
       this.channeling = true;
       this.startedAt = now;
@@ -197,7 +225,8 @@ export class BeamChannel {
       ticks++;
       this.nextTickAt += this.config.tickMs;
     }
-    return { active: true, ticks, charge: Math.min(1, (now - this.startedAt) / this.config.maxChannelMs) };
+    const charge = Math.min(1, (now - this.startedAt) / this.config.maxChannelMs);
+    return { active: true, ticks, charge: over ? Math.max(this.overchargeFloor, charge) : charge };
   }
 
   /** Przerwanie z zewnątrz (dash, paraliż, śmierć): promień gaśnie i wchodzi blokada. */
@@ -211,14 +240,15 @@ export class BeamChannel {
 
   /** 0..1 do HUD: w trakcie promienia — ile zostało z limitu; w blokadzie — postęp odnowienia; 1 = gotowy. */
   readiness(now: number): number {
-    if (this.channeling) return Math.max(0, 1 - (now - this.startedAt) / this.config.maxChannelMs);
+    if (this.channeling) return this.isOvercharged(now) ? 1 : Math.max(0, 1 - (now - this.startedAt) / this.config.maxChannelMs);
     if (now >= this.lockedUntil) return 1;
     return Math.min(1, Math.max(0, 1 - (this.lockedUntil - now) / this.config.lockoutMs));
   }
 
   private stop(now: number): void {
     this.channeling = false;
-    this.lockedUntil = now + this.config.lockoutMs;
+    // Przeciążenie: puszczenie przycisku nie blokuje promienia (zgaśnięcie po jego końcu — jak zwykle).
+    this.lockedUntil = this.isOvercharged(now) ? -Infinity : now + this.config.lockoutMs;
   }
 }
 

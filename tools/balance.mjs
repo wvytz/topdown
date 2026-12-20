@@ -24,6 +24,10 @@ const OUT = argOf(args, 'out', null);
 const PORT = Number(argOf(args, 'port', 5194));
 const SEED = Number(argOf(args, 'seed', 7));
 const ONLY = argOf(args, 'only', null); // boss | horde
+/** `--items default` = zestaw jak po przejściu pięter (PracticeLoadout); domyślnie `0` (puste ręce, jak w pomiarze U8e). */
+const ITEMS = argOf(args, 'items', '0');
+/** `--god 1`: bot nie ginie (HP dolewane co pół sekundy) — mierzymy same obrażenia na bossie, bez przerywania walki powaleniem. */
+const GOD = argOf(args, 'god', '0') === '1';
 const HORDE_FLOORS = ONLY === 'boss' ? [] : [1, 3, 5].filter((f) => f >= FROM && f <= TO);
 
 /** Pierwszy gracz musi być innym bohaterem niż bot (co-op: różni bohaterowie). */
@@ -39,7 +43,7 @@ async function open(browser, hero, floor, boss) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-  await page.goto(`${BASE}?hero=${leaderFor(hero)}&bot=${hero}&seed=${SEED}&floor=${floor}&items=0${boss ? '&boss=1' : ''}`);
+  await page.goto(`${BASE}?hero=${leaderFor(hero)}&bot=${hero}&seed=${SEED}&floor=${floor}&items=${ITEMS}${boss ? '&boss=1' : ''}`);
   await waitForGame(page);
   await sleep(600);
   await passiveLeader(page);
@@ -69,6 +73,7 @@ async function measureBoss(browser, hero, floor) {
   let endHp = startHp;
   for (; elapsed < SECONDS * 1000; elapsed += 500) {
     await sleep(500);
+    if (GOD) await page.evaluate(`(() => { const g = ${G}; const b = g.party.members[1]; if (!b.isDead) b.health.heal(b.health.max); })()`);
     const s = await botState(page);
     if (s.down && !wasDown) downs++;
     wasDown = s.down;

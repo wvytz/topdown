@@ -105,6 +105,21 @@ export class ProjectileManager {
     projectile.setBounce(1);
   }
 
+  /**
+   * Krok 201 (Supernowa): usuwa pociski wrogów w kole; fal (`waves`) nie ruszamy — to atak bossa, nie kula.
+   * Zwraca liczbę usuniętych (do dźwięku i dziennika). Bez śladów na podłodze i bez rozprysku.
+   */
+  clearInRadius(center: Vector2, radius: number): number {
+    let removed = 0;
+    for (const child of [...this.group.getChildren()]) {
+      if (!(child instanceof Projectile) || this.waves.has(child)) continue;
+      if (Math.hypot(child.x - center.x, child.y - center.y) > radius) continue;
+      child.destroy();
+      removed++;
+    }
+    return removed;
+  }
+
   /** Lustra areny (krok 160). */
   setReflector(reflects: ((projectile: Projectile, tile: { readonly x: number; readonly y: number }) => boolean) | null): void {
     this.reflects = reflects;
