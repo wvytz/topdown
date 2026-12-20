@@ -6880,7 +6880,7 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Testy:** `sharedHighscores.test.ts` (400 nie blokuje kolejki, 429/503 zatrzymują, `permanent`), `remoteScores.test.ts` (kod HTTP w błędzie), `autoReport.test.ts` (karta uśpiona w tle, anulowanie po przywróceniu WebGL), `diagnostics.test.ts` (`endedInBackground`, stary zapis bez pola).
 
-## Krok 201 — Czarodziejka po przejściu gry: słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
+## Krok 201b — Czarodziejka po przejściu gry (numer 201 dzielony z wpisem „Tablica wyników”): słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
 
 **Skąd:** właściciel (20.12.2026) przeszedł grę Czarodziejką (7 pięter, 886 zł, 22 przedmioty, 2 przemiany): „wydaje się zbyt silna, a jej superumiejętność jest bardzo niewidoczna i brakuje jej impactu”. Rdzeń klasy (ciągły promień + chód ze spowolnieniem) zostaje bez zmian (decyzja z kroku 180).
 
