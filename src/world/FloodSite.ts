@@ -9,6 +9,7 @@ import type { DungeonFloor, Room, TilePoint } from '@/core/dungeonTypes';
 import type { ItemDefinition, LootDrop } from '@/core/lootTypes';
 import { PickupKind } from '@/core/lootTypes';
 import type { Rng } from '@/core/random';
+import { createRng, deriveSeed } from '@/core/random';
 import type { Vector2 } from '@/core/types';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import { findRoomEntrances } from '@/dungeon/arenaGates';
@@ -22,9 +23,12 @@ import type { Player } from '@/entities/Player';
 import type { BotRefuge } from '@/ai/PartnerBotBrain';
 import { trialPenalty } from '@/systems/DeadlyTrials';
 import type { FloodBody, FloodConfig, FloodEvent, FloodLayout } from '@/systems/Flood';
-import { FloodPhase, FloodState, planFloodHop, planFloodLayout, plateCenter } from '@/systems/Flood';
+import { FloodPhase, FloodState, planFloodHop, planFloodLayout, plateCenter, replanFloodRounds } from '@/systems/Flood';
 import { eventGold } from '@/systems/RoomEvents';
 import { UiText, uiText } from '@/ui/UiText';
+
+/** Sól strumienia RNG losującego kolejność zatonięć przy uruchomieniu ołtarza. */
+const FLOOD_ROUNDS_SALT = 0x5f1d;
 
 export interface FloodSiteDeps {
   readonly scene: Phaser.Scene;
@@ -55,8 +59,9 @@ export interface FloodSiteDeps {
  * Ołtarz ma aurę (`effects/AltarAura`): mroczną obwódkę z energią, która co kilka sekund wybucha — bez szkody.
  */
 export class FloodSite {
-  readonly layout: FloodLayout;
-  private readonly state: FloodState;
+  /** Układ płyt; kolejność zatonięć losuje się od nowa przy każdym [E] (`rerollEachAttempt`). */
+  layout: FloodLayout;
+  private state: FloodState;
   private readonly view: FloodView;
   private readonly aura: AltarAura;
   private readonly prompt: UiText;
@@ -165,6 +170,12 @@ export class FloodSite {
   }
 
   private activate(hero: Player, now: number): void {
+    if (this.state.phase !== FloodPhase.Idle) return;
+    if (this.deps.config.rerollEachAttempt) {
+      // Test w laboratorium: kolejność zatonięć zależy od chwili uruchomienia, nie od seeda piętra — trasy nie da się zapamiętać.
+      this.layout = replanFloodRounds(this.layout, this.deps.config, createRng(deriveSeed(Math.floor(now), FLOOD_ROUNDS_SALT)));
+      this.state = new FloodState(this.layout, this.deps.config);
+    }
     if (!this.state.start(now)) return;
     this.activator = hero;
     this.prompt.setVisible(false);

@@ -9,6 +9,7 @@ import {
   planFloodHop,
   planFloodLayout,
   plateAt,
+  replanFloodRounds,
   roundIntervalMs,
   roundWarnMs,
   plateCenter,
@@ -208,6 +209,94 @@ describe('Zalewana komnata: układ płyt', () => {
     expect(tileRing(layout, 0, 3)).toBe(0);
     expect(tileRing(layout, 1, 1)).toBe(1);
     expect(layout.ringCount).toBe(4);
+  });
+});
+
+describe('Zalewana komnata: mostki', () => {
+  it('mostek łączy tylko sąsiadów w osi, leży w przerwie i jest wąski', () => {
+    for (const [w, h] of sizes) {
+      const layout = layoutFor(5, w, h);
+      const cols = Math.max(...layout.plates.map((p) => p.cx)) + 1;
+      const rows = Math.max(...layout.plates.map((p) => p.cy)) + 1;
+      expect(layout.bridges.length).toBe(rows * (cols - 1) + cols * (rows - 1));
+      for (const bridge of layout.bridges) {
+        const a = layout.plates[bridge.a]!;
+        const b = layout.plates[bridge.b]!;
+        expect(a.cx === b.cx || a.cy === b.cy).toBe(true);
+        expect(Math.min(bridge.w, bridge.h)).toBe(C.bridge.widthPx);
+        expect(Math.max(bridge.w, bridge.h)).toBe(C.lattice.gapPx);
+        // Mostek nie wchodzi w płyty: styka się z obiema.
+        expect(gapBetween(a, { ...b, x: bridge.x, y: bridge.y, w: bridge.w, h: bridge.h })).toBe(0);
+        expect(plateAt(layout, { x: bridge.x + bridge.w / 2, y: bridge.y + bridge.h / 2 }, 0)).toBeNull();
+      }
+    }
+  });
+
+  function risen(seed = 3): { state: FloodState; layout: FloodLayout; t: number } {
+    const layout = layoutFor(seed);
+    const state = new FloodState(layout, C);
+    state.start(0);
+    state.update(C.timing.windupMs);
+    const t = state.risesAt + layout.ringCount * C.timing.ringMs + 10;
+    state.update(t);
+    return { state, layout, t };
+  }
+
+  it('po mostku da się przebiec na sąsiednią płytę, ale tylko w wąskim pasie', () => {
+    const { state, layout, t } = risen();
+    const bridge = layout.bridges.find((b) => b.w > b.h)!;
+    const mid = { x: bridge.x + bridge.w / 2, y: bridge.y + bridge.h / 2 };
+    expect(state.onBridge(mid, t)).toBe(true);
+    expect(state.safeAt(mid, t)).toBe(true);
+    const edge = { x: mid.x, y: bridge.y + bridge.h + C.bridge.slackPx - 0.5 };
+    expect(state.safeAt(edge, t)).toBe(true);
+    const off = { x: mid.x, y: bridge.y + bridge.h + C.bridge.slackPx + 3 };
+    expect(state.safeAt(off, t)).toBe(false);
+    // Pas bezpieczny jest wąski: kilkanaście px, nie cała przerwa.
+    expect(2 * C.bridge.slackPx + C.bridge.widthPx).toBeLessThanOrEqual(C.lattice.gapPx / 2);
+  });
+
+  it('mostek znika razem z płytą, którą łączy', () => {
+    const { state, layout, t } = risen();
+    state.update(state.sinkStart);
+    const firstId = layout.sinkOrder[0]!;
+    const bridge = layout.bridges.find((b) => b.a === firstId || b.b === firstId)!;
+    const mid = { x: bridge.x + bridge.w / 2, y: bridge.y + bridge.h / 2 };
+    const at = state.sinkAt(firstId);
+    expect(state.safeAt(mid, at - 1)).toBe(true);
+    state.update(at);
+    expect(state.safeAt(mid, at)).toBe(false);
+    expect(t).toBeLessThan(at);
+  });
+});
+
+describe('Zalewana komnata: nowa kolejność przy każdym podejściu', () => {
+  it('replan zostawia płyty, mostki i płytę startową, zmienia tury i zachowuje gwarancje', () => {
+    const base = layoutFor(7);
+    const seen = new Set<string>();
+    for (let i = 1; i <= 40; i++) {
+      const next = replanFloodRounds(base, C, createRng(i * 7919));
+      expect(next.plates).toBe(base.plates);
+      expect(next.bridges).toBe(base.bridges);
+      expect(next.startId).toBe(base.startId);
+      expect(next.sinkRounds[0]).not.toContain(next.startId);
+      expect(next.sinkRounds[1]!.length).toBe(2);
+      const standing = new Set(next.plates.map((p) => p.id));
+      for (const round of next.sinkRounds) {
+        for (const id of round) standing.delete(id);
+        expect(isConnected(next, standing)).toBe(true);
+        for (const id of round) expect(next.links[id]!.some((n) => standing.has(n))).toBe(true);
+      }
+      expect(standing.size).toBe(1);
+      seen.add(next.sinkOrder.join(','));
+    }
+    // 40 losowań daje wiele różnych tras (trasy nie da się zapamiętać).
+    expect(seen.size).toBeGreaterThan(20);
+  });
+
+  it('ten sam strumień daje tę samą kolejność', () => {
+    const base = layoutFor(7);
+    expect(replanFloodRounds(base, C, createRng(5))).toEqual(replanFloodRounds(base, C, createRng(5)));
   });
 });
 

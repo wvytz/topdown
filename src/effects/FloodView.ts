@@ -116,27 +116,61 @@ export class FloodView {
       this.drawSlab(g, x + shake, y, plate, 1, warn, now);
       if (plate.id === this.layout.startId) this.drawAltar(p, x + plate.w / 2, y + plate.h / 2, now, risen);
     }
+    this.drawBridges(g, state, now);
   }
 
-  /** Płyta: cień, ściana boczna (wypiętrzenie), wierzch, spoiny, pęknięcia i nacieg wody przed zatonięciem. */
+  /** Mostki: wąski pas kamienia na poziomie płyt, ze ścianą pod spodem; znikają razem z płytą, którą łączą. */
+  private drawBridges(g: Phaser.GameObjects.Graphics, state: FloodState, now: number): void {
+    const B = FLOOD_VISUAL.bridge;
+    const R = FLOOD_VISUAL.raise;
+    for (const bridge of this.layout.bridges) {
+      if (!state.bridgeStanding(bridge, now)) continue;
+      const x = Math.round(this.origin.x + bridge.x);
+      const y = Math.round(this.origin.y + bridge.y);
+      const warn = Math.max(state.warning(bridge.a, now), state.warning(bridge.b, now));
+      const shade = 1 - warn * 0.2;
+      const shadeOf = (color: number): number => (Math.round(((color >> 16) & 255) * shade) << 16) | (Math.round(((color >> 8) & 255) * shade) << 8) | Math.round((color & 255) * shade);
+      // Cień na wodzie i ściana boczna (tylko u mostków poziomych widać ją pod pasem).
+      g.fillStyle(0x000000, 0.22).fillRect(x - 1, y + 4, bridge.w + 2, bridge.h + 3);
+      if (bridge.w > bridge.h) g.fillStyle(FLOOD_VISUAL.stone.sideLow, 1).fillRect(x, y + bridge.h, bridge.w, Math.min(R.height, 6));
+      g.fillStyle(shadeOf(B.top), 1).fillRect(x, y, bridge.w, bridge.h);
+      g.fillStyle(B.edge, 0.7).fillRect(x, y, bridge.w, 1);
+      g.fillStyle(B.rim, 0.5).fillRect(x, y + bridge.h - 1, bridge.w, 1);
+      if (warn > 0) g.fillStyle(FLOOD_VISUAL.stone.seep, 0.35 * warn).fillRect(x, y, bridge.w, bridge.h);
+    }
+  }
+
+  /** Płyta: cień na wodzie, ściana boczna (wypiętrzenie, z linią wody), wierzch ze skosami, spoiny i mech. */
   private drawSlab(g: Phaser.GameObjects.Graphics, x: number, y: number, plate: FloodPlate, alpha: number, warn: number, now: number): void {
     const S = FLOOD_VISUAL.stone;
     const R = FLOOD_VISUAL.raise;
+    const W = FLOOD_VISUAL.water;
     const { w, h } = plate;
+    const H = R.height;
     const darker = (color: number, k: number): number => (Math.round(((color >> 16) & 255) * k) << 16) | (Math.round(((color >> 8) & 255) * k) << 8) | Math.round((color & 255) * k);
     const k = 1 - warn * 0.15;
-    g.fillStyle(0x000000, 0.32 * alpha).fillRect(x - 2, y + R.height, w + 4, h);
-    g.fillStyle(darker(S.side, k), alpha).fillRect(x, y + h - 2, w, R.height + 2);
-    g.fillStyle(darker(S.side, k * 0.8), alpha).fillRect(x, y + h + R.height - 3, w, 3);
+    // Cień rzucony na wodę: trzy warstwy, im dalej od płyty, tym słabszy — płyta „wisi” nad taflą.
+    g.fillStyle(0x000000, 0.14 * alpha).fillRect(x - 5, y + H - 3, w + 10, h + 8);
+    g.fillStyle(0x000000, 0.18 * alpha).fillRect(x - 3, y + H - 1, w + 6, h + 4);
+    g.fillStyle(0x000000, 0.24 * alpha).fillRect(x - 1, y + H, w + 2, h + 1);
+    // Ściana boczna: górna połowa jaśniejsza, dolna przy wodzie ciemna, zielone odbicie i pianka na linii wody.
+    const half = Math.round(H / 2);
+    g.fillStyle(darker(S.side, k), alpha).fillRect(x, y + h - 2, w, half + 2);
+    g.fillStyle(darker(S.sideLow, k), alpha).fillRect(x, y + h + half, w, H - half);
+    g.fillStyle(0x000000, 0.18 * alpha).fillRect(x, y + h + half - 1, w, 1);
+    g.fillStyle(W.mid, 0.55 * alpha).fillRect(x, y + h + H - 3, w, 3);
+    g.fillStyle(W.foam, 0.55 * alpha).fillRect(x - 1, y + h + H - 1, w + 2, 1);
+    for (let i = 0; i < 3; i++) g.fillStyle(0x000000, 0.14 * alpha).fillRect(x + 8 + i * Math.floor(w / 3), y + h, 1, H - 1);
+    // Wierzch: jasny kamień ze skosami (światło z lewej-góry) i ciemniejszą krawędzią zwróconą ku wodzie.
     g.fillStyle(darker(S.top, k), alpha).fillRect(x, y, w, h);
-    g.fillStyle(S.edge, 0.6 * alpha).fillRect(x, y, w, 2).fillRect(x, y, 2, h);
-    g.fillStyle(S.crack, 0.55 * alpha).fillRect(x + w - 2, y, 2, h).fillRect(x, y + h - 2, w, 2);
+    g.fillStyle(S.edge, 0.75 * alpha).fillRect(x, y, w, 2).fillRect(x, y, 2, h);
+    g.fillStyle(S.crack, 0.6 * alpha).fillRect(x + w - 2, y, 2, h).fillRect(x, y + h - 2, w, 2);
     // Spoiny płyt (stały wzór na płytę, bez losowania w klatce) i drobne plamy mchu.
     g.fillStyle(S.crack, 0.28 * alpha).fillRect(x + Math.floor(w / 2), y + 3, 1, h - 6).fillRect(x + 3, y + Math.floor(h / 2), w - 6, 1);
     for (let i = 0; i < 4; i++) {
       const mx = x + 4 + ((plate.id * 19 + i * 23) % (w - 10));
       const my = y + 4 + ((plate.id * 11 + i * 29) % (h - 10));
-      g.fillStyle(0x4a6a3a, 0.35 * alpha).fillRect(mx, my, 3, 2);
+      g.fillStyle(S.mossy, 0.35 * alpha).fillRect(mx, my, 3, 2);
     }
     if (warn <= 0) return;
     // Pęknięcia przybywają z zapowiedzią.
