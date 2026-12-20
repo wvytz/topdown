@@ -52,6 +52,13 @@ export class CrusherView {
     g.fillStyle(a.dark, 1).fillRect(x - 11, y + 2, 22, 7);
     g.fillStyle(a.stone, 1).fillRect(x - 8, y - 9, 16, 12);
     g.fillStyle(a.top, 1).fillRect(x - 10, y - 12, 20, 4);
+    if (!ruin) {
+      // Czaszka nad ołtarzem i czerwona poświata: to próba z karą, nie zwykłe wydarzenie (krok 194).
+      const alert = 0.35 + 0.25 * Math.sin(now / 260);
+      g.fillStyle(a.glow, alert * 0.5).fillEllipse(x, y + 4, 36, 14);
+      g.fillStyle(a.skull, 1).fillRect(x - 3, y - 21, 6, 5).fillRect(x - 2, y - 16, 4, 2);
+      g.fillStyle(a.skullEye, 1).fillRect(x - 2, y - 20, 1, 2).fillRect(x + 1, y - 20, 1, 2);
+    }
     if (ruin) {
       g.lineStyle(1, a.dark, 1).lineBetween(x - 2, y - 12, x + 1, y - 3).lineBetween(x + 1, y - 3, x - 3, y + 2);
       return;

@@ -6749,6 +6749,29 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Do oceny** `#ocena`: tempo i czas na dojście do luki (`CRUSHER_CONFIG.timing`), czytelność luk, siła kary (`crush`), częstość pokoju (`chanceByFloor`), wygląd ścian i ołtarza.
 
+## Krok 194 — Ołtarz zgniatacza: szybsze ściany, błąd z przyklejaniem, dotkliwa kara; pierwsza „zabójcza próba” `#ocena` `#oltarz-zgniatacza` `#smiertelne-proby`
+
+**Skąd:** `#ocena` właściciela 8.12.2026 po teście kroku 193: ściany powinny zsuwać się szybciej; postać „zablokowała się na ścianie” przy próbie przepchnięcia jej w drugą stronę, a po zwarciu ścian trafiła na puste pole za niewielką karę; kara ma być dotkliwsza; pomysł: osobna kategoria zabójczych pułapek/eventów, wyraźnie odstających od zwykłych.
+
+**Co weszło:**
+- **Błąd:** `CrusherSite` odsuwał bohatera przez `body.reset`, który zeruje prędkość, a fizyka Arcade liczy ruch przed aktualizacją sceny — bohater tracił ruch co drugą klatkę i przyklejał się do ściany zamiast się wzdłuż niej ślizgać (też w bok, gdy ściana go dociskała). Teraz prędkość jest przywracana po `reset`. Pomiar w grze: przy dociskaniu `A` i naciśnięciu `W` bohater od razu jedzie w górę z pełną prędkością (wcześniej ~5 px na 3 s).
+- **Szybciej:** czas ruchu ze 11,9 s do ok. 7 s (`closeBaseMs` 3600, `closePerTileMs` 380, `easePower` 1,7), drżenie przed ruchem 1,8 s zamiast 2,2 s.
+- **Kara:** zgniecenie = 75% maks. HP (min. 30) i przeniesienie do luki — kto ma mniej, ginie (`crush` w `config/crusherConfig.ts`).
+- **Nagroda:** 2 różne przedmioty (z puli aktywującego) i złoto 70 + 15 na piętro (wcześniej 1 przedmiot i 30 + 8); szansa na pokój spadła do 20–35% na piętro.
+- **Oznaczenie:** czaszka i czerwona poświata nad ołtarzem, czerwony napis „[E] Uruchom ołtarz”, czerwona ikonka na minimapie.
+
+**Kategoria „zabójczych prób” (propozycja, ołtarz zgniatacza jest pierwszym wpisem):**
+1. *Oznaczenie:* wspólny język — czerwona czaszka w świecie, czerwona ikonka na minimapie, czerwony napis; zwykłe wydarzenia (pochodnia, sakiewka, ciemny pokój, skrzynia) zostają fioletowe i złote.
+2. *Wybór, nie zasadzka:* próba zaczyna się wyłącznie od [E] gracza, jest w pustym pokoju (ślepa odnoga, gdy się da) i można ją ominąć; nigdy w pokoju z nawałą, na arenie ani na drodze do schodów.
+3. *Rzadkość:* najwyżej jedna na piętro, 20–35% szansy (od piętra 2), nie w arenach bossów.
+4. *Kara:* co najmniej 75% maks. HP albo śmierć — bez „łaski” i bez drugiej szansy w pokoju (poza przeniesieniem do luki).
+5. *Nagroda:* wyraźnie ponad zwykłe wydarzenia — 2 przedmioty i ok. 2–3× więcej złota.
+6. *Kolejne pomysły do rozważenia:* zalewana komnata (woda/szlam podnosi się, bezpieczne wyspy), pokój kul ognia (kule z murów, schron za filarami), ruchome kolce w posadzce z lukami w rytmie. Gdy powstanie drugi przykład, wspólne liczby (barwa, szansa „max 1 na piętro”, mnożnik nagrody) przenosimy do `config/deadlyTrialConfig.ts`.
+
+**Testy:** `tests/systems/crusher.test.ts` (kara 75%, nie zabija z pełnego zdrowia). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&crusher=1` — stojący pośrodku traci 75 HP z 100 (jedno zgniecenie, bez drugiego), ląduje w luce; dociskanie do ściany i skręt w bok ślizga bez zacięć.
+
 ## Znane ograniczenia i backlog
 
 Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w „Archiwum backlogu” na końcu pliku.

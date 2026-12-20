@@ -218,7 +218,12 @@ export class CrusherSite {
       if (local.x < -TILE_SIZE || local.x > width + TILE_SIZE || local.y < -TILE_SIZE || local.y > height + TILE_SIZE) continue;
       const result = resolveSqueeze(this.layout, travel, local, config.halfBody);
       if (result.kind === 'free') continue;
+      // `body.reset` ustawia pozycję i poprzednią pozycję (bez skoku w postUpdate), ale zeruje prędkość — a fizyka liczy
+      // ruch przed aktualizacją sceny, więc wyzerowana prędkość odbierała ruch co drugą klatkę i bohater przyklejał się
+      // do ściany. Dlatego prędkość przywracamy.
+      const { x: vx, y: vy } = body.velocity;
       body.reset(hero.x + (result.x - local.x), hero.y + (result.y - local.y));
+      body.setVelocity(vx, vy);
       if (result.kind !== 'crushed') continue;
       const damage = crushDamage(hero.health.max, config);
       if (hero.takeHit({ damage, knockback: { x: 0, y: 0 } }, now)) this.deps.onPlayerHit(hero);
@@ -239,9 +244,11 @@ export class CrusherSite {
     this.view.clearWalls();
     this.view.drawAltar(this.altarAt, 0, 0, true);
     const owner = this.activator ?? this.deps.party.leader;
-    const pool = this.deps.poolFor(owner);
+    const pool = [...this.deps.poolFor(owner)];
     const drops: LootDrop[] = [{ kind: PickupKind.Gold, amount: eventGold(config.reward, floorNumber) }];
-    if (pool.length > 0) drops.push({ kind: PickupKind.Item, itemId: pool[rng.int(0, pool.length - 1)]!.id });
+    for (let i = 0; i < config.rewardItems && pool.length > 0; i++) {
+      drops.push({ kind: PickupKind.Item, itemId: pool.splice(rng.int(0, pool.length - 1), 1)[0]!.id });
+    }
     this.deps.dropLoot({ x: this.altarAt.x, y: this.altarAt.y + 14 }, drops);
     this.deps.effects.impact(this.altarAt.x, this.altarAt.y, 18);
     sound.play(SoundCue.Shrine, this.altarAt);
