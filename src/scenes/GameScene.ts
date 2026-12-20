@@ -1467,7 +1467,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       onPlayerHit: () => this.effects.playerHit(),
     };
     if (this.trialKind === DeadlyTrialKind.Flood) {
-      this.flood = new FloodSite({ ...common, config: FLOOD_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, FLOOD_SEED_SALT)) });
+      this.flood = new FloodSite({ ...common, isBot: (hero: Player) => this.botPartner && hero === this.partner, config: FLOOD_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, FLOOD_SEED_SALT)) });
       return;
     }
     if (this.trialKind === DeadlyTrialKind.Pendulums) {

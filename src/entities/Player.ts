@@ -134,6 +134,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private bloodShield = 0;
   private attackCycle: AttackCycle;
   private dash: DashController;
+  /**
+   * Asysta kierunku dasha (krok 208) — ustawiana tylko na czas próby (Zalewana komnata), poza nią null, więc dash jest wszędzie
+   * jednakowy. Dostaje kierunek gracza, zwraca poprawiony albo null (bez zmian).
+   */
+  dashAssist: ((direction: Vector2, now: number) => Vector2 | null) | null = null;
   private shotCharges: ChargePool;
   private shotCycle: AttackCycle;
   private readonly invulnerability = new Timer();
@@ -412,6 +417,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.aimAngle;
   }
 
+  /** Długość dasha w px (prędkość × czas) — dla asysty kierunku (krok 208). */
+  get dashDistancePx(): number {
+    const dash = this.combat.dash;
+    return (dash.speed * dash.durationMs) / 1000;
+  }
+
   /** Kierunek dasha (krok U8c, Rozdeptanie). */
   dashHeading(): Vector2 {
     return this.dash.heading;
@@ -494,7 +505,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (rooted) actions = { ...actions, move: { x: 0, y: 0 }, dash: false };
     if (actions.dash) {
       const moving = actions.move.x !== 0 || actions.move.y !== 0;
-      const direction = moving ? actions.move : { x: Math.cos(this.aimAngle), y: Math.sin(this.aimAngle) };
+      const wanted = moving ? actions.move : { x: Math.cos(this.aimAngle), y: Math.sin(this.aimAngle) };
+      const direction = this.dashAssist && !this.dash.isDashing(now) ? (this.dashAssist(wanted, now) ?? wanted) : wanted;
       if (this.dash.tryStart(now, direction)) {
         this.dashCount++;
         // Dash przerywa promień — jak puszczenie przycisku — i zaczyna serię strzał od nowa.

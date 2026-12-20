@@ -204,11 +204,20 @@ describe('Zalewana komnata: układ płyt', () => {
     expect(layoutFor(11)).toEqual(layoutFor(11));
   });
 
-  it('pierścienie liczą się od muru do środka', () => {
+  it('pierścienie liczą się od otworu pośrodku (leja) ku murom', () => {
     const layout = layoutFor(1, 9, 8);
-    expect(tileRing(layout, 0, 3)).toBe(0);
-    expect(tileRing(layout, 1, 1)).toBe(1);
-    expect(layout.ringCount).toBe(4);
+    expect(tileRing(layout, 4, 3)).toBe(0);
+    expect(tileRing(layout, 4, 4)).toBe(0);
+    expect(tileRing(layout, 3, 3)).toBe(1);
+    expect(tileRing(layout, 0, 0)).toBe(4);
+    expect(tileRing(layout, 8, 7)).toBe(4);
+    expect(layout.ringCount).toBe(5);
+    for (const [w, h] of sizes) {
+      const l = layoutFor(2, w, h);
+      // Pierścienie rosną od środka: sąsiednie kafle różnią się o najwyżej 1, a mur jest najdalej.
+      for (let ty = 0; ty < h; ty++) for (let tx = 0; tx + 1 < w; tx++) expect(Math.abs(tileRing(l, tx, ty) - tileRing(l, tx + 1, ty))).toBeLessThanOrEqual(1);
+      expect(tileRing(l, 0, 0)).toBe(l.ringCount - 1);
+    }
   });
 });
 
@@ -340,7 +349,10 @@ describe('Zalewana komnata: przebieg', () => {
     expect(state.update(state.winAt).map((e) => e.kind)).toContain('win');
     expect(state.phase).toBe(FloodPhase.Win);
     expect(state.succeeded).toBe(true);
-    expect(state.update(state.winAt + C.timing.winHoldMs)).toContainEqual({ kind: 'done', won: true });
+    expect(state.descent(state.winAt - 1)).toBe(0);
+    expect(state.descent(state.winAt + C.timing.descentMs / 2)).toBeCloseTo(0.5, 5);
+    expect(state.update(state.winAt + C.timing.descentMs)).toContainEqual({ kind: 'done', won: true });
+    expect(state.descent(state.winAt + C.timing.descentMs + 1)).toBe(1);
     expect(state.active).toBe(false);
   });
 
@@ -356,15 +368,18 @@ describe('Zalewana komnata: przebieg', () => {
     expect(state.sinkAt(0)).toBe(Number.POSITIVE_INFINITY);
   });
 
-  it('woda zalewa pierścienie po kolei od muru', () => {
+  it('woda wypływa z otworu i zalewa pierścienie po kolei ku murom', () => {
     const { state } = started();
     state.update(C.timing.windupMs);
     const t0 = state.risesAt;
-    expect(state.tileFlooded(0, 3, t0)).toBe(true);
-    expect(state.tileFlooded(1, 3, t0)).toBe(false);
-    expect(state.tileFlooded(1, 3, t0 + C.timing.ringMs)).toBe(true);
-    expect(state.tileFlooded(3, 3, t0 + 2 * C.timing.ringMs)).toBe(false);
-    expect(state.tileFlooded(4, 4, t0 + 3 * C.timing.ringMs)).toBe(true);
+    // Woda wypływa z otworu pośrodku (9×8: środek to kafle (4,3) i (4,4)) i zalewa pierścienie ku murom.
+    expect(state.tileFlooded(4, 3, t0)).toBe(true);
+    expect(state.tileFlooded(3, 3, t0)).toBe(false);
+    expect(state.tileFlooded(3, 3, t0 + C.timing.ringMs)).toBe(true);
+    expect(state.tileFlooded(2, 3, t0 + C.timing.ringMs)).toBe(false);
+    expect(state.tileFlooded(2, 3, t0 + 2 * C.timing.ringMs)).toBe(true);
+    expect(state.tileFlooded(0, 0, t0 + 3 * C.timing.ringMs)).toBe(false);
+    expect(state.tileFlooded(0, 0, t0 + 4 * C.timing.ringMs)).toBe(true);
   });
 
   it('płyty toną turami w ustalonej kolejności, każda najpierw się zapowiada; ocalała nie tonie', () => {

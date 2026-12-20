@@ -22,16 +22,20 @@ export const FLOOD_CONFIG: FloodConfig = {
   rerollEachAttempt: true,
   // Krok 205 (ocena właściciela): w drugiej turze toną dwie płyty naraz, od trzeciej odstęp i zapowiedź są o połowę krótsze.
   rounds: { doubleRound: 2, fastFromRound: 3, fastFactor: 0.5 },
+  // Krok 208 (ocena właściciela: skok po skosie na ostatnią płytę chybiał w ok. 1/10 prób): ostatnia para zawsze w osi,
+  // a dash w tej próbie dostaje lekką asystę kierunku (stożek ±16°, dociąga 85% odchylenia, do 120 px od bohatera).
+  finalPairOrthogonal: true,
+  dashAssist: { enabled: true, coneDeg: 16, pull: 0.85, reachPx: 120, insetPx: 10 },
   timing: {
     windupMs: 1800,
-    ringMs: 520,
+    ringMs: 430,
     sinkDelayMs: 900,
     sinkIntervalMs: 2600,
     sinkIntervalStepMs: 200,
     sinkIntervalMinMs: 1800,
     warnMs: 1500,
     finalHoldMs: 2200,
-    winHoldMs: 1500,
+    descentMs: 2800,
     failHoldMs: 1700,
   },
   waterGraceMs: 140,
