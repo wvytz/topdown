@@ -40,7 +40,7 @@ Rozmawiamy i dokumentujemy **po polsku**, komentarze w kodzie też są po polsku
 
 ## Laboratorium — gałąź `lab` (decyzja właściciela 7.12.2026)
 
-- `lab` = miejsce na pomysły „z lotu” do ogrania, zanim trafią do gry testerów; podgląd pod `/topdown/lab/`, strona z linkami do eksperymentów: `public/lab.html` (nowy eksperyment dopisujemy do `EXPERIMENTS`).
+- `lab` = miejsce na pomysły „z lotu” do ogrania, zanim trafią do gry testerów; podgląd pod `/topdown/lab/`, strona z linkami do eksperymentów: `public/lab.html` (nowy eksperyment dopisujemy do `EXPERIMENTS` z datą dodania/ostatniej zmiany; wpis nietknięty od 30 dni — `ARCHIVE_AFTER_DAYS` — sam trafia do zwiniętego „Archiwum”, linki działają, kod prób zostaje; krok 203).
 - Praca: gałąź robocza → PR do `lab`. Wdrożenie: `npm run deploy:pages -- --subdir lab` **bez** `.env.production` (wyniki z laboratorium nie trafiają na wspólne tablice, zapisy mają przedrostek `lab:`).
 - Do `main` tylko na wyraźne „tak” właściciela, paczkami (tak jak `upgrade-fable`). Pierwszy wpis: ołtarz zgniatacza (krok 193).
 
