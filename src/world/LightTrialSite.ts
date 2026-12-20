@@ -15,6 +15,7 @@ import { findRoomEntrances } from '@/dungeon/arenaGates';
 import { DungeonView } from '@/dungeon/DungeonView';
 import { roomCenterTile } from '@/dungeon/trialRooms';
 import type { CombatEffects } from '@/effects/CombatEffects';
+import { AltarAura } from '@/effects/AltarAura';
 import { LightTrialView } from '@/effects/LightTrialView';
 import { screenFx } from '@/effects/ScreenFx';
 import type { Party } from '@/entities/Party';
@@ -55,6 +56,7 @@ export class LightTrialSite {
   readonly layout: LightLayout;
   private readonly state: LightTrialState;
   private readonly view: LightTrialView;
+  private readonly aura: AltarAura;
   private readonly prompt: UiText;
   private readonly status: UiText;
   private readonly origin: Vector2;
@@ -77,6 +79,8 @@ export class LightTrialSite {
     this.origin = { x: room.x * TILE_SIZE, y: room.y * TILE_SIZE };
     this.altarAt = DungeonView.tileToWorldCenter(roomCenterTile(room));
     this.view = new LightTrialView(scene, this.origin, this.layout, this.coop);
+    // Aura ołtarza (krok 204): mroczna obwódka z energią, która co kilka sekund wybucha bez szkody.
+    this.aura = new AltarAura(scene, this.altarAt, 0);
     this.prompt = uiText(scene, this.altarAt.x, this.altarAt.y - 30, LIGHT_TRIAL_VISUAL.prompt, { color: DEADLY_TRIAL_VISUAL.prompt, align: 'center' })
       .setOrigin(0.5, 1)
       .setDepth(RENDER_DEPTH.worldText)
@@ -161,6 +165,7 @@ export class LightTrialSite {
     const { party, config } = this.deps;
     this.activatable = false;
     if (this.state.phase === LightPhase.Done) return;
+    this.aura.update(now);
 
     if (this.state.phase === LightPhase.Idle) {
       const hero = party.nearestLiving(this.altarAt);
@@ -208,6 +213,7 @@ export class LightTrialSite {
   private activate(hero: Player, now: number): void {
     if (!this.state.start(now)) return;
     this.activator = hero;
+    this.aura.finish(now);
     this.prompt.setVisible(false);
     const { scene, effects, room } = this.deps;
     for (const gate of this.entrances) this.deps.view.sealGate(gate);
@@ -290,6 +296,7 @@ export class LightTrialSite {
     this.opened = true;
     for (const gate of this.entrances) this.deps.view.releaseGate(gate);
     this.view.clearFire();
+    this.aura.destroy();
     this.view.drawAltar(this.altarAt, 0, true);
     this.status.setVisible(false);
     if (!won) {

@@ -14,6 +14,7 @@ import { diag } from '@/diagnostics/DiagnosticsHub';
 import { findRoomEntrances } from '@/dungeon/arenaGates';
 import { DungeonView } from '@/dungeon/DungeonView';
 import type { CombatEffects } from '@/effects/CombatEffects';
+import { AltarAura } from '@/effects/AltarAura';
 import { FloodView } from '@/effects/FloodView';
 import { screenFx } from '@/effects/ScreenFx';
 import type { Party } from '@/entities/Party';
@@ -21,7 +22,7 @@ import type { Player } from '@/entities/Player';
 import type { BotRefuge } from '@/ai/PartnerBotBrain';
 import { trialPenalty } from '@/systems/DeadlyTrials';
 import type { FloodBody, FloodConfig, FloodEvent, FloodLayout } from '@/systems/Flood';
-import { FloodPhase, FloodState, islandCenter, planFloodHop, planFloodLayout } from '@/systems/Flood';
+import { FloodPhase, FloodState, planFloodHop, planFloodLayout, plateCenter } from '@/systems/Flood';
 import { eventGold } from '@/systems/RoomEvents';
 import { UiText, uiText } from '@/ui/UiText';
 
@@ -46,16 +47,18 @@ export interface FloodSiteDeps {
 }
 
 /**
- * Zalewana komnata (krok 197): pusty pokój z ołtarzem na wyspie w narożniku. [E] zamyka kraty, trucizna zalewa podłogę
- * od muru do środka i zostają kamienne wyspy; po zalaniu wynurza się przełącznik w przeciwległym narożniku. Trzeba
- * przeskakiwać dashem z wyspy na wyspę (każda kruszy się po jednym użyciu) i dotknąć przełącznika. Kto stanie w wodzie
- * (poza dashem), zostaje z 25 HP, a próba kończy się bez nagrody; wygrana — 2 przedmioty i złoto. W co-opie pada
- * każdy bohater osobno, ale porażka jednego kończy próbę dla obu; bot-partner skacze po wyspach sam.
+ * Zalewana komnata (kroki 198, 204): pusty pokój z ołtarzem na jednej z wypiętrzonych płyt. [E] zamyka kraty, trucizna
+ * zalewa podłogę od muru do środka i zostają same płyty; potem toną po jednej (zapowiedź 1,5 s wcześniej), a trzeba
+ * ratować się dashem z płyty na płytę, aż zostanie ostatnia — jeszcze chwila na niej i wygrana. W wodzie bohater brnie
+ * (spowolnienie), a po chwili tonie: zostaje z 25 HP, a próba kończy się bez nagrody; wygrana — 2 przedmioty i złoto.
+ * W co-opie pada każdy bohater osobno, ale porażka jednego kończy próbę dla obu; bot-partner skacze po płytach sam.
+ * Ołtarz ma aurę (`effects/AltarAura`): mroczną obwódkę z energią, która co kilka sekund wybucha — bez szkody.
  */
 export class FloodSite {
   readonly layout: FloodLayout;
   private readonly state: FloodState;
   private readonly view: FloodView;
+  private readonly aura: AltarAura;
   private readonly prompt: UiText;
   private readonly status: UiText;
   private readonly origin: Vector2;
@@ -70,10 +73,11 @@ export class FloodSite {
     this.layout = planFloodLayout(room.width, room.height, TILE_SIZE, config, rng);
     this.state = new FloodState(this.layout, config);
     this.origin = { x: room.x * TILE_SIZE, y: room.y * TILE_SIZE };
-    const start = islandCenter(this.layout, this.layout.islands[this.layout.startId]!);
+    const start = plateCenter(this.layout.plates[this.layout.startId]!);
     this.altarAt = { x: this.origin.x + start.x, y: this.origin.y + start.y };
     this.entrances = findRoomEntrances(deps.floor, room);
     this.view = new FloodView(scene, this.origin, this.layout);
+    this.aura = new AltarAura(scene, this.altarAt, 0);
     this.prompt = uiText(scene, this.altarAt.x, this.altarAt.y - 30, FLOOD_VISUAL.prompt, { color: DEADLY_TRIAL_VISUAL.prompt, align: 'center' })
       .setOrigin(0.5, 1)
       .setDepth(RENDER_DEPTH.worldText)
@@ -136,9 +140,11 @@ export class FloodSite {
       this.prompt.setVisible(near);
       this.activatable = near;
       this.view.draw(this.state, now);
+      this.aura.update(now);
       if (near && interactPressed(hero)) this.activate(hero, now);
       return;
     }
+    this.aura.update(now);
 
     const events: FloodEvent[] = this.state.update(now);
     const bodies: FloodBody[] = party.living.map((hero) => ({
@@ -148,6 +154,11 @@ export class FloodSite {
       dashing: hero.isDashing(now),
     }));
     events.push(...this.state.observe(now, bodies));
+    // Brnięcie: kto stoi w wodzie poza dashem, idzie wolno — przerwy między płytami nie da się przejść piechotą.
+    for (const hero of party.living) {
+      const body = bodies[party.living.indexOf(hero)]!;
+      if (this.state.wading(body, now)) hero.applyTerrainSlow(config.wade, now);
+    }
     for (const event of events) this.handle(event, now);
     if (events.some((e) => e.kind === 'done')) return;
     this.view.draw(this.state, now);
@@ -163,16 +174,17 @@ export class FloodSite {
     screenFx.shake(scene.cameras.main, FLOOD_VISUAL.shake.windup.ms, FLOOD_VISUAL.shake.windup.intensity, { force: true });
     effects.impact(this.altarAt.x, this.altarAt.y, TILE_SIZE * 0.5);
     sound.play(SoundCue.GatesSlam, this.altarAt);
+    this.aura.finish(now);
     this.say(FLOOD_VISUAL.text.rise, FLOOD_VISUAL.colors.rise);
-    diag.note('flood-start', { floor: this.deps.floorNumber, islands: this.layout.islands.length, coop: this.deps.party.members.length > 1 });
+    diag.note('flood-start', { floor: this.deps.floorNumber, plates: this.layout.plates.length, coop: this.deps.party.members.length > 1 });
   }
 
   private say(text: string, color: string): void {
     this.status.setText(text).setColor(color).setVisible(true);
   }
 
-  private islandWorld(id: number): Vector2 {
-    const c = islandCenter(this.layout, this.layout.islands[id]!);
+  private plateWorld(id: number): Vector2 {
+    const c = plateCenter(this.layout.plates[id]!);
     return { x: this.origin.x + c.x, y: this.origin.y + c.y };
   }
 
@@ -184,20 +196,16 @@ export class FloodSite {
         sound.play(SoundCue.Explosion, this.altarAt);
         screenFx.shake(scene.cameras.main, 1500, 0.002, { force: true });
         break;
-      case 'emerge': {
-        const at = this.islandWorld(this.layout.switchId);
-        this.say(T.emerge, FLOOD_VISUAL.colors.emerge);
+      case 'sinking':
+        this.say(T.sink, FLOOD_VISUAL.colors.sink);
+        break;
+      case 'warn':
+        sound.play(SoundCue.AmbRumble, this.plateWorld(event.plate));
+        break;
+      case 'sink': {
+        const at = this.plateWorld(event.plate);
+        this.view.sink(event.plate, now);
         effects.impact(at.x, at.y, TILE_SIZE * 0.8);
-        sound.play(SoundCue.Shrine, at);
-        break;
-      }
-      case 'step':
-        sound.play(SoundCue.UiMove, this.islandWorld(event.island));
-        break;
-      case 'crumble': {
-        const at = this.islandWorld(event.island);
-        this.view.crumble(event.island, now);
-        effects.impact(at.x, at.y, TILE_SIZE * 0.7);
         sound.play(SoundCue.Explosion, at);
         break;
       }
@@ -232,6 +240,7 @@ export class FloodSite {
     this.opened = true;
     for (const gate of this.entrances) this.deps.view.releaseGate(gate);
     this.view.destroy();
+    this.aura.destroy();
     this.status.setVisible(false);
     if (!won) {
       diag.note('flood-lost', { floor: this.deps.floorNumber });
@@ -244,7 +253,7 @@ export class FloodSite {
     for (let i = 0; i < trial.rewardItems && pool.length > 0; i++) {
       drops.push({ kind: PickupKind.Item, itemId: pool.splice(rng.int(0, pool.length - 1), 1)[0]!.id });
     }
-    // Nagroda wypada na wyspie startowej, która może już leżeć na dnie — na środku pokoju jest zawsze sucho po opadnięciu wody.
+    // Nagroda wypada na środku pokoju — po opadnięciu wody jest tam zawsze sucho (płyta startowa mogła utonąć).
     const room = this.deps.room;
     const center = { x: (room.x + room.width / 2) * TILE_SIZE, y: (room.y + room.height / 2) * TILE_SIZE };
     this.deps.dropLoot(center, drops);

@@ -1,49 +1,55 @@
 import type { FloodConfig } from '@/systems/Flood';
 
 /**
- * Zalewana komnata (krok 197, próba wody). Kara i nagroda są wspólne dla zabójczych prób (`config/deadlyTrialConfig.ts`).
- * Dash ma ok. 70 px (2,2 kafla), więc przerwa między wyspami to 1 kafel (32 px): skok z połowy wyspy przy przerwie
- * ląduje w głębi następnej, a przekątna (45 px) też się mieści. Woda zalewa pokój w ok. 2 s, przełącznik wynurza się
- * chwilę później, a wyspy kruszą się po jednym użyciu — czas na przejście jest rozsądny tylko, gdy nie zwlekasz.
+ * Zalewana komnata (kroki 198, 204; próba wody). Kara i nagroda są wspólne dla zabójczych prób (`config/deadlyTrialConfig.ts`).
+ *
+ * Schemat odległości (krok 204): dash ma stałe ok. 70 px (77 u Czarodziejki), płyta ma 64 px, a przerwa 24 px. Skok z płyty
+ * ląduje w głębi sąsiedniej, gdy zaczniesz go z jej „wewnętrznych” dwóch trzecich (od 22 px do krawędzi, czyli 42 px
+ * z 64) — nie trzeba trafiać w piksel. Przy przekątnej przerwa jest krótsza (34 px między rogami). Przerwa jest dość
+ * szeroka, by przejście po niej piechotą nie dało się przeżyć: w wodzie bohater brnie (spowolnienie), a po chwili tonie.
+ * Płyty tną się po jednej od przypadkowej do ostatniej (zostaje jedna), każda zapowiada się 1,5 s wcześniej (pęknięcia,
+ * zielony nacieg), a kolejność jest dobrana tak, by z każdej płyty zawsze był skok na inną stojącą.
  */
 export const FLOOD_CONFIG: FloodConfig = {
   enabled: true,
-  // Siatka 3×2 wysp potrzebuje 8×5 kafli (albo 5×8); przy mniejszym pokoju przełącznik byłby o jeden skok od startu.
+  // Siatka 3×2 płyt (6 sztuk) potrzebuje 8×5 kafli (albo 5×8).
   room: { longSide: 8, shortSide: 5 },
-  lattice: { islandSize: 2, gap: 1, maxPerAxis: 3 },
-  extraIslandChance: 0.6,
+  lattice: { plateSizePx: 64, gapPx: 24, maxPerAxis: 3, minPlates: 6 },
   timing: {
     windupMs: 1800,
     ringMs: 520,
-    emergeDelayMs: 250,
-    startCrumbleMs: 4600,
-    crumbleMs: 2700,
-    crackMs: 1000,
+    sinkDelayMs: 900,
+    sinkIntervalMs: 2600,
+    sinkIntervalStepMs: 200,
+    sinkIntervalMinMs: 1800,
+    warnMs: 1500,
+    finalHoldMs: 2200,
     winHoldMs: 1500,
     failHoldMs: 1700,
   },
-  waterGraceMs: 160,
+  waterGraceMs: 140,
   edgeSlackPx: 5,
   interactRadius: 44,
-  bot: { dashPx: 70, landInsetPx: 4, launchInsetPx: 3, minLifeMs: 800, emergeLeadMs: 120 },
+  wade: { pct: 0.6, durationMs: 120 },
+  bot: { dashPx: 76, landInsetPx: 4, launchInsetPx: 3, minLifeMs: 800, hopLeadMs: 2000 },
 };
 
 /** Wygląd i napisy (czysto wizualne). */
 export const FLOOD_VISUAL = {
   /** Trucizna: głębia, jasna grzywa fali i bąble. */
   water: { deep: 0x1f5a38, mid: 0x2f7f45, foam: 0xb6f07a, glint: 0xd8ffa0, alpha: 0.9 },
-  /** Kamień wysp: ściana boczna, wierzch, krawędź i pęknięcia. */
-  stone: { side: 0x3f3e36, top: 0x8a8979, edge: 0xb3b2a1, crack: 0x25241f },
-  /** Przełącznik: podstawa, dźwignia i barwa poświaty (zanurzony — kontur pod wodą). */
-  lever: { base: 0x4a493f, handle: 0xe8e2d0, knob: 0xff5a3c, glow: 0xffe27a },
+  /** Kamień płyt: ściana boczna, wierzch, krawędź, pęknięcia i nacieg wody przed zatonięciem. */
+  stone: { side: 0x3f3e36, top: 0x8a8979, edge: 0xb3b2a1, crack: 0x25241f, seep: 0x7fe05a },
+  /** O ile px płyta jest wypiętrzona nad posadzką (ściana boczna) i jak głęboko tonie. */
+  raise: { height: 8, sinkMs: 520 },
   shake: { windup: { ms: 900, intensity: 0.0028 }, fail: { ms: 500, intensity: 0.007 } },
   prompt: '[E] Uruchom próbę',
   text: {
     rise: 'WODA PRZYBIERA!',
-    emerge: 'PRZEŁĄCZNIK!',
+    sink: 'PŁYTY TONĄ!',
     win: 'ZALICZONE!',
     lost: 'TONIESZ!',
     shock: 'Porażenie!',
   },
-  colors: { rise: '#9bf06a', emerge: '#ffe27a', win: '#7dffb0', fail: '#ff7a6a' },
+  colors: { rise: '#9bf06a', sink: '#ffe27a', win: '#7dffb0', fail: '#ff7a6a' },
 } as const;

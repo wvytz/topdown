@@ -15,6 +15,7 @@ import { findRoomEntrances } from '@/dungeon/arenaGates';
 import { DungeonView } from '@/dungeon/DungeonView';
 import { roomCenterTile } from '@/dungeon/trialRooms';
 import type { CombatEffects } from '@/effects/CombatEffects';
+import { AltarAura } from '@/effects/AltarAura';
 import { MemoryView } from '@/effects/MemoryView';
 import { screenFx } from '@/effects/ScreenFx';
 import type { Party } from '@/entities/Party';
@@ -55,6 +56,7 @@ export class MemorySite {
   readonly layout: MemoryLayout;
   private readonly state: MemoryState;
   private readonly view: MemoryView;
+  private readonly aura: AltarAura;
   private readonly prompt: UiText;
   private readonly status: UiText;
   private readonly origin: Vector2;
@@ -77,6 +79,8 @@ export class MemorySite {
     this.altarAt = DungeonView.tileToWorldCenter(roomCenterTile(room));
     this.entrances = findRoomEntrances(deps.floor, room);
     this.view = new MemoryView(scene, this.origin, this.layout);
+    // Aura ołtarza (krok 204): mroczna obwódka z energią, która co kilka sekund wybucha bez szkody.
+    this.aura = new AltarAura(scene, this.altarAt, 0);
     this.prompt = uiText(scene, this.altarAt.x, this.altarAt.y - 30, MEMORY_VISUAL.prompt, { color: DEADLY_TRIAL_VISUAL.prompt, align: 'center' })
       .setOrigin(0.5, 1)
       .setDepth(RENDER_DEPTH.worldText)
@@ -157,6 +161,7 @@ export class MemorySite {
     const { party, config } = this.deps;
     this.activatable = false;
     if (this.state.phase === MemoryPhase.Done) return;
+    this.aura.update(now);
 
     if (this.state.phase === MemoryPhase.Idle) {
       const hero = party.nearestLiving(this.altarAt);
@@ -184,6 +189,7 @@ export class MemorySite {
   private activate(hero: Player, now: number): void {
     if (!this.state.start(now)) return;
     this.activator = hero;
+    this.aura.finish(now);
     this.prompt.setVisible(false);
     const { scene, effects, room } = this.deps;
     for (const gate of this.entrances) this.deps.view.sealGate(gate);
@@ -264,6 +270,7 @@ export class MemorySite {
     this.opened = true;
     for (const gate of this.entrances) this.deps.view.releaseGate(gate);
     this.view.clearPlates();
+    this.aura.destroy();
     this.view.drawAltar(this.altarAt, 0, true);
     this.status.setVisible(false);
     if (!won) {

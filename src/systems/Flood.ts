@@ -1,14 +1,14 @@
 import type { Rng } from '@/core/random';
 
 /**
- * Zalewana komnata (krok 197, próba wody; zasady kategorii: `config/deadlyTrialConfig.ts`). Pusty pokój z ołtarzem
- * na kamiennej wyspie w jednym z narożników. [E] zamyka kraty, po chwili trucizna zalewa podłogę od krawędzi do
- * środka i zostają tylko kamienne wyspy. Przełącznik w przeciwległym narożniku wynurza się dopiero, gdy woda skończy
- * przybierać; do tego czasu trzeba przeskakiwać dashem z wyspy na wyspę (przerwa 1 kafla — dash ma ok. 2 kafli),
- * a każda wyspa kruszy się po jednym użyciu, więc nie da się wracać. Kto stanie w wodzie (nie w dashu), ponosi karę
- * całej kategorii i próba kończy się bez nagrody; dotknięcie wynurzonego przełącznika to wygrana.
+ * Zalewana komnata (kroki 198, 204; próba wody; zasady kategorii: `config/deadlyTrialConfig.ts`). Pusty pokój z ołtarzem
+ * na jednej z kamiennych płyt wypiętrzonych nad posadzką. [E] zamyka kraty, trucizna zalewa podłogę od muru do środka
+ * i zostają same płyty. Potem płyty toną po jednej, w losowej kolejności (każda zapowiada się pęknięciami przed zatonięciem),
+ * a bohaterowie ratują się dashem z płyty na płytę. Zostaje jedna płyta: kto przetrwa na suchym jeszcze chwilę po
+ * ostatnim zatonięciu, wygrywa. Kto stanie w wodzie (poza dashem), ponosi karę całej kategorii i próba kończy się bez
+ * nagrody. Nie ma przełącznika ani wskazówki, która płyta ocaleje — liczy się czytanie zapowiedzi.
  *
- * Czysta logika bez Phasera. Układ liczymy w kaflach lokalnych pokoju: (0, 0) to lewy górny kafel wnętrza.
+ * Czysta logika bez Phasera. Układ liczymy w pikselach lokalnych pokoju: (0, 0) to lewy górny róg wnętrza.
  * Liczby: `config/floodConfig.ts`.
  */
 
@@ -16,52 +16,47 @@ export interface FloodConfig {
   readonly enabled: boolean;
   /** Najmniejszy pokój (w kaflach) — dłuższy bok `longSide`, krótszy `shortSide` (w dowolnym ustawieniu). */
   readonly room: { readonly longSide: number; readonly shortSide: number };
-  /** Siatka wysp: bok wyspy i przerwa w kaflach (przerwa 1 — dash ma ok. 2 kafli) oraz najwięcej wysp w osi. */
-  readonly lattice: { readonly islandSize: number; readonly gap: number; readonly maxPerAxis: number };
-  /** Szansa, że wyspa spoza trasy start–przełącznik w ogóle powstanie (więcej wysp = więcej ślepych zaułków). */
-  readonly extraIslandChance: number;
+  /** Siatka płyt: bok płyty i przerwa w px (dash ma ok. 70 px), najwięcej płyt w osi i najmniej płyt w próbie. */
+  readonly lattice: { readonly plateSizePx: number; readonly gapPx: number; readonly maxPerAxis: number; readonly minPlates: number };
   readonly timing: {
     /** Drżenie i zamknięcie krat przed pierwszym przybraniem wody (ms). */
     readonly windupMs: number;
     /** Co ile ms woda zalewa kolejny pierścień kafli (od muru do środka). */
     readonly ringMs: number;
-    /** Po zalaniu ostatniego pierścienia przełącznik wynurza się z tym opóźnieniem (ms). */
-    readonly emergeDelayMs: number;
-    /** Wyspa startowa kruszy się tyle ms po początku przybierania wody. */
-    readonly startCrumbleMs: number;
-    /** Pozostałe wyspy kruszą się tyle ms po pierwszym kroku na nie. */
-    readonly crumbleMs: number;
-    /** Ile ms przed zawaleniem wyspa pęka (znak ostrzegawczy). */
-    readonly crackMs: number;
+    /** Po zalaniu ostatniego pierścienia płyty zaczynają się liczyć dopiero po tej zwłoce (ms). */
+    readonly sinkDelayMs: number;
+    /** Odstęp między zatonięciami: pierwszy, potem malejący o `sinkIntervalStepMs` do `sinkIntervalMinMs` (ms). */
+    readonly sinkIntervalMs: number;
+    readonly sinkIntervalStepMs: number;
+    readonly sinkIntervalMinMs: number;
+    /** Ile ms przed zatonięciem płyta się zapowiada (pęknięcia, nacieg). */
+    readonly warnMs: number;
+    /** Jak długo po ostatnim zatonięciu trzeba jeszcze stać na suchym, żeby wygrać (ms). */
+    readonly finalHoldMs: number;
     /** Po wygranej i porażce: jak długo kraty zostają, zanim woda opadnie i się otworzą (ms). */
     readonly winHoldMs: number;
     readonly failHoldMs: number;
   };
   /** Ile ms z rzędu bohater może stać w wodzie (poza dashem), zanim próba się skończy (ms). */
   readonly waterGraceMs: number;
-  /** O ile px poza brzeg wyspy wciąż liczy się jako wyspa (środek ciała na krawędzi). */
+  /** O ile px poza brzeg płyty wciąż liczy się płyta (środek ciała na krawędzi). */
   readonly edgeSlackPx: number;
   /** Odległość (px) od ołtarza, z której działa [E]. */
   readonly interactRadius: number;
-  /** Bot-partner: długość dasha, margines lądowania i miejsca startu od brzegu wyspy oraz zapasy czasu (px / ms). */
-  readonly bot: { readonly dashPx: number; readonly landInsetPx: number; readonly launchInsetPx: number; readonly minLifeMs: number; readonly emergeLeadMs: number };
+  /** Spowolnienie w wodzie: brnięcie piechotą przez przerwę nie ma szans, zanim bohater utonie. */
+  readonly wade: { readonly pct: number; readonly durationMs: number };
+  /** Bot-partner: długość dasha, margines lądowania i miejsca startu od brzegu płyty, zapas życia celu i wyprzedzenie skoku (px / ms). */
+  readonly bot: { readonly dashPx: number; readonly landInsetPx: number; readonly launchInsetPx: number; readonly minLifeMs: number; readonly hopLeadMs: number };
 }
 
-export enum FloodRole {
-  Start = 'start',
-  Stone = 'stone',
-  Switch = 'switch',
-}
-
-export interface FloodIsland {
+export interface FloodPlate {
   readonly id: number;
-  /** Lewy górny kafel wyspy w układzie lokalnym pokoju i jej wymiary w kaflach. */
-  readonly tx: number;
-  readonly ty: number;
+  /** Lewy górny róg płyty i wymiary w pikselach lokalnych pokoju. */
+  readonly x: number;
+  readonly y: number;
   readonly w: number;
   readonly h: number;
-  readonly role: FloodRole;
-  /** Komórka siatki wysp. */
+  /** Komórka siatki płyt. */
   readonly cx: number;
   readonly cy: number;
 }
@@ -70,12 +65,16 @@ export interface FloodLayout {
   readonly widthTiles: number;
   readonly heightTiles: number;
   readonly tilePx: number;
-  readonly islands: readonly FloodIsland[];
+  readonly plates: readonly FloodPlate[];
+  /** Płyta z ołtarzem (w narożniku siatki). */
   readonly startId: number;
-  readonly switchId: number;
+  /** Kolejność zatonięć (id płyt); ostatniej płyty — ocalałej — tu nie ma. */
+  readonly sinkOrder: readonly number[];
+  /** Ocalała płyta (nigdy nie tonie). */
+  readonly survivorId: number;
   /** Ile pierścieni kafli zalewa woda (pierścień 0 to kafle przy murze). */
   readonly ringCount: number;
-  /** Sąsiedzi wysp (przeskok jednym dashem), po id. */
+  /** Sąsiedzi płyt (przeskok jednym dashem, także po przekątnej), po id. */
   readonly links: readonly (readonly number[])[];
 }
 
@@ -87,26 +86,26 @@ interface Lattice {
   readonly period: number;
 }
 
-function lattice(width: number, height: number, config: FloodConfig): Lattice {
-  const { islandSize, gap, maxPerAxis } = config.lattice;
-  const period = islandSize + gap;
-  const cols = Math.min(maxPerAxis, Math.floor((width + gap) / period));
-  const rows = Math.min(maxPerAxis, Math.floor((height + gap) / period));
+function lattice(widthPx: number, heightPx: number, config: FloodConfig): Lattice {
+  const { plateSizePx, gapPx, maxPerAxis } = config.lattice;
+  const period = plateSizePx + gapPx;
+  const cols = Math.min(maxPerAxis, Math.floor((widthPx + gapPx) / period));
+  const rows = Math.min(maxPerAxis, Math.floor((heightPx + gapPx) / period));
   return {
     cols,
     rows,
     period,
-    x0: Math.floor((width - (cols * period - gap)) / 2),
-    y0: Math.floor((height - (rows * period - gap)) / 2),
+    x0: Math.floor((widthPx - (cols * period - gapPx)) / 2),
+    y0: Math.floor((heightPx - (rows * period - gapPx)) / 2),
   };
 }
 
-/** Czy pokój wymiarów w kaflach mieści siatkę wysp, w której narożniki dzielą co najmniej dwa przeskoki. */
-export function fitsFlood(width: number, height: number, config: FloodConfig): boolean {
+/** Czy pokój wymiarów w kaflach mieści siatkę płyt (co najmniej `minPlates`, w obu osiach po dwie). */
+export function fitsFlood(width: number, height: number, config: FloodConfig, tilePx = 32): boolean {
   if (!config.enabled) return false;
   if (Math.max(width, height) < config.room.longSide || Math.min(width, height) < config.room.shortSide) return false;
-  const grid = lattice(width, height, config);
-  return grid.cols >= 2 && grid.rows >= 2 && Math.max(grid.cols, grid.rows) >= 3;
+  const grid = lattice(width * tilePx, height * tilePx, config);
+  return grid.cols >= 2 && grid.rows >= 2 && grid.cols * grid.rows >= config.lattice.minPlates;
 }
 
 /** Pierścień kafla: 0 przy murze, rośnie ku środkowi pokoju. */
@@ -114,94 +113,71 @@ export function tileRing(layout: Pick<FloodLayout, 'widthTiles' | 'heightTiles'>
   return Math.min(tx, ty, layout.widthTiles - 1 - tx, layout.heightTiles - 1 - ty);
 }
 
+/** Czy dwie płyty siatki sąsiadują (także po przekątnej) — między nimi mieści się jeden dash. */
+function adjacent(a: { cx: number; cy: number }, b: { cx: number; cy: number }): boolean {
+  return (a.cx !== b.cx || a.cy !== b.cy) && Math.abs(a.cx - b.cx) <= 1 && Math.abs(a.cy - b.cy) <= 1;
+}
+
+/** Czy płyty z `ids` tworzą spójny zbiór (każdą da się osiągnąć skokami po sąsiadach). */
+function connected(plates: readonly FloodPlate[], ids: ReadonlySet<number>): boolean {
+  const first = ids.values().next();
+  if (first.done) return true;
+  const seen = new Set<number>([first.value]);
+  const queue = [first.value];
+  for (let head = 0; head < queue.length; head++) {
+    const here = plates[queue[head]!]!;
+    for (const id of ids) {
+      if (seen.has(id) || !adjacent(here, plates[id]!)) continue;
+      seen.add(id);
+      queue.push(id);
+    }
+  }
+  return seen.size === ids.size;
+}
+
 /**
- * Układ wysp: ołtarz na wyspie w losowym narożniku siatki, przełącznik w narożniku przeciwległym, między nimi losowe
- * wyspy (ślepe zaułki) — każda wyspa jest osiągalna ze startu, a przełącznik zawsze ma trasę o co najmniej dwóch przeskokach.
+ * Układ płyt: pełna siatka (każda płyta ma sąsiada na jeden dash), ołtarz na płycie w losowym narożniku. Kolejność
+ * zatonięć jest losowa, ale po każdym zatonięciu stojące płyty tworzą spójny zbiór — więc z płyty, która ma utonąć,
+ * zawsze jest skok na inną stojącą. Pierwsza nie jest płytą startową (bohaterowie dopiero się rozglądają).
  */
 export function planFloodLayout(widthTiles: number, heightTiles: number, tilePx: number, config: FloodConfig, rng: Rng): FloodLayout {
-  const grid = lattice(widthTiles, heightTiles, config);
+  const grid = lattice(widthTiles * tilePx, heightTiles * tilePx, config);
   const { cols, rows } = grid;
-  const startCell = { cx: rng.chance(0.5) ? 0 : cols - 1, cy: rng.chance(0.5) ? 0 : rows - 1 };
-  const switchCell = { cx: cols - 1 - startCell.cx, cy: rows - 1 - startCell.cy };
-  const key = (cx: number, cy: number): number => cy * cols + cx;
-  const near = (a: { cx: number; cy: number }, b: { cx: number; cy: number }): boolean => a.cx !== b.cx || a.cy !== b.cy ? Math.abs(a.cx - b.cx) <= 1 && Math.abs(a.cy - b.cy) <= 1 : false;
-
-  const chosen = new Set<number>([key(startCell.cx, startCell.cy), key(switchCell.cx, switchCell.cy)]);
+  const size = config.lattice.plateSizePx;
+  const plates: FloodPlate[] = [];
   for (let cy = 0; cy < rows; cy++) {
-    for (let cx = 0; cx < cols; cx++) if (rng.chance(config.extraIslandChance)) chosen.add(key(cx, cy));
-  }
-  const cells = (): { cx: number; cy: number }[] => [...chosen].map((k) => ({ cx: k % cols, cy: Math.floor(k / cols) }));
-  const reachable = (): Set<number> => {
-    const seen = new Set<number>([key(startCell.cx, startCell.cy)]);
-    const queue = [startCell];
-    for (let head = 0; head < queue.length; head++) {
-      const here = queue[head]!;
-      for (const c of cells()) {
-        if (seen.has(key(c.cx, c.cy)) || !near(here, c)) continue;
-        seen.add(key(c.cx, c.cy));
-        queue.push(c);
-      }
-    }
-    return seen;
-  };
-  // Trasa gwarantowana: gdy losowe wyspy nie łączą startu z przełącznikiem, dokładamy kroki po przekątnej.
-  if (!reachable().has(key(switchCell.cx, switchCell.cy))) {
-    let at = { ...startCell };
-    while (at.cx !== switchCell.cx || at.cy !== switchCell.cy) {
-      at = { cx: at.cx + Math.sign(switchCell.cx - at.cx), cy: at.cy + Math.sign(switchCell.cy - at.cy) };
-      chosen.add(key(at.cx, at.cy));
+    for (let cx = 0; cx < cols; cx++) {
+      plates.push({ id: cy * cols + cx, x: grid.x0 + cx * grid.period, y: grid.y0 + cy * grid.period, w: size, h: size, cx, cy });
     }
   }
-  const connected = reachable();
-  const cellsInOrder = cells()
-    .filter((c) => connected.has(key(c.cx, c.cy)))
-    .sort((a, b) => key(a.cx, a.cy) - key(b.cx, b.cy));
-
-  const size = config.lattice.islandSize;
-  const islands: FloodIsland[] = cellsInOrder.map((c, id) => {
-    const isStart = c.cx === startCell.cx && c.cy === startCell.cy;
-    const isSwitch = c.cx === switchCell.cx && c.cy === switchCell.cy;
-    return {
-      id,
-      tx: grid.x0 + c.cx * grid.period,
-      ty: grid.y0 + c.cy * grid.period,
-      w: size,
-      h: size,
-      role: isStart ? FloodRole.Start : isSwitch ? FloodRole.Switch : FloodRole.Stone,
-      cx: c.cx,
-      cy: c.cy,
-    };
-  });
-  const links = islands.map((a) => islands.filter((b) => b.id !== a.id && near(a, b)).map((b) => b.id));
+  const startId = (rng.chance(0.5) ? 0 : rows - 1) * cols + (rng.chance(0.5) ? 0 : cols - 1);
+  const remaining = new Set<number>(plates.map((p) => p.id));
+  const sinkOrder: number[] = [];
+  while (remaining.size > 1) {
+    let candidates = [...remaining].filter((id) => {
+      const rest = new Set(remaining);
+      rest.delete(id);
+      return connected(plates, rest);
+    });
+    if (sinkOrder.length === 0 && candidates.length > 1) candidates = candidates.filter((id) => id !== startId);
+    const pick = candidates[rng.int(0, candidates.length - 1)]!;
+    sinkOrder.push(pick);
+    remaining.delete(pick);
+  }
+  const links = plates.map((a) => plates.filter((b) => adjacent(a, b)).map((b) => b.id));
   let maxRing = 0;
   for (let ty = 0; ty < heightTiles; ty++) for (let tx = 0; tx < widthTiles; tx++) maxRing = Math.max(maxRing, tileRing({ widthTiles, heightTiles }, tx, ty));
-  return {
-    widthTiles,
-    heightTiles,
-    tilePx,
-    islands,
-    startId: islands.find((i) => i.role === FloodRole.Start)!.id,
-    switchId: islands.find((i) => i.role === FloodRole.Switch)!.id,
-    ringCount: maxRing + 1,
-    links,
-  };
+  return { widthTiles, heightTiles, tilePx, plates, startId, sinkOrder, survivorId: [...remaining][0]!, ringCount: maxRing + 1, links };
 }
 
-/** Prostokąt wyspy w pikselach lokalnych pokoju. */
-export function islandRect(layout: FloodLayout, island: FloodIsland): { x: number; y: number; w: number; h: number } {
-  return { x: island.tx * layout.tilePx, y: island.ty * layout.tilePx, w: island.w * layout.tilePx, h: island.h * layout.tilePx };
+export function plateCenter(plate: FloodPlate): { x: number; y: number } {
+  return { x: plate.x + plate.w / 2, y: plate.y + plate.h / 2 };
 }
 
-export function islandCenter(layout: FloodLayout, island: FloodIsland): { x: number; y: number } {
-  const r = islandRect(layout, island);
-  return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
-}
-
-/** Wyspa pod punktem (z zapasem `slack` px poza brzeg) albo null; nie patrzy, czy wyspa jeszcze stoi. */
-export function islandAt(layout: FloodLayout, point: { readonly x: number; readonly y: number }, slack: number): FloodIsland | null {
-  for (const island of layout.islands) {
-    const r = islandRect(layout, island);
-    if (point.x >= r.x - slack && point.x <= r.x + r.w + slack && point.y >= r.y - slack && point.y <= r.y + r.h + slack) return island;
+/** Płyta pod punktem (z zapasem `slack` px poza brzeg) albo null; nie patrzy, czy płyta jeszcze stoi. */
+export function plateAt(layout: FloodLayout, point: { readonly x: number; readonly y: number }, slack: number): FloodPlate | null {
+  for (const plate of layout.plates) {
+    if (point.x >= plate.x - slack && point.x <= plate.x + plate.w + slack && point.y >= plate.y - slack && point.y <= plate.y + plate.h + slack) return plate;
   }
   return null;
 }
@@ -214,6 +190,18 @@ export function tileOf(layout: FloodLayout, point: { readonly x: number; readonl
   return { tx, ty };
 }
 
+/** Odstępy czasu od początku „okresu tonięcia” do kolejnych zatonięć (ms): odstęp maleje, ale nie poniżej minimum. */
+export function sinkOffsets(count: number, config: FloodConfig): number[] {
+  const t = config.timing;
+  const offsets: number[] = [];
+  let at = 0;
+  for (let i = 0; i < count; i++) {
+    at += Math.max(t.sinkIntervalMinMs, t.sinkIntervalMs - i * t.sinkIntervalStepMs);
+    offsets.push(at);
+  }
+  return offsets;
+}
+
 export enum FloodPhase {
   /** Ołtarz czeka na dotyk. */
   Idle = 'idle',
@@ -221,9 +209,9 @@ export enum FloodPhase {
   Windup = 'windup',
   /** Woda przybiera od muru do środka. */
   Rising = 'rising',
-  /** Woda stoi, przełącznik wynurzony — trzeba do niego dotrzeć. */
-  Crossing = 'crossing',
-  /** Przełącznik dotknięty; kraty jeszcze stoją. */
+  /** Woda stoi, płyty toną jedna po drugiej. */
+  Sinking = 'sinking',
+  /** Ostatnie zatonięcie za nami, wszyscy na suchym; kraty jeszcze stoją. */
   Win = 'win',
   /** Bohater w wodzie; kraty jeszcze stoją. */
   Fail = 'fail',
@@ -240,10 +228,10 @@ export interface FloodBody {
 
 export type FloodEvent =
   | { readonly kind: 'rise' }
-  | { readonly kind: 'emerge' }
-  | { readonly kind: 'step'; readonly island: number }
-  | { readonly kind: 'crumble'; readonly island: number }
-  | { readonly kind: 'win'; readonly slot: 0 | 1 }
+  | { readonly kind: 'sinking' }
+  | { readonly kind: 'warn'; readonly plate: number }
+  | { readonly kind: 'sink'; readonly plate: number }
+  | { readonly kind: 'win' }
   | { readonly kind: 'fail'; readonly slot: 0 | 1 }
   | { readonly kind: 'done'; readonly won: boolean };
 
@@ -253,15 +241,17 @@ export class FloodState {
   private phaseStart = 0;
   private riseStart = 0;
   private won = false;
-  /** Chwila pierwszego kroku na wyspę (po rozpoczęciu przybierania). */
-  private readonly steppedAt = new Map<number, number>();
-  private readonly crumbled = new Set<number>();
+  private readonly offsets: readonly number[];
+  private readonly sunk = new Set<number>();
+  private readonly warned = new Set<number>();
   private readonly unsafeSince = new Map<0 | 1, number>();
 
   constructor(
     readonly layout: FloodLayout,
     private readonly config: FloodConfig,
-  ) {}
+  ) {
+    this.offsets = sinkOffsets(layout.sinkOrder.length, config);
+  }
 
   get phase(): FloodPhase {
     return this.current;
@@ -276,8 +266,9 @@ export class FloodState {
     return this.won;
   }
 
+  /** Woda już stoi (przybiera albo płyty toną). */
   get risen(): boolean {
-    return this.current === FloodPhase.Rising || this.current === FloodPhase.Crossing;
+    return this.current === FloodPhase.Rising || this.current === FloodPhase.Sinking;
   }
 
   /** Chwila, w której woda zaczyna przybierać. */
@@ -285,10 +276,20 @@ export class FloodState {
     return this.riseStart;
   }
 
-  /** Chwila wynurzenia się przełącznika. */
-  get emergeAt(): number {
-    const { ringMs, emergeDelayMs } = this.config.timing;
-    return this.riseStart + this.layout.ringCount * ringMs + emergeDelayMs;
+  /** Chwila, od której liczą się zatonięcia (po zalaniu ostatniego pierścienia i zwłoce). */
+  get sinkStart(): number {
+    const { ringMs, sinkDelayMs } = this.config.timing;
+    return this.riseStart + this.layout.ringCount * ringMs + sinkDelayMs;
+  }
+
+  /** Chwila ostatniego zatonięcia. */
+  get lastSinkAt(): number {
+    return this.sinkStart + (this.offsets[this.offsets.length - 1] ?? 0);
+  }
+
+  /** Chwila wygranej: ostatnie zatonięcie plus czas na suchym. */
+  get winAt(): number {
+    return this.lastSinkAt + this.config.timing.finalHoldMs;
   }
 
   start(now: number): boolean {
@@ -297,56 +298,44 @@ export class FloodState {
     return true;
   }
 
-  /** Chwila zawalenia wyspy (Infinity — jeszcze nie ruszyła; przełącznik nigdy się nie wali). */
-  crumbleAt(id: number): number {
-    const island = this.layout.islands[id];
-    if (!island || island.role === FloodRole.Switch) return Number.POSITIVE_INFINITY;
-    if (island.role === FloodRole.Start) return this.riseStart + this.config.timing.startCrumbleMs;
-    const step = this.steppedAt.get(id);
-    return step === undefined ? Number.POSITIVE_INFINITY : step + this.config.timing.crumbleMs;
+  /** Chwila zatonięcia płyty (Infinity — ocalała albo próba jeszcze nie ruszyła). */
+  sinkAt(id: number): number {
+    if (this.current === FloodPhase.Idle || this.current === FloodPhase.Windup) return Number.POSITIVE_INFINITY;
+    const index = this.layout.sinkOrder.indexOf(id);
+    return index < 0 ? Number.POSITIVE_INFINITY : this.sinkStart + this.offsets[index]!;
   }
 
-  /** Jak bardzo wyspa pęka (0 — cała, 1 — za chwilę się zawali), tylko w fazach z wodą. */
-  crack(id: number, now: number): number {
-    if (!this.risen) return 0;
-    const at = this.crumbleAt(id);
-    if (!Number.isFinite(at)) return 0;
-    return Math.max(0, Math.min(1, 1 - (at - now) / this.config.timing.crackMs));
+  /** Jak bardzo płyta się zapowiada (0 — spokojna, 1 — za chwilę zatonie), tylko gdy stoi woda. */
+  warning(id: number, now: number): number {
+    if (!this.risen && this.current !== FloodPhase.Win) return 0;
+    const at = this.sinkAt(id);
+    if (!Number.isFinite(at) || this.sunk.has(id)) return 0;
+    return Math.max(0, Math.min(1, 1 - (at - now) / this.config.timing.warnMs));
   }
 
-  /** Czy na wyspie można stać: nie zawaliła się, a przełącznik wynurzył się z wody. */
+  /** Czy na płycie można stać: nie utonęła. */
   standable(id: number, now: number): boolean {
-    const island = this.layout.islands[id];
-    if (!island) return false;
+    if (!this.layout.plates[id]) return false;
     if (this.current === FloodPhase.Idle || this.current === FloodPhase.Windup) return true;
-    if (this.crumbled.has(id) || now >= this.crumbleAt(id)) return false;
-    if (island.role === FloodRole.Switch) return this.current !== FloodPhase.Rising || now >= this.emergeAt;
-    return true;
+    return !this.sunk.has(id) && now < this.sinkAt(id);
   }
 
-  /** Czy kafel jest już zalany (pierścień dotarł albo wyspa zniknęła). */
+  /** Czy kafel jest już zalany (pierścień dotarł). */
   tileFlooded(tx: number, ty: number, now: number): boolean {
     if (this.current === FloodPhase.Idle || this.current === FloodPhase.Windup) return false;
     return now >= this.riseStart + tileRing(this.layout, tx, ty) * this.config.timing.ringMs;
   }
 
-  /** Czy punkt (piksele lokalne) jest na suchym: na stojącej wyspie albo na jeszcze niezalanej posadzce. */
+  /** Czy punkt (piksele lokalne) jest na suchym: na stojącej płycie albo na jeszcze niezalanej posadzce. */
   safeAt(point: { readonly x: number; readonly y: number }, now: number): boolean {
     if (this.current === FloodPhase.Idle || this.current === FloodPhase.Windup) return true;
-    const island = islandAt(this.layout, point, this.config.edgeSlackPx);
-    if (island && this.standable(island.id, now)) return true;
+    const plate = plateAt(this.layout, point, this.config.edgeSlackPx);
+    if (plate && this.standable(plate.id, now)) return true;
     const tile = tileOf(this.layout, point);
     return tile === null || !this.tileFlooded(tile.tx, tile.ty, now);
   }
 
-  /** Ile czasu (0..1) zostało wodzie do pełnego zalania; 1 przed początkiem. */
-  floodProgress(now: number): number {
-    if (!this.risen && this.current !== FloodPhase.Win && this.current !== FloodPhase.Fail) return 0;
-    const total = this.layout.ringCount * this.config.timing.ringMs;
-    return Math.max(0, Math.min(1, (now - this.riseStart) / total));
-  }
-
-  /** Zmiany w czasie: początek przybierania, wynurzenie, zawalenia, koniec. */
+  /** Zmiany w czasie: początek przybierania, zapowiedzi i zatonięcia płyt, wygrana, koniec. */
   update(now: number): FloodEvent[] {
     const t = this.config.timing;
     const events: FloodEvent[] = [];
@@ -357,9 +346,6 @@ export class FloodState {
           this.enter(FloodPhase.Rising, now);
           events.push({ kind: 'rise' });
         }
-        break;
-      case FloodPhase.Rising:
-      case FloodPhase.Crossing:
         break;
       case FloodPhase.Win:
         if (now - this.phaseStart >= t.winHoldMs) {
@@ -373,50 +359,44 @@ export class FloodState {
           events.push({ kind: 'done', won: false });
         }
         return events;
+      case FloodPhase.Rising:
+      case FloodPhase.Sinking:
+        break;
       default:
         return events;
     }
-    return this.timeEvents(now, events);
-  }
-
-  /** Wspólna część `update` w fazach z wodą (po przejściu Windup → Rising w tej samej klatce). */
-  private timeEvents(now: number, events: FloodEvent[]): FloodEvent[] {
-    if (this.current === FloodPhase.Rising && now >= this.emergeAt) {
-      this.enter(FloodPhase.Crossing, now);
-      events.push({ kind: 'emerge' });
+    if (this.current === FloodPhase.Rising && now >= this.sinkStart) {
+      this.enter(FloodPhase.Sinking, now);
+      events.push({ kind: 'sinking' });
     }
-    if (this.risen) {
-      for (const island of this.layout.islands) {
-        if (this.crumbled.has(island.id) || now < this.crumbleAt(island.id)) continue;
-        this.crumbled.add(island.id);
-        events.push({ kind: 'crumble', island: island.id });
+    if (this.current === FloodPhase.Sinking) {
+      for (const id of this.layout.sinkOrder) {
+        const at = this.sinkAt(id);
+        if (!this.warned.has(id) && now >= at - t.warnMs) {
+          this.warned.add(id);
+          events.push({ kind: 'warn', plate: id });
+        }
+        if (!this.sunk.has(id) && now >= at) {
+          this.sunk.add(id);
+          events.push({ kind: 'sink', plate: id });
+        }
+      }
+      if (now >= this.winAt) {
+        this.won = true;
+        this.enter(FloodPhase.Win, now);
+        events.push({ kind: 'win' });
       }
     }
     return events;
   }
 
   /**
-   * Bohaterowie w tej klatce: pierwszy krok na wyspę uruchamia jej kruszenie, dotknięcie wynurzonego przełącznika kończy
-   * próbę wygraną, a stanie w wodzie dłużej niż `waterGraceMs` (poza dashem) — porażką tego bohatera.
+   * Bohaterowie w tej klatce: stanie w wodzie dłużej niż `waterGraceMs` (poza dashem) kończy próbę porażką tego bohatera.
+   * Płyta, która właśnie utonęła, liczy się jak woda od tej klatki — zapowiedź dała na to czas.
    */
   observe(now: number, bodies: readonly FloodBody[]): FloodEvent[] {
     const events: FloodEvent[] = [];
     if (!this.risen) return events;
-    // Wygrana ma pierwszeństwo: kto dotknął przełącznika w tej samej klatce, w której ktoś inny wpadł, wygrywa.
-    for (const body of bodies) {
-      const island = islandAt(this.layout, body, 0);
-      if (!island || !this.standable(island.id, now)) continue;
-      if (island.role === FloodRole.Switch) {
-        this.won = true;
-        this.enter(FloodPhase.Win, now);
-        events.push({ kind: 'win', slot: body.slot });
-        return events;
-      }
-      if (island.role === FloodRole.Stone && !this.steppedAt.has(island.id)) {
-        this.steppedAt.set(island.id, now);
-        events.push({ kind: 'step', island: island.id });
-      }
-    }
     for (const body of bodies) {
       if (body.dashing || this.safeAt(body, now)) {
         this.unsafeSince.delete(body.slot);
@@ -431,6 +411,11 @@ export class FloodState {
       }
     }
     return events;
+  }
+
+  /** Czy bohater (slot) stoi teraz w wodzie poza dashem — do spowolnienia „brnięcia” (nie kończy próby). */
+  wading(body: FloodBody, now: number): boolean {
+    return this.risen && !body.dashing && !this.safeAt(body, now);
   }
 
   private enter(phase: FloodPhase, now: number): void {
@@ -451,61 +436,71 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Plan bota-partnera: stoi na wyspie startowej do początku przybierania, potem najkrótszą trasą po stojących wyspach
- * idzie do przełącznika; przeskakuje dashem z miejsca, z którego lądowanie wypada w głębi następnej wyspy, a przed
- * wynurzeniem przełącznika czeka na ostatniej wyspie. null — próba nie trwa albo nie ma na czym stać.
+ * Plan bota-partnera: do początku tonięcia stoi na płycie startowej. Potem wie, która płyta utonie kiedy: stoi na
+ * swojej, aż do `hopLeadMs` przed jej zatonięciem (wcześniej czeka w miejscu, z którego dash ląduje w środku celu), a wtedy
+ * przeskakuje dashem na sąsiednią płytę, która utonie najpóźniej (ocalała — nigdy). null — próba nie trwa albo nie ma na
+ * czym stać.
  */
 export function planFloodHop(state: FloodState, config: FloodConfig, from: { readonly x: number; readonly y: number }, now: number): FloodHop | null {
   const { layout } = state;
   if (!state.active || state.phase === FloodPhase.Win || state.phase === FloodPhase.Fail || state.phase === FloodPhase.Done) return null;
-  const standing = layout.islands.filter((i) => state.standable(i.id, now) && i.role !== FloodRole.Switch);
-  const here = islandAt(layout, from, config.edgeSlackPx);
+  const here = plateAt(layout, from, config.edgeSlackPx);
   const current = here && state.standable(here.id, now) ? here : null;
   if (!current) {
-    // Poza wyspą (przed przybieraniem — np. po zebraniu drużyny): na najbliższą stojącą wyspę.
-    let best: FloodIsland | null = null;
+    // Poza płytą (przed przybieraniem — np. po zebraniu drużyny): na najbliższą stojącą płytę.
+    let best: FloodPlate | null = null;
     let bestD = Number.POSITIVE_INFINITY;
-    for (const island of standing) {
-      const c = islandCenter(layout, island);
+    for (const plate of layout.plates) {
+      if (!state.standable(plate.id, now)) continue;
+      const c = plateCenter(plate);
       const d = Math.hypot(c.x - from.x, c.y - from.y);
       if (d < bestD) {
-        best = island;
+        best = plate;
         bestD = d;
       }
     }
-    return best ? { ...islandCenter(layout, best), dash: false } : null;
+    return best ? { ...plateCenter(best), dash: false } : null;
   }
-  const stay: FloodHop = { ...islandCenter(layout, current), dash: false };
-  if (!state.risen || current.id === layout.switchId) return stay;
+  const stay: FloodHop = { ...plateCenter(current), dash: false };
+  if (state.phase !== FloodPhase.Sinking && state.phase !== FloodPhase.Rising) return stay;
+  if (state.phase === FloodPhase.Rising && now < state.sinkStart - config.bot.hopLeadMs) return stay;
 
-  const usable = (id: number): boolean => id === layout.switchId || (state.standable(id, now) && state.crumbleAt(id) - now >= config.bot.minLifeMs);
-  const previous = new Map<number, number>([[current.id, -1]]);
-  const queue = [current.id];
-  for (let head = 0; head < queue.length && !previous.has(layout.switchId); head++) {
-    for (const next of layout.links[queue[head]!] ?? []) {
-      if (previous.has(next) || !usable(next)) continue;
-      previous.set(next, queue[head]!);
-      queue.push(next);
+  // Cel: sąsiednia stojąca płyta, która utonie najpóźniej (z zapasem życia, żeby nie lądować na zapowiedzianej).
+  let next: FloodPlate | null = null;
+  let nextAt = Number.NEGATIVE_INFINITY;
+  for (const id of layout.links[current.id] ?? []) {
+    const plate = layout.plates[id]!;
+    if (!state.standable(id, now)) continue;
+    const at = state.sinkAt(id);
+    if (at - now < config.bot.minLifeMs) continue;
+    if (at > nextAt) {
+      next = plate;
+      nextAt = at;
     }
   }
-  if (!previous.has(layout.switchId)) return stay;
-  let nextId = layout.switchId;
-  for (let guard = 0; previous.get(nextId) !== current.id && guard < layout.islands.length; guard++) nextId = previous.get(nextId)!;
-  const next = layout.islands[nextId]!;
-
-  const target = islandCenter(layout, next);
-  const waiting = next.role === FloodRole.Switch && now < state.emergeAt - config.bot.emergeLeadMs;
+  const mine = state.sinkAt(current.id);
+  // Dopóki stoimy na płycie, która tonie później niż cel (albo wcale), zostajemy; tak samo przed wyprzedzeniem skoku.
+  if (!next || mine === Number.POSITIVE_INFINITY || nextAt <= mine) return stay;
+  const target = plateCenter(next);
+  const waiting = mine - now > config.bot.hopLeadMs;
   const dx = target.x - from.x;
   const dy = target.y - from.y;
   const length = Math.hypot(dx, dy) || 1;
   const landing = { x: from.x + (dx / length) * config.bot.dashPx, y: from.y + (dy / length) * config.bot.dashPx };
-  const r = islandRect(layout, next);
   const land = config.bot.landInsetPx;
-  const lands = landing.x >= r.x + land && landing.x <= r.x + r.w - land && landing.y >= r.y + land && landing.y <= r.y + r.h - land;
+  const lands = landing.x >= next.x + land && landing.x <= next.x + next.w - land && landing.y >= next.y + land && landing.y <= next.y + next.h - land;
   if (!waiting && lands) return { ...target, dash: true };
-  // Punkt startu: miejsce w głębi obecnej wyspy najbliższe następnej, żeby przerwa była jak najkrótsza.
-  const own = islandRect(layout, current);
+  // Punkt startu: taki, z którego dash `dashPx` ląduje w środku następnej płyty (nie na jej brzegu) — dash bywa o kilka
+  // px dłuższy albo krótszy (kroki fizyki), a środek płyty zostawia zapas z obu stron. Gdy punkt wypada poza
+  // obecną płytą (przekątna), staje na jej brzegu najbliżej celu.
   const edge = config.bot.launchInsetPx;
-  const launch = { x: clamp(target.x, own.x + edge, own.x + own.w - edge), y: clamp(target.y, own.y + edge, own.y + own.h - edge) };
+  const cc = plateCenter(current);
+  const ux = target.x - cc.x;
+  const uy = target.y - cc.y;
+  const ul = Math.hypot(ux, uy) || 1;
+  const launch = {
+    x: clamp(target.x - (ux / ul) * config.bot.dashPx, current.x + edge, current.x + current.w - edge),
+    y: clamp(target.y - (uy / ul) * config.bot.dashPx, current.y + edge, current.y + current.h - edge),
+  };
   return { ...launch, dash: false };
 }
