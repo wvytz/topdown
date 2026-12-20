@@ -7,14 +7,17 @@ import type { FloodConfig } from '@/systems/Flood';
  * ląduje w głębi sąsiedniej, gdy zaczniesz go z jej „wewnętrznych” dwóch trzecich (od 22 px do krawędzi, czyli 42 px
  * z 64) — nie trzeba trafiać w piksel. Przy przekątnej przerwa jest krótsza (34 px między rogami). Przerwa jest dość
  * szeroka, by przejście po niej piechotą nie dało się przeżyć: w wodzie bohater brnie (spowolnienie), a po chwili tonie.
- * Płyty tną się po jednej od przypadkowej do ostatniej (zostaje jedna), każda zapowiada się 1,5 s wcześniej (pęknięcia,
- * zielony nacieg), a kolejność jest dobrana tak, by z każdej płyty zawsze był skok na inną stojącą.
+ * Płyty toną turami do ostatniej (zostaje jedna): tura 1 — jedna płyta, tura 2 — dwie naraz, od tury 3 czas (odstęp i
+ * zapowiedź) jest o połowę krótszy. Każda zapowiada się wcześniej (pęknięcia, zielony nacieg), a tury są dobrane tak, by
+ * z każdej tonącej płyty zawsze był skok na płytę, która zostaje po turze.
  */
 export const FLOOD_CONFIG: FloodConfig = {
   enabled: true,
   // Siatka 3×2 płyt (6 sztuk) potrzebuje 8×5 kafli (albo 5×8).
   room: { longSide: 8, shortSide: 5 },
   lattice: { plateSizePx: 64, gapPx: 24, maxPerAxis: 3, minPlates: 6 },
+  // Krok 205 (ocena właściciela): w drugiej turze toną dwie płyty naraz, od trzeciej odstęp i zapowiedź są o połowę krótsze.
+  rounds: { doubleRound: 2, fastFromRound: 3, fastFactor: 0.5 },
   timing: {
     windupMs: 1800,
     ringMs: 520,
