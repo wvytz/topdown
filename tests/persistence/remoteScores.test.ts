@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createWorkerScoreSource } from '@/persistence/remoteScores';
+import { ScoreRejectedError } from '@/persistence/SharedHighscores';
 
 const signal = new AbortController().signal;
 
@@ -50,5 +51,11 @@ describe('createWorkerScoreSource', () => {
   it('błąd HTTP albo zła odpowiedź rzuca wyjątek (wtedy zostaje lista lokalna)', async () => {
     await expect(createWorkerScoreSource('u', fakeFetch(429, {}).fn).submit({ score: 1, floor: 1, timestamp: 1 }, signal)).rejects.toThrow();
     await expect(createWorkerScoreSource('u', fakeFetch(200, { a: 1 }).fn).fetchTop(5, signal)).rejects.toThrow();
+  });
+
+  it('odmowa POST niesie kod HTTP (ScoreRejectedError)', async () => {
+    const error = await createWorkerScoreSource('u', fakeFetch(400, {}).fn).submit({ score: 1, floor: 1, timestamp: 1 }, signal).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ScoreRejectedError);
+    expect((error as ScoreRejectedError).status).toBe(400);
   });
 });

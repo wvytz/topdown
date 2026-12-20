@@ -17,6 +17,7 @@ export function isCriticalEvent(kind: string, level: string): boolean {
 
 export class AutoReportPolicy {
   private pendingSince: number | null = null;
+  private pendingKind: string | null = null;
   private sent = 0;
   private asked = false;
 
@@ -24,18 +25,29 @@ export class AutoReportPolicy {
 
   /** Zdarzenie z dziennika; krytyczne zaczyna okno zbierania (kolejne nie przesuwają jego początku). */
   onEvent(now: number, kind: string, level: string): void {
-    if (this.pendingSince === null && isCriticalEvent(kind, level)) this.pendingSince = now;
+    if (this.pendingSince === null && isCriticalEvent(kind, level)) {
+      this.pendingSince = now;
+      this.pendingKind = kind;
+    }
+  }
+
+  /**
+   * Zdarzenie minęło samo (np. przywrócono kontekst WebGL po powrocie do karty): jeśli to ono czeka na wysyłkę, anulujemy ją.
+   * Bezpiecznik kart uśpionych — przeglądarka zabiera WebGL ukrytej karcie i oddaje go po powrocie, to nie awaria.
+   */
+  onRecovered(kind: string): void {
+    if (this.pendingKind === kind) this.dismissPending();
   }
 
   /** Co zrobić teraz: wysłać (jest zgoda i limit nie wyczerpany), zapytać o zgodę (raz na sesję) albo nic. */
   poll(now: number, consent: AutoReportConsent): AutoReportDecision {
     if (this.pendingSince === null || now - this.pendingSince < this.config.debounceMs) return null;
     if (consent === 'no') {
-      this.pendingSince = null;
+      this.dismissPending();
       return null;
     }
     if (consent === 'yes') {
-      this.pendingSince = null;
+      this.dismissPending();
       if (this.sent >= this.config.maxPerSession) return null;
       this.sent++;
       return 'send';
@@ -49,7 +61,7 @@ export class AutoReportPolicy {
   /** Po odpowiedzi „tak” z pytania: wysyłamy zaległe zgłoszenie (liczone do limitu sesji). */
   claimPending(): boolean {
     if (this.pendingSince === null || this.sent >= this.config.maxPerSession) {
-      this.pendingSince = null;
+      this.dismissPending();
       return false;
     }
     this.pendingSince = null;

@@ -110,3 +110,7 @@ Wdrożenie (kolejność ważna — nowy worker zapisuje kolumnę `player_name`):
 4. Skrzynka: `https://<worker>/inbox`
 
 Stara gra działa z nowym workerem (zgłoszenia bez imienia), a nowa gra ze starym workerem wysyła wiadomości, tylko bez imienia i z 30-dniową retencją.
+
+## Reset tablic wyników (krok 202)
+
+`CF_ACCOUNT_ID=<konto> worker/scripts/reset-scores.sh` zlicza wiersze `scores`, `arena_scores` i `coop_scores` (próba na sucho); z `--apply [--backup-dir katalog]` najpierw zapisuje kopię (JSON + `przywroc-<data>.sql`), potem kasuje te trzy tabele i wypisuje liczby przed i po. Tabele `reports` i `contributors` zostają. Po resecie podbij wersję kluczy tablic w `HIGHSCORE_BOARDS` (`config/lootConfig.ts`), żeby przeglądarki graczy nie przywracały starych wyników.

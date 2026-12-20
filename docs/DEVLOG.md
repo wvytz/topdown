@@ -6867,7 +6867,7 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Czeka na ocenę:** tempo (3,0 → 1,75 s) i czas narastania, szerokość okna przy ścianie, czytelność czerwonych pasów w ciemnych piętrach, wygląd belki (rysowana w kodzie), hak kosy, wymiana płytek wstrzymania (2 s) w co-opie, czy 3 pasy wystarczą.
 
-## Krok 201 — Czarodziejka po przejściu gry: słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
+## Krok 201b — Czarodziejka po przejściu gry (numer 201 dzielony z wpisem „Tablica wyników”; kolejność scalenia: Tablica 201, reset 202, Czarodziejka 201b): słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
 
 **Skąd:** właściciel (20.12.2026) przeszedł grę Czarodziejką (7 pięter, 886 zł, 22 przedmioty, 2 przemiany): „wydaje się zbyt silna, a jej superumiejętność jest bardzo niewidoczna i brakuje jej impactu”. Rdzeń klasy (ciągły promień + chód ze spowolnieniem) zostaje bez zmian (decyzja z kroku 180).
 
@@ -6905,6 +6905,18 @@ Bot-partner tego nie pokazuje (nie trzyma PPM jak człowiek): na piętrze 3 z ze
 **Weryfikacja w grze (Chromium, kroki 16 ms):** `?hero=sorceress&floor=3&seed=7&boss=1` — R: rozbieg, błysk, 3 pierścienie, łuki Przeciążenia, promień z otoczką; bez błędów w konsoli.
 
 **Czeka na ocenę:** czy 75–80% barbarzyńcy w pojedynkę to dobra półka (nie za mało w nawale?), długość rozbiegu 0,45 s, siła 170 + Przeciążenie, czytelność błysku i pierścieni na jasnej posadzce (ruiny) i w ciemnych piętrach, czy Przeciążenie powinno też dawać szybszy chód.
+
+## Krok 201 — Tablica wyników: kolejka nie blokuje się na odrzuconym wpisie; bezpiecznik kart uśpionych w raportach awarii (laboratorium; numer 201, bo 200 to PR #138) `#uwagi-testera` `#tablica-wynikow` `#diagnostyka`
+
+**Skąd:** uwaga testera bulermiszcz z 2.11 („tablica highscore nie dodaje nowych wyników, cały czas są te same”) i zestawienie testerów z 16.12: crashe w skrzynce to głównie karty w tle (Android Firefox), czyli fałszywe alarmy wykrywacza „sesja urwana”. Właściciel 20.12: „zbadaj sprawę tablicy wyników i dodaj bezpiecznik dla uśpionych kart”.
+
+**Śledztwo (tablica):** worker i baza działają — tabela `scores` ma 55 wpisów, ostatni z 7.12, odczyt `GET /scores` jest `no-store`, limit 50 wpisów, serwer przyjmuje poprawne wyniki. W bazie nie ma żadnego wyniku bulermiszcza z 2.11 (jego wpisy: 17.10, 7.11, 13.11), więc albo grał w tym czasie bez zapisu, albo wynik nie doszedł. Dwie przyczyny w kodzie:
+- **Projekt ekranu (najpewniejsze):** ekran startowy pokazuje tylko top 3 oraz *najlepszy* własny wynik. Run z piętra 1 (złoto 0–300) nigdy nie wejdzie do top 3 i nie zmienia „najlepszego własnego” (u niego 855, miejsce 6), więc lista wygląda zawsze tak samo. Nowe wyniki widać tylko na ekranie śmierci. **Propozycja, nie wdrożona (zmiana wyglądu menu):** dopisać do sekcji wiersz „Ostatni: N zł · piętro P · miejsce M”.
+- **Błąd (naprawiony):** kolejka niewysłanych wyników (`SharedHighscores.flushOutbox`) przy KAŻDYM błędzie przerywała wysyłkę. Wpis odrzucony na stałe przez workera (400 „invalid entry” — np. zegar komputera przesunięty o >24 h, zły bohater; 403 — zły origin) zostawał na czele kolejki na zawsze i blokował wszystkie późniejsze wyniki. Teraz odmowa 4xx (poza 408/429) wyrzuca wpis z kolejki i wysyłka idzie dalej; błędy tymczasowe (sieć, 429, 503, 5xx) nadal zatrzymują kolejkę do następnej próby. Wyrzucenie zapisuje zdarzenie `score-rejected` w dzienniku (F9). Czy to dotknęło bulermiszcza — nie da się stwierdzić (kolejka jest w jego przeglądarce).
+
+**Bezpiecznik kart uśpionych:** przeglądarki usypiają i zwalniają ukryte karty bez `pagehide`, więc następny start widział „sesję urwaną” i (za zgodą) wysyłał raport `crash`. Teraz: (1) dziennik zapamiętuje, czy karta była ukryta w chwili ostatniego zapisu (`DiagSession.hidden`, ustawiane z `visibilitychange`); urwana sesja z `hidden` to zdarzenie informacyjne `previous-session-ended-in-background`, bez pytania o zgodę i bez wysyłki, a `abnormalPrev` w raporcie jej nie liczy (`endedInBackground`, `endedAbnormally`); (2) utrata WebGL na ukrytej karcie to `webgl-context-lost-hidden` (ostrzeżenie, nie krytyczne); (3) `webglcontextrestored` anuluje oczekujące zgłoszenie z utraty WebGL (`AutoReportPolicy.onRecovered`). Prawdziwe błędy JS i awarie widocznej karty działają jak dotąd.
+
+**Testy:** `sharedHighscores.test.ts` (400 nie blokuje kolejki, 429/503 zatrzymują, `permanent`), `remoteScores.test.ts` (kod HTTP w błędzie), `autoReport.test.ts` (karta uśpiona w tle, anulowanie po przywróceniu WebGL), `diagnostics.test.ts` (`endedInBackground`, stary zapis bez pola).
 
 ## Znane ograniczenia i backlog
 
@@ -7126,3 +7138,13 @@ Dawny backlog bez zmian, do wyszukiwania historii decyzji i ocen. Aktualne listy
 **Trzy wersje zasadzki (krok 183)** `#zasadzka` `#zaduch`: czekają na ocenę — tempo kaskady (1,4 s), siła wzmocnień bossa i nagroda za Uciekiniera, czy splątanie (−40%) i strzały w mroku są czytelne, wygląd Zaducha. Pomysł na później: dać szansę złapania uciekiniera (trafienie w locie) — na `upgrade-fable` krok U8f (dotyk w locie).
 
 **Pożeracz jako kula z ciał (krok 184)** `#grzybowy-pozeracz`: czeka na ocenę — wygląd kuli, tempo szarpanego chodu, częstotliwość chwytu i leczenie z ugryzienia.
+
+## Krok 202 — Reset tablic wyników (laboratorium; po przejściu gry Czarodziejką `#ocena`) `#decyzja` `#tablica-wynikow`
+
+Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testów, więc tablice zerujemy. Balans Czarodziejki to osobny wątek.
+
+- **Wspólne tablice (D1 `tower-crawler-scores`):** skasowane `scores` (56 → 0), `arena_scores` (17 → 0), `coop_scores` (1 → 0); `reports` (6) i `contributors` nietknięte. Kopia przed skasowaniem: JSON z każdej tablicy i `przywroc-2026-12-20.sql` w `/mnt/project-files/backup-wynikow/` (przywrócenie: `npx wrangler d1 execute tower-crawler-scores --remote --file=przywroc-2026-12-20.sql`).
+- **Powtarzalny sposób:** `worker/scripts/reset-scores.sh` — bez `--apply` tylko zlicza; z `--apply` robi kopię, sprawdza zgodność liczby wierszy kopii z bazą, kasuje trzy tablice i wypisuje liczby przed/po.
+- **Przeglądarki graczy:** klucze magazynu tablic v1 → v2 (`HIGHSCORE_BOARDS`: rekordy lokalne, kolejka niewysłanych wyników, zapamiętane miejsce w menu). Bez tego lokalne rekordy wróciłyby na ekran startowy i stara kolejka wysłałaby stare wyniki na czystą tablicę (na PC i w telefonie, `.mobile`). Gra kasuje klucze v1 przy tworzeniu tablic (`purgeLegacyHighscores`, `HIGHSCORE_LEGACY_KEYS`). Kolejny reset: podbić `v2` → `v3`, dopisać v2 do kluczy zastarzałych.
+- **Uwaga do wdrożenia:** dopóki gracze mają starą wersję gry, ich kolejka (v1) może wysłać stare wyniki po resecie; po wdrożeniu tej zmiany warto jeszcze raz uruchomić skrypt (kopia + skasowanie są idempotentne).
+- **Testy:** `tests/persistence/highscoreBoards.test.ts` (klucze v2 różne od v1, kasowanie starych razem z `.mobile`, bez rzucania); istniejące testy biorą klucze z konfiguracji. Pełny `vitest` 3397 zielonych, `tsc` czysty.
