@@ -6867,6 +6867,18 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Czeka na ocenę:** tempo (3,0 → 1,75 s) i czas narastania, szerokość okna przy ścianie, czytelność czerwonych pasów w ciemnych piętrach, wygląd belki (rysowana w kodzie), hak kosy, wymiana płytek wstrzymania (2 s) w co-opie, czy 3 pasy wystarczą.
 
+## Krok 201 — Tablica wyników: kolejka nie blokuje się na odrzuconym wpisie; bezpiecznik kart uśpionych w raportach awarii (laboratorium; numer 201, bo 200 to PR #138) `#uwagi-testera` `#tablica-wynikow` `#diagnostyka`
+
+**Skąd:** uwaga testera bulermiszcz z 2.11 („tablica highscore nie dodaje nowych wyników, cały czas są te same”) i zestawienie testerów z 16.12: crashe w skrzynce to głównie karty w tle (Android Firefox), czyli fałszywe alarmy wykrywacza „sesja urwana”. Właściciel 20.12: „zbadaj sprawę tablicy wyników i dodaj bezpiecznik dla uśpionych kart”.
+
+**Śledztwo (tablica):** worker i baza działają — tabela `scores` ma 55 wpisów, ostatni z 7.12, odczyt `GET /scores` jest `no-store`, limit 50 wpisów, serwer przyjmuje poprawne wyniki. W bazie nie ma żadnego wyniku bulermiszcza z 2.11 (jego wpisy: 17.10, 7.11, 13.11), więc albo grał w tym czasie bez zapisu, albo wynik nie doszedł. Dwie przyczyny w kodzie:
+- **Projekt ekranu (najpewniejsze):** ekran startowy pokazuje tylko top 3 oraz *najlepszy* własny wynik. Run z piętra 1 (złoto 0–300) nigdy nie wejdzie do top 3 i nie zmienia „najlepszego własnego” (u niego 855, miejsce 6), więc lista wygląda zawsze tak samo. Nowe wyniki widać tylko na ekranie śmierci. **Propozycja, nie wdrożona (zmiana wyglądu menu):** dopisać do sekcji wiersz „Ostatni: N zł · piętro P · miejsce M”.
+- **Błąd (naprawiony):** kolejka niewysłanych wyników (`SharedHighscores.flushOutbox`) przy KAŻDYM błędzie przerywała wysyłkę. Wpis odrzucony na stałe przez workera (400 „invalid entry” — np. zegar komputera przesunięty o >24 h, zły bohater; 403 — zły origin) zostawał na czele kolejki na zawsze i blokował wszystkie późniejsze wyniki. Teraz odmowa 4xx (poza 408/429) wyrzuca wpis z kolejki i wysyłka idzie dalej; błędy tymczasowe (sieć, 429, 503, 5xx) nadal zatrzymują kolejkę do następnej próby. Wyrzucenie zapisuje zdarzenie `score-rejected` w dzienniku (F9). Czy to dotknęło bulermiszcza — nie da się stwierdzić (kolejka jest w jego przeglądarce).
+
+**Bezpiecznik kart uśpionych:** przeglądarki usypiają i zwalniają ukryte karty bez `pagehide`, więc następny start widział „sesję urwaną” i (za zgodą) wysyłał raport `crash`. Teraz: (1) dziennik zapamiętuje, czy karta była ukryta w chwili ostatniego zapisu (`DiagSession.hidden`, ustawiane z `visibilitychange`); urwana sesja z `hidden` to zdarzenie informacyjne `previous-session-ended-in-background`, bez pytania o zgodę i bez wysyłki, a `abnormalPrev` w raporcie jej nie liczy (`endedInBackground`, `endedAbnormally`); (2) utrata WebGL na ukrytej karcie to `webgl-context-lost-hidden` (ostrzeżenie, nie krytyczne); (3) `webglcontextrestored` anuluje oczekujące zgłoszenie z utraty WebGL (`AutoReportPolicy.onRecovered`). Prawdziwe błędy JS i awarie widocznej karty działają jak dotąd.
+
+**Testy:** `sharedHighscores.test.ts` (400 nie blokuje kolejki, 429/503 zatrzymują, `permanent`), `remoteScores.test.ts` (kod HTTP w błędzie), `autoReport.test.ts` (karta uśpiona w tle, anulowanie po przywróceniu WebGL), `diagnostics.test.ts` (`endedInBackground`, stary zapis bez pola).
+
 ## Znane ograniczenia i backlog
 
 Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w „Archiwum backlogu” na końcu pliku.

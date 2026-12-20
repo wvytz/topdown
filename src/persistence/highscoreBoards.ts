@@ -6,6 +6,7 @@ import { HighscoreStorage } from '@/persistence/HighscoreStorage';
 import { SharedHighscores } from '@/persistence/SharedHighscores';
 import { createRemoteScoreSource } from '@/persistence/remoteScores';
 import { currentPlatform } from '@/core/platform';
+import { diag } from '@/diagnostics/DiagnosticsHub';
 
 /**
  * Wersja mobilna (krok 96) ma własne, tylko lokalne tablice: automatyczne celowanie na dotyku ułatwia grę,
@@ -40,6 +41,7 @@ export function createBoardHighscores(board: HighscoreBoardId): SharedHighscores
       maxOutbox: HIGHSCORE_CONFIG.maxOutbox,
       outboxKey,
       compare,
+      onRejected: (entry, status) => diag.note('score-rejected', { board, status, score: entry.score, floor: entry.floor }, 'warn', 'Worker odrzucił wynik na stałe'),
     },
   );
 }

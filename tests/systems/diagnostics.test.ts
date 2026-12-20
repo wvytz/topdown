@@ -3,7 +3,7 @@ import { DIAGNOSTICS } from '@/config/diagnosticsConfig';
 import { DiagnosticStorage } from '@/persistence/DiagnosticStorage';
 import { DiagnosticsHub } from '@/diagnostics/DiagnosticsHub';
 import type { DiagSession } from '@/systems/Diagnostics';
-import { DiagnosticLog, FrameMonitor, describeError, endedAbnormally, formatReport, parseSessions, sanityIssues, trimSessions } from '@/systems/Diagnostics';
+import { DiagnosticLog, FrameMonitor, describeError, endedAbnormally, endedInBackground, formatReport, parseSessions, sanityIssues, trimSessions } from '@/systems/Diagnostics';
 
 const makeLog = () => new DiagnosticLog('s1', 1000, { ua: 'test' });
 
@@ -59,6 +59,22 @@ describe('dziennik diagnostyczny (krok 55)', () => {
     log.markCleanEnd();
     expect(endedAbnormally(log.snapshot())).toBe(false);
     expect(endedAbnormally(null)).toBe(false);
+  });
+
+  it('sesja urwana w tle (karta uśpiona) to nie awaria — osobny rozpoznawacz', () => {
+    const log = makeLog();
+    log.setHidden(true);
+    expect(endedAbnormally(log.snapshot())).toBe(false);
+    expect(endedInBackground(log.snapshot())).toBe(true);
+    log.setHidden(false);
+    expect(endedInBackground(log.snapshot())).toBe(false);
+    expect(endedAbnormally(log.snapshot())).toBe(true);
+    log.setHidden(true);
+    log.markCleanEnd();
+    expect(endedInBackground(log.snapshot())).toBe(false);
+    // Stary zapis bez pola `hidden` liczy się jak widoczna karta.
+    const { hidden: _h, ...legacy } = makeLog().snapshot();
+    expect(endedAbnormally(legacy)).toBe(true);
   });
 
   it('trimSessions: ostatnie sesje i twardy limit rozmiaru; parseSessions znosi uszkodzony zapis', () => {
