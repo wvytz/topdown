@@ -7346,3 +7346,17 @@ Wir to teraz 5–7 użyć na walkę, a bot trafiony zostaje średnio 1,3–1,75 
 **Testy:** `tests/ai/BroomSpin.test.ts` (10: strefy, okno na reakcję i dystans ucieczki, kontratak, wściekłość, ruch ramienia, skalowanie piętra, animacje w arkuszu, wzór bez wiru, mózg bossa naprawdę go losuje). `npm run build` zielony. **Weryfikacja w przeglądarce** (Chromium, `?hero=barbarian&seed=1&floor=6&boss=1`, gra zatrzymana i krokowana): zrzuty telegrafu, zakrętu, obu uderzeń i końca wiru w `screens/krok213-wir-miotly/`; 0 błędów w konsoli.
 
 **Czeka na ocenę** `#ocena`: czy 15/18 obrażeń i telegraf 0,95 s są dobre (zbyt miękkie/zbyt twarde), czy sprzątaczki mają kręcić się tak samo często (wir to 1 z 3–4 ataków ze wzoru), czy ramię miotły ma być widoczniejsze. Nie sprawdzano ręcznie co-opu ani telefonu (wir używa zwykłych stref, więc działa u każdego bohatera).
+
+## Krok 214 (laboratorium, gałąź `lab`): upgrade wizualny bossów, paczka 1 — Król Szlamu, pajęczy duet, Pożeracz `#bossowie` `#ocena`
+
+**Skąd:** Wicio oddał stery („zrób super wizualny upgrade wszystkich bossów”). Zasada paczki: bez zmian mechaniki, hitboxów i projektów postaci — tylko oprawa; kolejne paczki dołożą pozostałych bossów (Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma).
+
+**Zrobione (nowa warstwa, bez ruszania arkuszy — arkusze Matki Pająków nietknięte):**
+- `config/bossFxConfig.ts` — motyw każdego bossa (barwy, kształt i tempo cząstek aury, poświata, wejście, śmierć) i wspólne liczby kształtu `BOSS_FX_SHAPE`; wpis bossa bez motywu = brak oprawy.
+- `effects/BossStageFx.ts` — oprawa jednego bossa: **aura** (kwadraciki albo bąble 5×5 unoszą się/opadają wokół ciała, we wściekłości dochodzi druga warstwa w czerwieniach i poświata przyspiesza), **poświata na posadzce** (ADD, pasma z pikseli, pulsuje; tint czerwieni we wściekłości), **wejście** (pierścień pyłu rozchodzi się po posadzce + lekkie drżenie, raz przy pierwszym przebudzeniu), **śmierć** (dwa pierścienie odłamków w barwach bossa, deszcz odłamków z łukiem opadania, krótki błysk ADD w miejscu bossa zamiast zalewania ekranu). Cząstki skalują się z jakością (`screenFx.particles`) i szanują „mniej błysków”.
+- Podpięcie w `combat/BossFight.ts` (cztery miejsca: utworzenie, `update`, `defeat`, `clearFight`). Śmierć w locie przenosi zwłoki na miejsce lądowania — oprawa śmierci wybucha tam, gdzie leży boss. Wyłącznik do porównań: `?bossFx=0`.
+- Motywy paczki 1: Król Szlamu (fioletowe bąble, fiolet), Matka Pająków (zielone zarodniki i jedwab), Król Pająków (fioletowo-zielone zarodniki), Grzybowy Pożeracz (blade zarodniki opadające jak śnieg).
+- Zrzuty przed/po: `screens/krok214-bossowie/`.
+
+**Testy:** logika bez zmian; `npm run build` zielony; w przeglądarce (Chromium) piętra 1–3 z `?boss=1`: wejście, aura, wściekłość, śmierć — 0 błędów w konsoli.
+**Uwaga zastana:** `deathBurst` (płaska tarcza) przy śmierci w locie ląduje na starej pozycji, zwłoki i nowa oprawa — na miejscu lądowania; nie ruszane.
