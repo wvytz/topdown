@@ -15,7 +15,7 @@ export interface RewardTheme {
   readonly light: number;
   /** Ciemny odcień akcentu (wewnętrzna ramka, cień pod ikoną). */
   readonly dark: number;
-  /** Tło karty. */
+  /** Tło karty: bardzo ciemne, z lekkim odcieniem rzadkości — kolor jest motywem przewodnim (obwódki, klejnoty, nagłówek), nie wypełnieniem. */
   readonly fill: number;
   /** Poświata za ikoną i cząstki. */
   readonly glow: number;
@@ -27,8 +27,6 @@ export interface RewardTheme {
   readonly footerText: string;
   /** Ozdoby: 0 — brak, 1 — nity i narożniki, 2 — dodatkowo druga ramka, klejnoty i ruchome iskry. */
   readonly richness: 0 | 1 | 2;
-  /** Czy po karcie przebiega błysk. */
-  readonly shine: boolean;
 }
 
 export const REWARD_THEMES: Record<RewardRarity, RewardTheme> = {
@@ -37,70 +35,65 @@ export const REWARD_THEMES: Record<RewardRarity, RewardTheme> = {
     accent: 0xa0a0b8,
     light: 0xd8d8ea,
     dark: 0x585870,
-    fill: 0x1a1a24,
+    fill: 0x101016,
     glow: 0x8890b8,
     title: '#f1e2a9',
     subtitle: '#b8ab90',
     footer: '#b8ab90',
     footerText: 'przedmiot bazowy',
     richness: 0,
-    shine: false,
   },
   effect: {
     ribbon: null,
     accent: 0xd0a040,
     light: 0xf5d98a,
     dark: 0x7a5c20,
-    fill: 0x221c12,
+    fill: 0x14110b,
     glow: 0xd0a040,
     title: '#f1e2a9',
     subtitle: '#d0b078',
     footer: '#e0b24c',
     footerText: '★ efekt broni',
     richness: 1,
-    shine: false,
   },
   development: {
     ribbon: 'KARTA ROZWOJU',
     accent: 0x8affa0,
     light: 0xd0ffd8,
     dark: 0x3a8a50,
-    fill: 0x14241a,
+    fill: 0x0b130e,
     glow: 0x6ae08a,
     title: '#e4ffe8',
     subtitle: '#9be08a',
     footer: '#9be08a',
     footerText: '▲ rozwija twój przedmiot',
     richness: 1,
-    shine: false,
   },
   evolution: {
     ribbon: 'PRZEMIANA',
     accent: 0xf5c542,
     light: 0xfff0b0,
     dark: 0x9a7424,
-    fill: 0x2a2414,
+    fill: 0x15120a,
     glow: 0xf5c542,
     title: '#ffe48a',
     subtitle: '#f5c542',
     footer: '#f5c542',
     footerText: '★ efekt broni',
     richness: 2,
-    shine: true,
   },
   relic: {
     ribbon: 'RELIKWIA',
     accent: 0xc8304a,
     light: 0xff8aa0,
     dark: 0x6a1426,
-    fill: 0x2a1418,
+    fill: 0x170b10,
     glow: 0xff4a68,
     title: '#ffd0d8',
     subtitle: '#ff8aa0',
     footer: '#ff8aa0',
     footerText: '◆ relikwia bossa',
     richness: 2,
-    shine: true,
   },
 };
 
@@ -124,6 +117,8 @@ export const REWARD_SCREEN = {
     gap: 5,
     pipsHeight: 14,
     footerHeight: 22,
+    /** Ile pyłków (pojedynczych pikseli) rozsypanych po tle karty. */
+    dust: 70,
     /** Ile px wyżej niż w spoczynku unosi się karta pod myszą / padem. */
     hoverLift: 5,
     /** Szerokość łamania opisu (karta minus marginesy). */
@@ -148,8 +143,6 @@ export const REWARD_SCREEN = {
   rays: { alpha: 0.075, degPerSec: 2.2, scale: 6, count: 14 },
   /** Cząstki: iskry z dołu ekranu i ozdobne mignięcia przy ikonach. */
   particles: { emberEveryMs: 95, emberLifeMs: [4500, 7500] as const, twinkleEveryMs: 340, glowPulseMs: 1500 },
-  /** Błysk przebiegający po karcie przemiany i relikwii: co ile ms, ile trwa, szerokość pasa. */
-  shine: { everyMs: 3400, sweepMs: 750, bandWidth: 26, alpha: 0.14 },
   /** Barwy akcentu nagłówka i tła. */
   heading: { text: '#ffe48a', gold: 0xf5c542, goldDark: 0x9a7424, plate: 0x0b0a10, plateAlpha: 0.88 },
 } as const;

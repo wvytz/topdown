@@ -122,6 +122,60 @@ export function drawPlate(g: Phaser.GameObjects.Graphics, cx: number, y: number,
 
 export interface CardFrameOptions {
   readonly hover: boolean;
+  /** Ziarno rozsypania pyłków — to samo dla tej samej karty, żeby tło nie „iskrzyło” przy odświeżaniu. */
+  readonly seed: number;
+}
+
+/** Prosty generator liczb z ziarna (wyłącznie do wyglądu tła, nie do zasad gry). */
+function seededRandom(seed: number): () => number {
+  let a = seed >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Mroczne tło wnętrza karty: ciemnienie ku dołowi, winieta przy krawędziach, mgiełka i runiczny pierścień za ikoną
+ * w barwie rzadkości oraz rozsypany pył. Barwa jest tu tylko tchnieniem — tekst leży na prawie czarnym polu.
+ */
+export function drawCardBackdrop(g: Phaser.GameObjects.Graphics, left: number, top: number, w: number, h: number, theme: RewardTheme, seed: number): void {
+  const iconX = left + w / 2;
+  const iconY = top + REWARD_SCREEN.card.iconCenterY;
+  // Ciemnienie ku dołowi: pasy co 8 px, od 0 do 0,4.
+  for (let y = 0; y < h - 4; y += 8) g.fillStyle(0x000000, 0.4 * (y / h)).fillRect(left + 2, top + 2 + y, w - 4, 8);
+  // Mgiełka za ikoną.
+  for (const [radius, alpha] of [[54, 0.025], [44, 0.03], [34, 0.035]] as const) {
+    g.fillStyle(theme.glow, alpha);
+    pixelDisc(g, iconX, iconY, radius);
+  }
+  // Runiczny pierścień: kropkowany zewnętrzny i cienki wewnętrzny.
+  const dots = 28;
+  for (let i = 0; i < dots; i++) {
+    const angle = (i / dots) * Math.PI * 2;
+    g.fillStyle(theme.dark, 0.7).fillRect(Math.round(iconX + Math.cos(angle) * 46) - 1, Math.round(iconY + Math.sin(angle) * 46), 2, 1);
+  }
+  for (let i = 0; i < 120; i++) {
+    const angle = (i / 120) * Math.PI * 2;
+    g.fillStyle(theme.dark, 0.28).fillRect(Math.round(iconX + Math.cos(angle) * 40), Math.round(iconY + Math.sin(angle) * 40), 1, 1);
+  }
+  // Pył: pojedyncze piksele, więcej przy dolnej połowie (jak kurz osiadający w krypcie).
+  const random = seededRandom(seed);
+  for (let i = 0; i < REWARD_SCREEN.card.dust; i++) {
+    const x = left + 4 + Math.floor(random() * (w - 8));
+    const y = top + 4 + Math.floor(Math.pow(random(), 0.8) * (h - 8));
+    g.fillStyle(random() < 0.3 ? theme.accent : 0x6a6a7a, 0.1 + random() * 0.14).fillRect(x, y, 1, 1);
+  }
+  // Winieta przy krawędziach wnętrza.
+  for (let i = 0; i < 6; i++) {
+    const a = 0.2 - i * 0.03;
+    g.fillStyle(0x000000, a);
+    g.fillRect(left + 2 + i, top + 2 + i, w - 4 - i * 2, 1).fillRect(left + 2 + i, top + h - 3 - i, w - 4 - i * 2, 1);
+    g.fillRect(left + 2 + i, top + 3 + i, 1, h - 6 - i * 2).fillRect(left + w - 3 - i, top + 3 + i, 1, h - 6 - i * 2);
+  }
 }
 
 /**
@@ -129,7 +183,7 @@ export interface CardFrameOptions {
  * 2 — dodatkowo druga linia, klejnoty w narożnikach i na bokach. Pod ikoną nic nie rysujemy (to robi scena).
  */
 export function drawCardFrame(g: Phaser.GameObjects.Graphics, left: number, top: number, w: number, h: number, theme: RewardTheme, options: CardFrameOptions): void {
-  const { hover } = options;
+  const { hover, seed } = options;
   const footerH = REWARD_SCREEN.card.footerHeight;
   // Poświata wokół karty pod myszą / padem.
   if (hover) {
@@ -137,13 +191,14 @@ export function drawCardFrame(g: Phaser.GameObjects.Graphics, left: number, top:
     g.fillStyle(theme.glow, 0.14).fillRect(left - 4, top + 4, 1, h - 8).fillRect(left + w + 3, top + 4, 1, h - 8).fillRect(left + 4, top - 4, w - 8, 1).fillRect(left + 4, top + h + 3, w - 8, 1);
   }
   drawFrame(g, left, top, w, h, {
-    fill: hover ? lighten(theme.fill, 0.07) : theme.fill,
+    fill: hover ? lighten(theme.fill, 0.06) : theme.fill,
     fillAlpha: 0.97,
     edge: hover ? theme.light : theme.accent,
     rivets: theme.richness > 0 || hover ? theme.accent : UI_PALETTE.edge,
   });
-  // Górna poświata: pasy coraz słabsze ku dołowi (jak dither, ale gładko — tło i tak jest ciemne).
-  for (let i = 0; i < 6; i++) g.fillStyle(theme.accent, 0.11 - i * 0.017).fillRect(left + 2, top + 3 + i * 4, w - 4, 4);
+  drawCardBackdrop(g, left, top, w, h, theme, seed);
+  // Cienka poświata pod górną krawędzią — jedyne „wypełnienie” kolorem, resztę niesie ramka.
+  for (let i = 0; i < 4; i++) g.fillStyle(theme.accent, 0.07 - i * 0.017).fillRect(left + 2, top + 3 + i * 3, w - 4, 3);
   // Stopka: ciemniejszy pas z linią u góry.
   g.fillStyle(0x000000, 0.34).fillRect(left + 2, top + h - footerH - 2, w - 4, footerH);
   g.fillStyle(theme.dark, 0.9).fillRect(left + 2, top + h - footerH - 3, w - 4, 1);
@@ -197,30 +252,6 @@ export function drawRibbon(g: Phaser.GameObjects.Graphics, cx: number, top: numb
   drawFrame(g, x, y, w, h, { fill: 0x0b0a12, fillAlpha: 1, edge: theme.accent, bevel: null, rivets: theme.light });
   g.fillStyle(theme.accent, 0.22).fillRect(x + 3, y + 3, w - 6, 3);
   g.fillStyle(theme.dark, 1).fillRect(x + 3, y + h - 4, w - 6, 1);
-}
-
-/**
- * Błysk po karcie: pochylony pas przesuwający się z lewej na prawą, narysowany jako 2-pikselowe wiersze
- * przycięte do wnętrza karty. `progress` 0..1.
- */
-export function drawShine(g: Phaser.GameObjects.Graphics, left: number, top: number, w: number, h: number, progress: number, color: number): void {
-  const { bandWidth, alpha } = REWARD_SCREEN.shine;
-  const slope = 0.6;
-  const innerLeft = left + 3;
-  const innerRight = left + w - 3;
-  const travel = w + bandWidth + h * slope;
-  const start = left - bandWidth - h * slope + progress * travel;
-  for (let y = 4; y < h - 4; y += 2) {
-    const xs = start + (h - y) * slope;
-    for (const [from, to, a] of [
-      [xs, xs + bandWidth, alpha * 0.6],
-      [xs + bandWidth * 0.3, xs + bandWidth * 0.7, alpha],
-    ] as const) {
-      const a0 = Math.max(innerLeft, Math.round(from));
-      const b0 = Math.min(innerRight, Math.round(to));
-      if (b0 > a0) g.fillStyle(color, a).fillRect(a0, top + y, b0 - a0, 2);
-    }
-  }
 }
 
 /** Płytka nagłówka „BOSS POKONANY”: sześciokątna tabliczka z podwójną złotą linią u góry i u dołu. */
