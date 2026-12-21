@@ -184,6 +184,8 @@ import { FEEDBACK_CONFIG } from '@/config/feedbackConfig';
 import { feedbackUi } from '@/diagnostics/FeedbackBox';
 import type { FloorModifierDefinition, FloorModifierEffects } from '@/core/floorModifierTypes';
 import { FLOOR_MODIFIER_CONFIG, FLOOR_MODIFIER_POOL } from '@/config/floorModifierConfig';
+import { UNDERWATER_CONFIG } from '@/config/underwaterConfig';
+import type { DiveResult, DiveSceneData } from '@/core/underwaterTypes';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import { drawBurstRing } from '@/effects/EvolutionEffects';
 import { HeroCombat, heroLoadout } from '@/combat/HeroCombat';
@@ -419,6 +421,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private pendulums: PendulumSite | null = null;
   private trialRoomId: number | null = null;
   private trialKind: DeadlyTrialKind | null = null;
+  /** Zatopiona cysterna (krok 218): ekipa jest pod wodą, ta scena śpi. `diveMark` — chwila zejścia (do wycięcia z osi czasu). */
+  private diving = false;
+  private diveMark = 0;
   private arenaGates!: ArenaGates;
   /** Krok 99: cofa gracza przepchniętego przez mur lub kratę (i poza zamkniętą arenę). */
   private containment = new Map<Player, PlayerContainment>();
@@ -485,6 +490,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.memory = null;
     this.lightTrial = null;
     this.flood = null;
+    this.diving = false;
     this.pendulums = null;
     this.trialRoomId = null;
     this.trialKind = null;
@@ -675,6 +681,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.cameras.main.fadeIn(250, 0, 0, 0);
     this.setupDiagnostics();
     this.setupAudio();
+    // `?flooded=1` (krok 218): test Zatopionej cysterny bez próby wody.
+    if (parseStartOverrides(window.location.search).flooded && !this.bossRush) this.time.delayedCall(900, () => this.diveUnderwater());
     // Autozapis „Kontynuuj” (krok 91): stan z wejścia na piętro; po śmierci znika.
     // Arena bossów to od razu walka (krok 121) — stary autozapis z poprzedniej areny też znika.
     if (this.checkpoint) {
@@ -1476,7 +1484,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       onPlayerHit: () => this.effects.playerHit(),
     };
     if (this.trialKind === DeadlyTrialKind.Flood) {
-      this.flood = new FloodSite({ ...common, isBot: (hero: Player) => this.botPartner && hero === this.partner, config: FLOOD_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, FLOOD_SEED_SALT)) });
+      this.flood = new FloodSite({ ...common, isBot: (hero: Player) => this.botPartner && hero === this.partner, config: FLOOD_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, FLOOD_SEED_SALT)), onSink: () => this.diveUnderwater() });
       return;
     }
     if (this.trialKind === DeadlyTrialKind.Pendulums) {
@@ -2302,6 +2310,67 @@ export class GameScene extends Phaser.Scene implements HudSource {
       .setOrigin(0.5, 1)
       .setDepth(RENDER_DEPTH.worldText)
       .setVisible(false);
+  }
+
+  /**
+   * Zatopiona cysterna (krok 218): po porażce w próbie wody ekipa spada pod wodę. Ta scena zasypia (stan piętra zostaje
+   * nietknięty, jej czas gry jest wycinany po powrocie), a scena podwodna zwraca wynik w `surfaceFromDive`.
+   */
+  private diveUnderwater(): void {
+    if (this.diving || this.isTransitioning || this.deathHandled || !UNDERWATER_CONFIG.enabled) return;
+    this.diving = true;
+    const cam = this.cameras.main;
+    cam.fadeOut(450, 0, 20, 30);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      const clock = this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined;
+      this.diveMark = clock?.mark() ?? 0;
+      const living = this.party.members;
+      const data: DiveSceneData = {
+        runSeed: this.runSeed,
+        floorNumber: this.floorNumber,
+        heroes: living.map((hero) => ({ hero: this.heroIdOf(hero), items: this.itemsOf(hero), hp: Math.max(1, hero.health.value) })),
+        devices: this.coop ? this.coop.devices : null,
+        botPartner: this.botPartner,
+        baseHud: () => this.getHudData(),
+        onSurface: (result) => this.surfaceFromDive(result),
+      };
+      diag.note('dive-from-floor', { floor: this.floorNumber, heroes: living.length });
+      this.scene.sleep();
+      this.scene.launch(SceneKey.Underwater, data);
+    });
+  }
+
+  /** Powrót z cysterny: scena piętra się budzi dokładnie taka, jaką ją zostawiono; zmieniają się tylko HP, złoto i miejsce ekipy. */
+  private surfaceFromDive(result: DiveResult): void {
+    if (!this.diving) return;
+    this.scene.stop(SceneKey.Underwater);
+    (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
+    this.scene.wake();
+    (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
+    this.input.keyboard?.resetKeys();
+    this.diving = false;
+    const now = this.time.now;
+    const cam = this.cameras.main;
+    cam.resetFX();
+    cam.fadeIn(600, 0, 20, 30);
+    // HP z cysterny (utonięcie zabiera, leczenia pod wodą nie ma); poległy pod wodą wraca jako powalony.
+    this.party.members.forEach((hero, i) => {
+      const hp = result.hp[i];
+      if (hp === undefined) return;
+      const lost = hero.health.value - hp;
+      if (lost > 0 || hp <= 0) hero.applyTrialPenalty(Math.max(lost, hp <= 0 ? hero.health.value : 0), now);
+      hero.setVelocity(0, 0);
+    });
+    this.run.addGold(result.gold);
+    // Wynurzenie: w środku osuszonej komnaty (albo przy starcie piętra, gdy zeszliśmy testem `?flooded=1`).
+    const at = this.flood?.rescue() ?? DungeonView.tileToWorldCenter(this.dungeon.playerSpawn);
+    if (!this.flood) {
+      this.party.members.forEach((hero, i) => (hero.body as Phaser.Physics.Arcade.Body).reset(at.x + i * 20, at.y));
+    }
+    this.leashFrom = null;
+    sound.play(SoundCue.Splash, at);
+    diag.note('dive-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
+    if (result.outcome === 'defeat' && !this.party.isDown) this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
   }
 
   private goToNextFloor(): void {

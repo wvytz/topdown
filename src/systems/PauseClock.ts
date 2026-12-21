@@ -19,6 +19,19 @@ export class PauseClock {
     return (this.pausedAt ?? raw) - this.offset;
   }
 
+  /** Znacznik chwili (surowy czas ostatniej klatki) — początek wstawki, którą `skipSince` wytnie z osi czasu gry. */
+  mark(): number {
+    return this.lastRaw;
+  }
+
+  /**
+   * Wycina z osi czasu gry wszystko, co działo się od `mark` (krok 218: scena piętra śpi, gdy bohaterowie są pod wodą —
+   * po wybudzeniu żaden czas odnowienia ani zamach nie powinien „wygasnąć”). Scena podwodna biegnie w tym czasie normalnie.
+   */
+  skipSince(mark: number): void {
+    this.offset += Math.max(0, this.lastRaw - mark);
+  }
+
   /** Zamraża czas od ostatnio widzianej klatki. */
   begin(): void {
     if (this.pausedAt === null) this.pausedAt = this.lastRaw;

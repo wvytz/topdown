@@ -17,6 +17,7 @@ import { GameScene } from '@/scenes/GameScene';
 import { HeroSelectScene } from '@/scenes/HeroSelectScene';
 import { CoopSelectScene } from '@/scenes/CoopSelectScene';
 import { DashTestScene } from '@/scenes/DashTestScene';
+import { UnderwaterScene } from '@/scenes/UnderwaterScene';
 import { HudScene } from '@/scenes/HudScene';
 import { MenuScene } from '@/scenes/MenuScene';
 import { PauseScene } from '@/scenes/PauseScene';
@@ -88,7 +89,7 @@ export function startGame(options: GameStartOptions): Phaser.Game {
       },
     },
     // SplashScene startuje pierwsza i sama uruchamia BootScene (ładowanie pod ekranem startowym), potem menu (krok 91).
-    scene: [SplashScene, BootScene, MenuScene, HeroSelectScene, CoopSelectScene, GameScene, DashTestScene, HudScene, RewardScene, PauseScene, ...(options.extraScenes ?? [])],
+    scene: [SplashScene, BootScene, MenuScene, HeroSelectScene, CoopSelectScene, GameScene, DashTestScene, UnderwaterScene, HudScene, RewardScene, PauseScene, ...(options.extraScenes ?? [])],
   };
 
   const game = new Phaser.Game(config);

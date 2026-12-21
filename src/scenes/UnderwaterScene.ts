@@ -1,0 +1,535 @@
+import Phaser from 'phaser';
+import { SoundCue, sound } from '@/audio/SoundBoard';
+import { heroLoadout } from '@/combat/HeroCombat';
+import { biomeForFloor } from '@/config/biomeConfig';
+import { CAMERA_CONFIG, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE, getDungeonConfigForFloor } from '@/config/gameConfig';
+import { HERO_DEFINITIONS } from '@/config/heroConfig';
+import { COOP_CONFIG } from '@/config/coopConfig';
+import { RENDER_DEPTH } from '@/config/renderLayers';
+import { MINIMAP_CONFIG } from '@/config/minimapConfig';
+import { UNDERWATER_CONFIG as C, UNDERWATER_VISUAL as V } from '@/config/underwaterConfig';
+import type { TilesetMeta } from '@/core/tilesetTypes';
+import { createRng, deriveSeed } from '@/core/random';
+import type { HudData, HudSource, MinimapHudData, Vector2 } from '@/core/types';
+import { SceneKey } from '@/core/types';
+import type { DiveSceneData, OxygenHud } from '@/core/underwaterTypes';
+import { diag } from '@/diagnostics/DiagnosticsHub';
+import { DungeonGenerator } from '@/dungeon/DungeonGenerator';
+import { dressFloor } from '@/dungeon/FloorDressing';
+import { DungeonView } from '@/dungeon/DungeonView';
+import { Player } from '@/entities/Player';
+import { BotPartnerInput } from '@/input/BotPartnerInput';
+import { createPlayerInput } from '@/input/playerInput';
+import type { PlayerInput } from '@/input/playerInput';
+import { floorEffectsOf } from '@/systems/FloorModifiers';
+import { MinimapExplorer } from '@/systems/Minimap';
+import { leashPair, leashSpan, partyFocus } from '@/systems/CoopCamera';
+import {
+  OxygenState,
+  currentPushAt,
+  inPocket,
+  jellyPosition,
+  nearBreach,
+  planUnderwater,
+} from '@/systems/Underwater';
+import type { UnderwaterPlan } from '@/systems/Underwater';
+import { uiText } from '@/ui/UiText';
+import type { UiText } from '@/ui/UiText';
+import { installSmoothPhysics } from '@/world/SmoothPhysics';
+
+enum DivePhase {
+  Diving,
+  /** Wyrwa dotknięta: ekran ciemnieje, bohaterowie unoszą się. */
+  Surfacing,
+  /** Wszyscy pod wodą polegli. */
+  Lost,
+}
+
+const BUBBLE_KEY = 'uw-bubble';
+const LIGHT_KEY = 'uw-light';
+const CAUSTIC_KEY = 'uw-caustic';
+
+/** Pikselowe tekstury podwodnych efektów, rysowane raz z kodu (bez plików). */
+function ensureTextures(scene: Phaser.Scene): void {
+  const make = (key: string, size: number, paint: (ctx: CanvasRenderingContext2D, size: number) => void): void => {
+    if (scene.textures.exists(key)) return;
+    const tex = scene.textures.createCanvas(key, size, size);
+    if (!tex) return;
+    paint(tex.getContext(), size);
+    tex.refresh();
+  };
+  make(BUBBLE_KEY, 8, (ctx) => {
+    ctx.fillStyle = '#cff6ff';
+    for (const [x, y] of [[2, 0], [3, 0], [4, 0], [5, 0], [1, 1], [6, 1], [0, 2], [7, 2], [0, 3], [7, 3], [0, 4], [7, 4], [1, 5], [6, 5], [2, 6], [3, 6], [4, 6], [5, 6]] as const) ctx.fillRect(x, y, 1, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(2, 2, 2, 1);
+  });
+  make(LIGHT_KEY, 128, (ctx, size) => {
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  });
+  make(CAUSTIC_KEY, 128, (ctx, size) => {
+    const image = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = (x / size) * Math.PI * 2;
+        const v = (y / size) * Math.PI * 2;
+        const f = Math.sin(3 * u + 2 * Math.sin(2 * v)) * Math.sin(3 * v + 2 * Math.sin(2 * u));
+        const near = Math.abs(f);
+        // Trzy poziomy jasności (pikselowo): jasna nitka, poświata, nic.
+        const a = near < 0.07 ? 255 : near < 0.16 ? 110 : 0;
+        const i = (y * size + x) * 4;
+        image.data[i] = 191;
+        image.data[i + 1] = 244;
+        image.data[i + 2] = 255;
+        image.data[i + 3] = a;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  });
+}
+
+interface Bubble {
+  readonly image: Phaser.GameObjects.Image;
+  speed: number;
+  sway: number;
+  phase: number;
+}
+
+/**
+ * Zatopiona cysterna (krok 218): podwodny poziom, do którego spada ekipa po porażce w Zalewanej komnacie.
+ * Scena piętra jest tylko uśpiona (`scene.sleep`) — po wynurzeniu wyrwą wraca dokładnie taka, jaką ją zostawiono.
+ * Pod wodą nie ma walki (broń zbyt ciężka): zostaje płynięcie i dash. Tlen, prądy, meduzy i skrzynie: `systems/Underwater.ts`.
+ */
+export class UnderwaterScene extends Phaser.Scene implements HudSource {
+  private dive!: DiveSceneData;
+  private plan!: UnderwaterPlan;
+  private dungeonView!: DungeonView;
+  private players: Player[] = [];
+  private inputs: PlayerInput[] = [];
+  private oxygen: OxygenState[] = [];
+  private drowning: boolean[] = [];
+  private phase = DivePhase.Diving;
+  private phaseAt = 0;
+  private lastTime = -1;
+  private gfx!: Phaser.GameObjects.Graphics;
+  private glows: Phaser.GameObjects.Image[] = [];
+  private caustics: Phaser.GameObjects.TileSprite[] = [];
+  private bubbles: Bubble[] = [];
+  private focus: Phaser.GameObjects.Zone | null = null;
+  private leashFrom: [Vector2, Vector2] | null = null;
+  private minimap!: MinimapExplorer;
+  private toast: { text: string; until: number } | null = null;
+  private status!: UiText;
+  private takenCaches = new Set<number>();
+  private goldFound = 0;
+  private lastLowWarn = -Infinity;
+
+  constructor() {
+    super(SceneKey.Underwater);
+  }
+
+  init(data: DiveSceneData): void {
+    this.dive = data;
+    this.players = [];
+    this.inputs = [];
+    this.oxygen = [];
+    this.drowning = [];
+    this.phase = DivePhase.Diving;
+    this.lastTime = -1;
+    this.glows = [];
+    this.caustics = [];
+    this.bubbles = [];
+    this.focus = null;
+    this.leashFrom = null;
+    this.toast = null;
+    this.takenCaches = new Set();
+    this.goldFound = 0;
+    this.lastLowWarn = -Infinity;
+  }
+
+  create(): void {
+    ensureTextures(this);
+    const { runSeed, floorNumber } = this.dive;
+    const generator = new DungeonGenerator(getDungeonConfigForFloor(C.generatorFloor));
+    const seed = deriveSeed(deriveSeed(runSeed, floorNumber), C.seedSalt);
+    const generated = generator.generate(seed);
+    this.plan = planUnderwater(generated, TILE_SIZE, C, floorNumber, createRng(deriveSeed(seed, 0x51)));
+    const { floor } = this.plan;
+
+    // Na razie kafle ruin z turkusową nakładką; własny arkusz cysterny to etap 3 (docs).
+    const biome = biomeForFloor(1);
+    const tileset = this.cache.json.get(biome.tileset.jsonKey) as TilesetMeta;
+    const dressed = dressFloor(floor, tileset, biome.dressing, deriveSeed(seed, 0xd7));
+    this.dungeonView = new DungeonView(this, floor, dressed, tileset, biome.tileset, null);
+    this.minimap = new MinimapExplorer(floor, MINIMAP_CONFIG.revealRadius);
+    this.physics.world.setBounds(0, 0, this.dungeonView.widthPx, this.dungeonView.heightPx);
+    installSmoothPhysics(this);
+
+    this.spawnHeroes();
+    this.buildAtmosphere();
+    this.gfx = this.add.graphics().setDepth(RENDER_DEPTH.overhead + 0.85);
+    this.status = uiText(this, 0, 0, '', { color: V.colors.arrive, align: 'center' }).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.worldText).setVisible(false);
+
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, this.dungeonView.widthPx, this.dungeonView.heightPx);
+    cam.setZoom(CAMERA_CONFIG.zoom);
+    const follow = this.players[1] ? this.setupPartyFocus() : (this.players[0] as Phaser.GameObjects.GameObject);
+    cam.startFollow(follow, true, CAMERA_CONFIG.lerp, CAMERA_CONFIG.lerp);
+    cam.setDeadzone(CAMERA_CONFIG.deadzoneWidth, CAMERA_CONFIG.deadzoneHeight);
+    cam.roundPixels = true;
+    cam.setBackgroundColor(V.deep);
+    cam.fadeIn(600, 0, 0, 0);
+
+    // HUD czyta teraz z tej sceny.
+    (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
+    this.say(V.text.arrive, 4200);
+    sound.play(SoundCue.Splash, this.plan.spawn);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.resetKeys());
+    diag.note('dive-start', { floor: floorNumber, route: this.plan.route.length, pockets: this.plan.pockets.length, jellies: this.plan.jellies.length });
+  }
+
+  private spawnHeroes(): void {
+    const { heroes, devices, botPartner } = this.dive;
+    const walls = this.dungeonView.collisionLayer;
+    const spawn = this.plan.spawn;
+    heroes.forEach((entry, slot) => {
+      const side = slot === 0 ? 0 : COOP_CONFIG.partnerSpawnOffsetPx;
+      const at = { x: spawn.x + side, y: spawn.y };
+      const loadout = heroLoadout(entry.hero, entry.items, floorEffectsOf(null), false);
+      const player = new Player(this, at.x, at.y, entry.hero, loadout, entry.hp);
+      this.physics.add.collider(player, walls);
+      this.players.push(player);
+      this.oxygen.push(new OxygenState(C.oxygen));
+      this.drowning.push(false);
+      if (slot === 0) this.inputs.push(createPlayerInput(this, devices?.[0]));
+      else if (botPartner) {
+        this.inputs.push(
+          new BotPartnerInput(this, {
+            self: () => player,
+            leader: () => this.players[0]!,
+            kit: HERO_DEFINITIONS[entry.hero].kit.kind,
+            floor: () => this.plan.floor,
+            warp: (to) => {
+              player.setPosition(to.x, to.y);
+              (player.body as Phaser.Physics.Arcade.Body).updateFromGameObject();
+            },
+          }),
+        );
+      } else this.inputs.push(createPlayerInput(this, devices?.[1]));
+    });
+  }
+
+  /** Nakładka koloru, kaustyki, światło wokół bohaterów i bąbelki w powietrzu (wodzie). */
+  private buildAtmosphere(): void {
+    const w = this.dungeonView.widthPx;
+    const h = this.dungeonView.heightPx;
+    // Turkusowy filtr na całym świecie (mnożenie) — wszystko pod wodą jest chłodniejsze i ciemniejsze.
+    this.add.rectangle(0, 0, w, h, V.tint, 1).setOrigin(0).setBlendMode(Phaser.BlendModes.MULTIPLY).setDepth(RENDER_DEPTH.overhead + 0.8);
+    // Kaustyki: dwie przesuwające się siatki światła, jaśniejsze i gęstsze blisko bohaterów dzięki światłom ADD.
+    for (const [scale, alpha] of [[1, 0.1], [1.7, 0.07]] as const) {
+      const sprite = this.add.tileSprite(0, 0, w, h, CAUSTIC_KEY).setOrigin(0).setTileScale(scale).setAlpha(alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(RENDER_DEPTH.overhead + 0.9);
+      this.caustics.push(sprite);
+    }
+    for (let i = 0; i < this.players.length; i++) {
+      this.glows.push(this.add.image(0, 0, LIGHT_KEY).setBlendMode(Phaser.BlendModes.ADD).setTint(0x7fe8ff).setAlpha(0.34).setScale(3.4).setDepth(RENDER_DEPTH.overhead + 1));
+    }
+    for (let i = 0; i < 40; i++) {
+      const image = this.add.image(0, 0, BUBBLE_KEY).setDepth(RENDER_DEPTH.overhead + 1.1).setAlpha(0.7).setScale(Phaser.Math.FloatBetween(0.5, 1.1));
+      this.bubbles.push({ image, speed: Phaser.Math.FloatBetween(14, 40), sway: Phaser.Math.FloatBetween(2, 8), phase: Math.random() * 6.28 });
+      this.respawnBubble(this.bubbles[i]!, true);
+    }
+  }
+
+  private setupPartyFocus(): Phaser.GameObjects.Zone {
+    const focus = this.add.zone(this.players[0]!.x, this.players[0]!.y, 1, 1);
+    this.focus = focus;
+    return focus;
+  }
+
+  private respawnBubble(bubble: Bubble, anywhere: boolean): void {
+    const view = this.cameras.main.worldView;
+    const x = view.x + Math.random() * Math.max(view.width, GAME_WIDTH / CAMERA_CONFIG.zoom);
+    const y = anywhere ? view.y + Math.random() * view.height : view.bottom + 6;
+    bubble.image.setPosition(x, y);
+  }
+
+  private say(text: string, ms: number): void {
+    this.toast = { text, until: this.time.now + ms };
+  }
+
+  // ───────────────────────── HUD ─────────────────────────
+
+  getHudData(): HudData {
+    const base = this.dive.baseHud();
+    const hero = this.players[0];
+    const ready = Boolean(hero?.active);
+    const now = this.time.now;
+    const oxygen: OxygenHud[] = this.players.map((_, i) => ({
+      fraction: this.oxygen[i]?.fraction ?? 1,
+      low: (this.oxygen[i]?.fraction ?? 1) <= C.oxygen.lowFraction,
+      drowning: this.drowning[i] ?? false,
+    }));
+    const partner = this.players[1];
+    return {
+      ...base,
+      hp: ready ? Math.round(hero!.health.value) : 0,
+      maxHp: ready ? Math.round(hero!.health.max) : base.maxHp,
+      dashReadiness: ready ? hero!.dashReadiness(now) : 1,
+      enemiesAlive: 0,
+      stairsUnlocked: false,
+      onStairs: false,
+      canInteract: false,
+      isPlayerDead: ready && this.players.every((p) => p.isDead),
+      minimap: ready ? this.minimapData() : null,
+      boss: null,
+      bossPointers: [],
+      floorModifier: null,
+      toast: this.toast && this.toast.until > now ? { text: this.toast.text, remainingMs: this.toast.until - now } : null,
+      partner: base.partner && partner ? { ...base.partner, hp: Math.round(partner.health.value), dashReadiness: partner.dashReadiness(now), downed: partner.isDead } : base.partner,
+      oxygen,
+    };
+  }
+
+  private minimapData(): MinimapHudData {
+    for (const member of this.players) if (!member.isDead) this.minimap.reveal(DungeonView.worldToTile(member.x, member.y));
+    const hero = this.players[0]!;
+    const partner = this.players[1];
+    return {
+      explorer: this.minimap,
+      player: DungeonView.worldToTile(hero.x, hero.y),
+      partner: partner ? DungeonView.worldToTile(partner.x, partner.y) : null,
+      // Schody w tym miejscu oznaczają wyrwę — znacznik pojawia się dopiero po jej odkryciu.
+      stairs: this.plan.breachTile,
+      boss: null,
+      route: [],
+      markers: [],
+    };
+  }
+
+  // ───────────────────────── pętla ─────────────────────────
+
+  override update(time: number): void {
+    const dt = this.lastTime < 0 ? 16 : Math.min(100, time - this.lastTime);
+    this.lastTime = time;
+    if (this.phase === DivePhase.Diving) this.updateDiving(time, dt);
+    else if (this.phase === DivePhase.Surfacing) this.updateSurfacing(time);
+    this.updateFocus();
+    this.drawWorld(time);
+    this.updateAtmosphere(time, dt);
+  }
+
+  private updateDiving(time: number, dt: number): void {
+    const { plan } = this;
+    let surfaced = false;
+    this.players.forEach((player, i) => {
+      if (player.isDead) {
+        this.drowning[i] = false;
+        return;
+      }
+      const actions = this.inputs[i]!.getActions({ origin: { x: player.x, y: player.y }, targets: () => [] });
+      // Broń jest zbyt ciężka w wodzie: zostaje płynięcie i dash.
+      player.applyTerrainSlow({ pct: C.swim.slowPct, durationMs: C.swim.durationMs }, time);
+      player.setWindPush(currentPushAt(plan.currents, player));
+      player.tick({ ...actions, attack: false, shoot: false, interact: false, ultimate: false }, time);
+
+      const step = this.oxygen[i]!.update(dt, inPocket(plan.pockets, player));
+      this.drowning[i] = step.empty;
+      if (step.drownTick) {
+        player.applyTrialPenalty(C.oxygen.drown.damage, time);
+        this.floating(player, V.text.drowning, V.colors.drowning);
+      } else if (step.low && !step.empty && i === 0 && time - this.lastLowWarn > 6000) {
+        this.lastLowWarn = time;
+        this.say(V.text.low, 2600);
+      }
+
+      for (const jelly of plan.jellies) {
+        const at = jellyPosition(jelly, time);
+        const d = Math.hypot(player.x - at.x, player.y - at.y);
+        if (d > C.jellies.stingRadiusPx + 10) continue;
+        const nx = d > 0 ? (player.x - at.x) / d : 1;
+        const ny = d > 0 ? (player.y - at.y) / d : 0;
+        player.takeHit({ damage: C.jellies.damage, knockback: { x: nx * C.jellies.knockbackPx, y: ny * C.jellies.knockbackPx } }, time);
+      }
+      plan.caches.forEach((cache, k) => {
+        if (this.takenCaches.has(k) || Math.hypot(player.x - cache.x, player.y - cache.y) > cache.radius + 12) return;
+        this.takenCaches.add(k);
+        this.goldFound += cache.gold;
+        this.floating(player, V.text.gold(cache.gold), V.colors.gold);
+        sound.play(SoundCue.Coin, player);
+      });
+      if (nearBreach(plan, player, C.breach.radiusPx)) surfaced = true;
+    });
+    // Zwarcie drużyny: ktoś dopłynął do wyrwy — wszyscy żywi wypływają razem.
+    if (this.players.every((p) => p.isDead)) this.beginLost(time);
+    else if (surfaced) this.beginSurfacing(time);
+  }
+
+  private beginSurfacing(time: number): void {
+    this.phase = DivePhase.Surfacing;
+    this.phaseAt = time;
+    this.say(V.text.surfaced, 2000);
+    sound.play(SoundCue.Splash, this.plan.breach);
+    this.cameras.main.fadeOut(C.breach.surfaceMs, 200, 240, 255);
+    diag.note('dive-surface', { floor: this.dive.floorNumber, gold: this.goldFound, hp: this.players.map((p) => Math.round(p.health.value)).join(',') });
+  }
+
+  private updateSurfacing(time: number): void {
+    // Żywych ciągnie ku wyrwie, zanim ekran zgaśnie.
+    const { breach } = this.plan;
+    for (const player of this.players) {
+      if (player.isDead) continue;
+      const body = player.body as Phaser.Physics.Arcade.Body;
+      const dx = breach.x - player.x;
+      const dy = breach.y - player.y;
+      const len = Math.hypot(dx, dy) || 1;
+      body.setVelocity((dx / len) * 60, (dy / len) * 60);
+    }
+    if (time - this.phaseAt >= C.breach.surfaceMs) this.finish('surfaced');
+  }
+
+  private beginLost(time: number): void {
+    this.phase = DivePhase.Lost;
+    this.phaseAt = time;
+    this.cameras.main.fadeOut(900, 0, 20, 30);
+    diag.note('dive-lost', { floor: this.dive.floorNumber });
+    this.time.delayedCall(950, () => this.finish('defeat'));
+  }
+
+  private finish(outcome: 'surfaced' | 'defeat'): void {
+    if (this.lastTime < 0) return;
+    this.lastTime = -1;
+    const hp = this.players.map((p) => Math.max(0, Math.round(p.health.value)));
+    this.dive.onSurface({ outcome, hp, gold: this.goldFound });
+  }
+
+  private floating(at: Vector2, text: string, color: string): void {
+    this.status.setText(text).setColor(color).setPosition(at.x, at.y - 18).setVisible(true).setAlpha(1);
+    this.tweens.add({ targets: this.status, y: at.y - 40, alpha: 0, duration: 900, onComplete: () => this.status.setVisible(false) });
+  }
+
+  private updateFocus(): void {
+    if (!this.focus) return;
+    const [a, b] = this.players;
+    if (a && b && !a.isDead && !b.isDead) {
+      const span = leashSpan({ x: GAME_WIDTH / CAMERA_CONFIG.zoom, y: GAME_HEIGHT / CAMERA_CONFIG.zoom }, COOP_CONFIG.leashMarginPx);
+      const now: [Vector2, Vector2] = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
+      const [na, nb] = leashPair(this.leashFrom ?? now, now, span, null);
+      for (const [hero, to] of [[a, na], [b, nb]] as const) {
+        if (to.x === hero.x && to.y === hero.y) continue;
+        hero.setPosition(to.x, to.y);
+        (hero.body as Phaser.Physics.Arcade.Body).updateFromGameObject();
+      }
+      this.leashFrom = [na, nb];
+    } else {
+      this.leashFrom = null;
+    }
+    const center = partyFocus(this.players.filter((p) => !p.isDead));
+    if (center) this.focus.setPosition(center.x, center.y);
+  }
+
+  // ───────────────────────── rysunek ─────────────────────────
+
+  private drawWorld(time: number): void {
+    const g = this.gfx;
+    g.clear();
+    const view = this.cameras.main.worldView;
+    const near = (x: number, y: number, r: number): boolean => x > view.x - r && x < view.right + r && y > view.y - r && y < view.bottom + r;
+    const { plan } = this;
+
+    // Prądy: ruchome smugi wzdłuż kierunku, miętowe (z prądem) albo pomarańczowe (pod prąd).
+    for (const zone of plan.currents) {
+      if (!near(zone.x, zone.y, zone.radius)) continue;
+      const color = zone.against ? V.currentAgainst : V.currentAssist;
+      const len = Math.hypot(zone.dirX, zone.dirY) || 1;
+      const dx = zone.dirX / len;
+      const dy = zone.dirY / len;
+      for (let k = 0; k < 9; k++) {
+        const lane = ((k * 37) % 9) / 9 - 0.5;
+        const along = (((time / 900 + k * 0.37) % 1) - 0.5) * 2;
+        const cx = zone.x + dx * along * zone.radius * 0.9 - dy * lane * zone.radius * 1.6;
+        const cy = zone.y + dy * along * zone.radius * 0.9 + dx * lane * zone.radius * 1.6;
+        if (Math.hypot(cx - zone.x, cy - zone.y) > zone.radius) continue;
+        g.lineStyle(2, color, 0.55 * (1 - Math.abs(along)));
+        g.lineBetween(cx - dx * 9, cy - dy * 9, cx + dx * 9, cy + dy * 9);
+      }
+    }
+
+    // Bańki powietrza: kopuły z falującym blaskiem.
+    for (const pocket of plan.pockets) {
+      if (!near(pocket.x, pocket.y, pocket.radius + 20)) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(time / 360 + pocket.x);
+      g.fillStyle(V.pocket.fill, 0.16 + 0.08 * pulse).fillCircle(pocket.x, pocket.y, pocket.radius);
+      g.lineStyle(2, V.pocket.rim, 0.65).strokeCircle(pocket.x, pocket.y, pocket.radius);
+      g.lineStyle(1, V.pocket.rim, 0.3).strokeCircle(pocket.x, pocket.y, pocket.radius - 5 - 2 * pulse);
+      g.fillStyle(V.pocket.rim, 0.55).fillRect(pocket.x - pocket.radius * 0.55, pocket.y - pocket.radius * 0.55, 6, 2);
+    }
+
+    // Skrzynie z wraków.
+    plan.caches.forEach((cache, i) => {
+      if (this.takenCaches.has(i) || !near(cache.x, cache.y, 30)) return;
+      g.fillStyle(0x3b2a12, 1).fillRect(cache.x - 11, cache.y - 8, 22, 16);
+      g.fillStyle(V.cache.body, 1).fillRect(cache.x - 10, cache.y - 7, 20, 14);
+      g.fillStyle(V.cache.trim, 1).fillRect(cache.x - 10, cache.y - 2, 20, 3).fillRect(cache.x - 2, cache.y - 3, 4, 6);
+    });
+
+    // Meduzy: dzwon, macki, poświata.
+    for (const jelly of plan.jellies) {
+      const at = jellyPosition(jelly, time);
+      if (!near(at.x, at.y, 24)) continue;
+      const bob = Math.sin(time / 260 + jelly.phase) * 1.5;
+      g.fillStyle(V.jelly.glow, 0.14).fillCircle(at.x, at.y + bob, 20);
+      g.fillStyle(V.jelly.body, 0.95).fillEllipse(at.x, at.y + bob - 2, 20, 14);
+      g.fillStyle(V.jelly.sting, 0.9).fillRect(at.x - 5, at.y + bob - 6, 4, 2);
+      g.lineStyle(2, V.jelly.body, 0.9);
+      for (let t = -2; t <= 2; t++) {
+        const sway = Math.sin(time / 200 + t + jelly.phase) * 2.5;
+        g.lineBetween(at.x + t * 3.5, at.y + bob + 3, at.x + t * 3.5 + sway, at.y + bob + 13);
+      }
+    }
+
+    // Wyrwa w stropie: słup światła (koncentryczne kręgi), promienie i bąble idące w górę.
+    const { breach } = plan;
+    if (near(breach.x, breach.y, 280)) {
+      const pulse = 0.5 + 0.5 * Math.sin(time / 520);
+      for (let k = 6; k >= 1; k--) g.fillStyle(V.beam, 0.045 + 0.02 * pulse).fillCircle(breach.x, breach.y, 28 + k * 34);
+      g.fillStyle(0xffffff, 0.55).fillCircle(breach.x, breach.y, 26);
+      g.lineStyle(2, V.beam, 0.8).strokeCircle(breach.x, breach.y, C.breach.radiusPx - 4 + 3 * pulse);
+      for (let r = 0; r < 12; r++) {
+        const a = (r / 12) * Math.PI * 2 + time / 3000;
+        g.lineStyle(2, V.beam, 0.22 + 0.12 * pulse);
+        g.lineBetween(breach.x + Math.cos(a) * 30, breach.y + Math.sin(a) * 30, breach.x + Math.cos(a) * (84 + 24 * pulse), breach.y + Math.sin(a) * (84 + 24 * pulse));
+      }
+    }
+  }
+
+  private updateAtmosphere(time: number, dt: number): void {
+    for (let i = 0; i < this.caustics.length; i++) {
+      const sprite = this.caustics[i]!;
+      const dir = i === 0 ? 1 : -1;
+      sprite.tilePositionX = (time / 90) * dir;
+      sprite.tilePositionY = (time / 130) * dir * 0.7;
+    }
+    this.glows.forEach((light, i) => {
+      const player = this.players[i];
+      if (player) light.setPosition(player.x, player.y).setVisible(!player.isDead);
+    });
+    const view = this.cameras.main.worldView;
+    for (const bubble of this.bubbles) {
+      const image = bubble.image;
+      image.y -= (bubble.speed * dt) / 1000;
+      image.x += Math.sin(time / 500 + bubble.phase) * bubble.sway * (dt / 1000);
+      if (image.y < view.y - 8 || image.x < view.x - 20 || image.x > view.right + 20) this.respawnBubble(bubble, false);
+    }
+    // Strumień bąbli z wyrwy.
+    if (this.players.length > 0 && Math.random() < 0.35) {
+      const spare = this.bubbles.find((b) => b.image.y < view.y - 4 || b.image.y > view.bottom + 4);
+      const { breach } = this.plan;
+      if (spare) spare.image.setPosition(breach.x + (Math.random() - 0.5) * 30, breach.y + (Math.random() - 0.5) * 16);
+    }
+  }
+}

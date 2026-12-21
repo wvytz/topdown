@@ -7406,3 +7406,26 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Weryfikacja:** Chromium (Vite dev, `?hero=barbarian&floor=1&seed=7&items=...` ze wszystkimi 19 przedmiotami): HUD z pełnym rzędem, ekran nagrody z kartą bazową, efektu broni, relikwii i przemiany (wywołany z konsoli jak w kroku 216). Arkusz przed/po i zrzuty w `screens/krok217-ikony/`.
 
 **Czeka na ocenę** `#ocena`: czy ikony są rozpoznawalne w HUD (24 px) — najwięcej wątpliwości: Elektryczna strzała, Wampirzy kieł (zostały bliskie dawnym sylwetkom), Fajka Barona. Osobne ikony „na kartę” (większe niż HUD) są możliwe, ale wymagałyby nowego rozmiaru atlasu.
+
+
+## Krok 218 (laboratorium, gałąź `lab`): Zatopiona cysterna — podwodny biom po porażce w próbie wody, etap 1 `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** Wicio dał pełną swobodę: po NIEUDANEJ próbie Zalewanej komnaty (wpadnięcie do wody) ekipa trafia do podwodnego biomu; motyw — przetrwać na zalanym piętrze i znaleźć wyrwę w suficie, która prowadzi z powrotem na piętro, **zostawione w takim stanie, w jakim było**. Projekt (1 strona, pytania do Wicia, kolejne etapy): `/mnt/project-files/projekty/podwodny-biom/podwodny-biom.md`.
+
+**Pętla (etap 1, grywalny szkielet):**
+- Porażka w wodzie → kara jak dotąd (zostaje 25 HP), po 0,9 s „TONIESZ!” ekran ciemnieje i ekipa spada do cysterny (`FloodSite` woła `onSink`; wynik porażki bez nagrody zostaje bez zmian).
+- **Cysterna** to osobna scena `UnderwaterScene` na planie z generatora piętra (rozmiar jak piętro 2; blok schodów jest wyrwą w stropie, start jak start piętra, więc wyrwa jest zawsze daleko). Oprawa tymczasowa: kafle ruin, turkusowy filtr (mnożenie), dwie warstwy kaustyk, światło wokół bohaterów, bąbelki — własny arkusz kafli to etap 3.
+- **Tlen** (16 s płynięcia): opada w wodzie, w **bańce powietrza** rośnie 5× szybciej; pusty = utonięcie (4 HP co 0,9 s, z pominięciem tarcz). Bańki stoją co ok. 38 kafli drogi do wyrwy, jedna tuż przed wyrwą, jedna w sali startowej, część w salach bocznych — test pilnuje, by najdłuższy odcinek bez powietrza mieścił się w 60% zapasu tlenu.
+- **Prądy** (3 strefy na drodze; smugi miętowe z prądem, pomarańczowe pod prąd, 75 px/s), **meduzy** (po torach, sinusoida, 5 HP i odrzut; poza salą startową, do 8), **skrzynie z wraków** (2 największe sale boczne, złoto 35 + 10/piętro).
+- **Wyrwa:** jasny dysk z promieniami; na minimapie pojawia się dopiero po odkryciu. Dotknięta przez kogokolwiek z żywych → wszyscy wypływają (0,9 s).
+- Pod wodą **nie walczysz** (atak, strzał, R i E wyłączone — zostaje płynięcie i dash); wrogowie wodni i obrona to etap 2. Brak pauzy w tej scenie (do dopisania).
+- **Stan piętra zostaje:** scena piętra jest tylko uśpiona (`scene.sleep`), po powrocie `wake`; `PauseClock.mark/skipSince` wycina czas nurkowania z osi czasu gry (nic nie „wygasa”: odnowienia, zamachy). Test w przeglądarce: liczba wrogów, złoto i przedmioty przed i po są identyczne; bohaterowie wynurzają się w środku osuszonej komnaty (w otworze), komnata jest otwarta. HP z cysterny wraca na piętro, złoto ze skrzyń dolicza się do runu; poległy pod wodą wraca jako powalony (partner wskrzesza), a gdy polegną wszyscy — normalny ekran śmierci piętra.
+- **Co-op:** obaj lecą razem (urządzenia jak na piętrze), każdy ma własny pasek tlenu (P2 cieńszy pod P1), smycz i wspólna kamera; bot-partner płynie za graczem (`BotPartnerInput`).
+- HUD czyta stan z aktualnej sceny (`HudScene.useSource`), pole `oxygen` w `HudData` rysuje pasek „TLEN” u góry pośrodku.
+
+**Pliki:** `systems/Underwater.ts` (czysta logika: plan, tlen, prąd, meduzy), `config/underwaterConfig.ts` (liczby i wygląd), `core/underwaterTypes.ts`, `scenes/UnderwaterScene.ts`, hak w `GameScene.diveUnderwater/surfaceFromDive`, `FloodSite.onSink/rescue`, `PauseClock.mark/skipSince`, `?flooded=1` (`startOverrides`, run testowy). Wpis w `public/lab.html`.
+
+**Testy:** `tests/systems/underwater.test.ts` (plan deterministyczny, droga start → wyrwa na 40 seedach, bańki dają tlen na całej drodze na 60 seedach, meduzy i skrzynie na podłodze i z dala od lądowania, tlen: opadanie/napełnianie/utonięcie, prąd, bańki); `npm run build` zielony.
+**Weryfikacja w przeglądarce (Chromium):** `?flooded=1` (solo i z botem), prawdziwa droga `?flood=1` (ołtarz → woda → zejście z płyt → cysterna → wyrwa → powrót), utonięcie wszystkich → ekran śmierci; 0 błędów w konsoli. Zrzuty: `screens/krok218-podwodny-biom/`.
+
+**Czeka na ocenę** `#ocena`: czy tlen 16 s i odstęp baniek jest trafiony, czy bez broni pod wodą to dobry kierunek (pytanie do Wicia w dokumencie), wygląd (kaustyki, kolory), czy kara 25 HP także na dnie ma zostać. Backlog: pauza w cysternie, wrogowie wodni, własny arkusz kafli, dźwięk pod wodą, ciśnienie, wersja dla Aktu II.
