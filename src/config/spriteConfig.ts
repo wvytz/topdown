@@ -3012,12 +3012,19 @@ export function lootAnimationKey(name: LootAnimation | `item-${string}`): string
 }
 
 /**
- * Klatki ikony przedmiotu (20×20, krok 217): bazowy — 1 (statyczny), z efektem i relikwia (krok 170) — 4 (iskra).
- * Przemiana (krok 150) ma osobną, statyczną klatkę z błękitną obwódką; relikwie się nie przemieniają.
+ * Klatki małej ikony przedmiotu (świat: łup na ziemi, przynęta zasadzki; 20×20, krok 217): bazowy — 1 (statyczny),
+ * z efektem i relikwia (krok 170) — 4 (iskra).
  */
-export function itemFrames(id: ItemId, kind: ItemKind, evolved = false): readonly string[] {
-  if (evolved && kind !== ItemKind.Relic) return numbered(`item_${id}_evo`, 1);
+export function itemFrames(id: ItemId, kind: ItemKind): readonly string[] {
   return numbered(`item_${id}`, kind === ItemKind.Stat ? 1 : 4);
+}
+
+/**
+ * Duża ikona przedmiotu (28×28, krok 219): HUD, karty nagrody, pauza i ekran śmierci. Przemiana (krok 150) ma osobną
+ * ikonę z błękitną obwódką; relikwie się nie przemieniają, więc dostają zawsze zwykłą.
+ */
+export function itemIconName(id: ItemId, kind: ItemKind, evolved = false): string {
+  return evolved && kind !== ItemKind.Relic ? `icon_${id}_evo` : `icon_${id}`;
 }
 
 /**

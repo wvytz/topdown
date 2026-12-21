@@ -121,12 +121,12 @@ export const DEATH_LAYOUT = {
    * Pas: pełna szerokość ekranu. Pełna czerń zaczyna się tuż pod HUD-em (od kroku 67 rząd ikon przedmiotów
    * kończy się na y = 147, pod paskiem promienia Czarodziejki; nad nią krótkie rozmycie), a w dół sięga o połowę dalej niż w kroku 63 (dół 271 → 346).
    */
-  band: { top: 127, bottom: 360, fadeTopPx: 12, fadeBottomPx: 46, alpha: 0.85 },
+  band: { top: 127, bottom: 360, fadeTopPx: 12, fadeBottomPx: 40, alpha: 0.85 },
   glow: { width: 620, height: 150, alpha: 0.3 },
   /** Krok U7: wynik w pikselowym kroju (skala 2), pod nim podpis runu i rząd „Moje przedmioty”. */
   score: { y: 250, fontSize: 15 },
   signature: { y: 274 },
-  items: { y: 290, size: 20, gap: 4 },
+  items: { y: 288, size: 30, gap: 4 },
   /** Gotycki ozdobnik: cienkie linie i mały krzyż pośrodku. */
   ornament: { y: 330, width: 130, gap: 14 },
   header: { y: 340, fontSize: 12 },

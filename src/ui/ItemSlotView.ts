@@ -28,7 +28,7 @@ export interface ItemSlotLayout {
   readonly y: number;
   readonly size: number;
   readonly gap: number;
-  /** Skala ikony 16×16 z atlasu łupów (1 = piksel w piksel). */
+  /** Skala ikony 28×28 z atlasu łupów (1 = piksel w piksel). */
   readonly iconScale: number;
   readonly capacity: number;
   /** Ile slotów w rzędzie (domyślnie wszystkie w jednym). */

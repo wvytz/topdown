@@ -197,7 +197,7 @@ export class HudScene extends Phaser.Scene {
     this.partnerPortrait = this.add.image(px - 22, py + 6, '__DEFAULT').setVisible(false);
     this.partnerLabel = uiText(this, px, py - 13, '', { color: '#6ec6ff' });
     this.partnerHpText = uiText(this, px + L.partner.width, py - 13, '', { color: C.text }).setOrigin(1, 0);
-    this.partnerItems = new ItemSlotView(this, { x: px, y: py + L.partner.hpHeight + 10, size: L.partner.itemSize, gap: L.partner.itemGap, iconScale: 0.75, capacity: ALL_ITEMS.length });
+    this.partnerItems = new ItemSlotView(this, { x: px, y: py + L.partner.hpHeight + 10, size: L.partner.itemSize, gap: L.partner.itemGap, iconScale: 0.5, capacity: ALL_ITEMS.length });
 
     // Ekran śmierci na samej górze: jego przyciemnienie przykrywa też resztę HUD (krok 35).
     this.deathScreen = new DeathScreen(this);
