@@ -59,6 +59,8 @@ export interface CrusherSiteDeps {
   readonly dropLoot: (at: Vector2, drops: readonly LootDrop[]) => void;
   /** Bohater zgnieciony i ranny (efekt trafienia w scenie). */
   readonly onPlayerHit: (player: Player) => void;
+  /** Próba zaliczona (ściany cofnięte, nagroda wypadła): pod bohaterami otwiera się klapa do Komnat Pułapek (krok 219). */
+  readonly onSurvived?: () => void;
 }
 
 /**
@@ -277,5 +279,11 @@ export class CrusherSite {
     this.deps.effects.impact(this.altarAt.x, this.altarAt.y, 18);
     sound.play(SoundCue.Shrine, this.altarAt);
     diag.note('crusher-survived', { floor: floorNumber });
+    this.deps.onSurvived?.();
+  }
+
+  /** Miejsce wynurzenia z Komnat Pułapek (krok 219): tuż pod ołtarzem, obok nagrody. */
+  surfacePoint(): Vector2 {
+    return { x: this.altarAt.x, y: this.altarAt.y + 34 };
   }
 }
