@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { RewardTheme } from '@/config/rewardScreenConfig';
-import { REWARD_SCREEN } from '@/config/rewardScreenConfig';
+import { EVOLVED_SPARKLE, REWARD_SCREEN } from '@/config/rewardScreenConfig';
+import { findSparkleCells } from '@/systems/SparkleErase';
 import { UI_PALETTE } from '@/config/uiConfig';
 import { drawFrame } from '@/ui/UiFrame';
 
@@ -158,4 +159,32 @@ export function drawRule(g: Phaser.GameObjects.Graphics, cx: number, y: number, 
   g.fillStyle(rule, 0.9).fillRect(cx - half, y, half - 8, 1).fillRect(cx + 9, y, half - 8, 1);
   g.fillStyle(UI_PALETTE.ink, 1).fillRect(cx - 1, y - 5, 3, 11).fillRect(cx - 4, y - 2, 9, 3);
   g.fillStyle(rule, 1).fillRect(cx, y - 4, 1, 9).fillRect(cx - 3, y - 1, 7, 1);
+}
+
+/**
+ * Kopia klatki ikony bez iskier przemiany (krok 218) — sam atlas zostaje nietknięty. Zwraca klucz tekstury kopii
+ * (tworzonej raz na klatkę) albo null, gdy klatki nie da się odczytać; wtedy scena rysuje ikonę z atlasu.
+ */
+export function ensureCleanIcon(scene: Phaser.Scene, atlasKey: string, frameName: string): string | null {
+  const key = `reward-clean-${frameName}`;
+  if (scene.textures.exists(key)) return key;
+  const frame = scene.textures.get(atlasKey).get(frameName);
+  const source = frame?.source?.image as CanvasImageSource | undefined;
+  if (!frame || !source) return null;
+  const { cutWidth: w, cutHeight: h } = frame;
+  const canvas = scene.textures.createCanvas(key, w, h);
+  const ctx = canvas?.getContext();
+  if (!canvas || !ctx) return null;
+  ctx.drawImage(source, frame.cutX, frame.cutY, w, h, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h);
+  const pixel = (x: number, y: number): readonly [number, number, number, number] | null => {
+    const i = (y * w + x) * 4;
+    return [data.data[i]!, data.data[i + 1]!, data.data[i + 2]!, data.data[i + 3]!];
+  };
+  for (const cell of findSparkleCells({ width: w, height: h, color: EVOLVED_SPARKLE.color, cornerSize: EVOLVED_SPARKLE.cornerSize }, pixel)) {
+    data.data[cell * 4 + 3] = 0;
+  }
+  ctx.putImageData(data, 0, 0);
+  canvas.refresh();
+  return key;
 }

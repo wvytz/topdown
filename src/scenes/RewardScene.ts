@@ -13,7 +13,7 @@ import { bindPadMenu } from '@/input/PadMenuInput';
 import { drawFrame } from '@/ui/UiFrame';
 import { REWARD_CARD, UI_PALETTE } from '@/config/uiConfig';
 import { REWARD_SCREEN, REWARD_THEMES, type RewardTheme } from '@/config/rewardScreenConfig';
-import { REWARD_TEXTURES, drawCardFrame, drawDivider, drawPlate, drawRibbon, drawRule, ensureRewardTextures } from '@/ui/RewardDecor';
+import { REWARD_TEXTURES, drawCardFrame, drawDivider, drawPlate, drawRibbon, drawRule, ensureCleanIcon, ensureRewardTextures } from '@/ui/RewardDecor';
 import { FONT_LINE_HEIGHT } from '@/core/pixelFont';
 
 /** Romb kropki postępu (7×7 pikseli). */
@@ -284,7 +284,10 @@ export class RewardScene extends Phaser.Scene {
 
     const iconY = top + CARD.iconCenterY;
 
-    const icon = this.add.image(0, iconY, LOOT_ATLAS.key, itemIconFrame(itemId, evolution)).setScale(REWARD_CARD.iconScale);
+    const iconFrame = itemIconFrame(itemId, evolution);
+    // Ikona przemiany bez iskier (kasynowy wygląd) — kopia klatki, atlas bez zmian.
+    const cleanKey = evolution ? ensureCleanIcon(this, LOOT_ATLAS.key, iconFrame) : null;
+    const icon = (cleanKey ? this.add.image(0, iconY, cleanKey) : this.add.image(0, iconY, LOOT_ATLAS.key, iconFrame)).setScale(REWARD_CARD.iconScale);
     const keyLabel = uiTextFromStyle(this, left + 18, top + 20, `${index + 1}`, textStyle(13, theme.subtitle)).setOrigin(0.5);
     const footer = uiTextFromStyle(this, 0, footerTop + 5, theme.footerText, textStyle(11, theme.footer)).setOrigin(0.5, 0);
     const ribbonText = theme.ribbon ? uiTextFromStyle(this, 0, top + 1, theme.ribbon, { ...style, fontSize: '12px', color: theme.subtitle }).setOrigin(0.5) : null;

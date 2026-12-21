@@ -7422,3 +7422,5 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Weryfikacja:** `npm run build` zielony (3536 testów); Chromium, trzy zestawy kart (przemiana + rozwój + relikwia; 2 relikwie + przemiana; baza + efekt + relikwia z nagłówkiem „SPRZĄTACZKA UCIEKŁA!”), kliknięcie wybiera właściwy przedmiot, 0 błędów w konsoli. Zrzuty: `screens/krok214-ekran-nagrody/8-…10-`.
 
+**Krok 218b (uwaga właściciela: iskierki na ikonie przemiany to kasynowy wygląd):** na karcie nagrody ikona przemiany jest teraz rysowana z kopii klatki bez dwóch iskier w rogach, z zostawioną matową błękitną obwódką (`ui/RewardDecor.ts` `ensureCleanIcon`, czysta funkcja `systems/SparkleErase.ts`, barwa iskry i rozmiar narożnika w `EVOLVED_SPARKLE`). Atlas i generator `tools/loot_sprites.py` bez zmian (ikony przerabia osobny krok); HUD i łupy na ziemi dalej mają iskry. Iskry rozpoznawane po barwie wyłącznie w narożnikach, więc zmiana sprite'ów niczego nie psuje. Test `tests/systems/sparkleErase.test.ts`; zrzut `screens/krok214-ekran-nagrody/11-…`.
+
