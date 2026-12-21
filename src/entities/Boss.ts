@@ -1,9 +1,11 @@
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { combatFeel } from '@/effects/CombatFeel';
 import Phaser from 'phaser';
-import type { BossAttackPlan, BossDefinition, GrateRow } from '@/core/bossTypes';
+import type { BossAttackPlan, BossDefinition, BroomSpinMotion, GrateRow } from '@/core/bossTypes';
 import { BossPhase } from '@/core/bossTypes';
 import { attackLeadTimeMs } from '@/ai/bossAttacks';
+import { withoutBroomSpin } from '@/ai/cleanerAttacks';
+import { broomSpinAngle } from '@/systems/BroomSpin';
 import type { BossVisual } from '@/config/spriteConfig';
 import { BOSS_VISUALS, SPRITE_SHEETS } from '@/config/spriteConfig';
 import { DirectionalAnimator } from '@/entities/DirectionalAnimator';
@@ -57,13 +59,17 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
   /** Poślizg na mokrej posadzce (krok 160): do kiedy i z jaką prędkością boss sunie bez sterowania. */
   private slideUntil = -Infinity;
   private slideVelocity = { x: 0, y: 0 };
+  /** Wir miotły (krok 213): obrót ciała razem z ramieniem; null poza wirem. */
+  private spin: BroomSpinMotion | null = null;
 
   constructor(scene: Phaser.Scene, x: number, y: number, definition: BossDefinition, rng: Rng) {
     super(scene, x, y, SPRITE_SHEETS[BOSS_VISUALS[definition.id].sheet].key);
     this.definition = definition;
     this.visual = BOSS_VISUALS[definition.id];
     this.health = new Health(definition.maxHp);
-    this.brain = new BossBrain(definition, rng);
+    // `?spin=0` (krok 213): sprzątaczki bez wiru miotły — porównanie z poprzednią walką (pomiar botem).
+    const noSpin = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('spin') === '0';
+    this.brain = new BossBrain(noSpin ? withoutBroomSpin(definition) : definition, rng);
     const guard = definition.shield?.guard;
     this.guard = guard ? new ShieldGuard(guard.hp, guard.breakMs) : null;
 
@@ -334,6 +340,19 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
       if (this.isFighting) this.animator.face({ x: Math.cos(this.shieldFacing), y: Math.sin(this.shieldFacing) });
     } else if (this.isFighting) {
       this.animator.face({ x: target.x - this.x, y: target.y - this.y });
+    }
+
+    if (newAttack?.spin) this.spin = newAttack.spin;
+    if (this.spin) {
+      const motion = this.spin;
+      if (now >= motion.endsAt || this.fleeing) this.spin = null;
+      else if (now >= motion.startAt && this.visual.spin) {
+        // Wir miotły: ciało obraca się w tym samym tempie co ramię, a pętla animacji sypie błyskami spod włosia.
+        this.standingIdle = false;
+        this.animator.face({ x: Math.cos(broomSpinAngle(motion, now)), y: Math.sin(broomSpinAngle(motion, now)) });
+        this.animator.play(this.visual.spin);
+        return;
+      }
     }
 
     const animation = newAttack ? this.visual.attacks[newAttack.kind] : undefined;

@@ -44,6 +44,8 @@ export enum BossAttackKind {
   Spill = 'spill',
   /** Plątanie (brunetka, krok 126): pod bohaterem wyrasta czarne włosie miotły — kto stoi w strefie, nie może chodzić. */
   Tangle = 'tangle',
+  /** Wir miotły (sprzątaczki, krok 213): boss kręci się z miotłą wokół siebie — kolejne, coraz szersze uderzenia dookoła niego. */
+  BroomSpin = 'broom-spin',
   /** Klucz bocianów (Brudna Wiedźma, krok 137): cienie ptaków w pasach przez arenę, potem bociany przelatują jak włócznie. */
   StorkFlight = 'stork-flight',
   /** Pikowanie (Brudna Wiedźma): ptaszek znaczy miejsca wokół bohatera, potem w każde pikuje ptak. */
@@ -682,6 +684,34 @@ export interface TangleAttackDefinition extends BaseBossAttackDefinition {
 }
 
 /**
+ * Wir miotły (sprzątaczki, krok 213, pomysł właściciela `#sprzataczki`): po długim telegrafie (`telegraphMs`, strefa
+ * `radius` świeci się od razu — czas na wyjście poza nią) boss kręci się wokół siebie z miotłą. Każdy obrót
+ * (`revolutionMs`) to uderzenie dookoła o `radiusGrowth` szersze od poprzedniego; obrotów jest `revolutions`
+ * (we wściekłości o `enragedExtraRevolutions` więcej). Po wirze boss „zawraca się w głowie” przez `recoveryMs` — okno
+ * na kontratak. `spinUpMs` — tyle przed pierwszym uderzeniem boss zaczyna się obracać (widoczny zapowiadacz).
+ */
+export interface BroomSpinDefinition extends BaseBossAttackDefinition {
+  readonly radius: number;
+  readonly radiusGrowth: number;
+  readonly revolutions: number;
+  readonly enragedExtraRevolutions: number;
+  readonly revolutionMs: number;
+  readonly spinUpMs: number;
+}
+
+/** Ruch wiru miotły do narysowania (ramię miotły) i obrotu bossa: pełny obrót co `revolutionMs`, od `startAt` do `endsAt`. */
+export interface BroomSpinMotion {
+  readonly startAt: number;
+  readonly endsAt: number;
+  readonly revolutionMs: number;
+  /** Kąt ramienia w `startAt` (rad). */
+  readonly startAngle: number;
+  /** Długość ramienia (px) na początku wiru (promień pierwszego uderzenia) i na końcu (promień ostatniego). */
+  readonly reachFrom: number;
+  readonly reachTo: number;
+}
+
+/**
  * Ucieczka windą (pomysł właściciela, krok 125): przy `hpRatio` HP boss przerywa walkę, w północnym murze areny
  * otwiera się winda, boss biegnie do niej (`speedMultiplier` × chód) i odjeżdża na górne piętro — to jego „pokonanie”
  * (łupy, karty, schody). Do tej chwili trafienia nie zbiją go poniżej 1 HP, więc ucieczka zawsze nastąpi.
@@ -825,6 +855,8 @@ export interface BossDefinition {
   readonly spill?: SpillAttackDefinition;
   /** Plątanie miotłą (brunetka, krok 126). */
   readonly tangle?: TangleAttackDefinition;
+  /** Wir miotły (sprzątaczki, krok 213). */
+  readonly broomSpin?: BroomSpinDefinition;
   /** Klucz bocianów, pikowanie, kwiat-oko i wir sukni (Brudna Wiedźma, krok 137). */
   readonly storkFlight?: StorkFlightDefinition;
   readonly birdDive?: BirdDiveDefinition;
@@ -886,7 +918,7 @@ export interface AreaStrike {
   /** Trafienie unieruchamia (plątanie brunetki, krok 126). */
   readonly root?: RootEffect;
   /** Wygląd strefy: dym zamiast czerwonego telegrafu; `spores` — czerwony telegraf, wybuch w kolorach soku (krok 111). */
-  readonly look?: 'smoke' | 'spores' | 'water' | 'tangle' | 'embers' | 'dive' | 'whirl' | 'sludge' | 'grate';
+  readonly look?: 'smoke' | 'spores' | 'water' | 'tangle' | 'embers' | 'dive' | 'whirl' | 'sludge' | 'grate' | 'spin';
 }
 
 /** Fala pocisków wystrzelonych równomiernie dookoła punktu. */
@@ -972,6 +1004,8 @@ export interface BossAttackPlan {
   readonly feast?: FeastBite;
   /** Zew spiżarni (Grzybowy Pożeracz). */
   readonly release?: LarderRelease;
+  /** Wir miotły (sprzątaczki, krok 213): obrót bossa i ramię miotły — sama warstwa wizualna, obrażenia niosą `strikes`. */
+  readonly spin?: BroomSpinMotion;
   /** Kiedy boss może znów się ruszać. */
   readonly endsAt: number;
 }

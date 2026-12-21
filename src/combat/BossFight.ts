@@ -21,7 +21,7 @@ import type { BossHudData, BossPortrait, Vector2 } from '@/core/types';
 import { bossPhaseMarks, bossPortrait } from '@/systems/BossPresentation';
 import { BOSS_PHASE_MARKS } from '@/config/bossPresentationConfig';
 import { hasLashFx, playLashFx } from '@/effects/BossLashFx';
-import type { BossDefinition, BossDogDefinition, BossId, GrateRow } from '@/core/bossTypes';
+import type { BossDefinition, BossDogDefinition, BossId, BroomSpinMotion, GrateRow } from '@/core/bossTypes';
 import type { Rng } from '@/core/random';
 import { createRng, deriveSeed } from '@/core/random';
 import { BOSS_SCALING } from '@/config/combatConfig';
@@ -80,6 +80,7 @@ import type { PlayerShot } from '@/systems/ShotResolver';
 import { resolvePlayerShot, shotTouches } from '@/systems/ShotResolver';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import { CLEANER_FX_VISUAL, WITCH_FX_VISUAL, spiderlingVisual } from '@/config/spriteConfig';
+import { broomSpinAngle, broomSpinReach, isBroomSpinning } from '@/systems/BroomSpin';
 import { ShoutSchedule } from '@/systems/BossShouts';
 import { EscapeStage, escapeStage, shouldEscape } from '@/systems/BossEscape';
 import type { DuetArrival } from '@/systems/BossDuet';
@@ -257,6 +258,8 @@ export class BossFight {
   private boss: Boss | null;
   private readonly arena: Room;
   private strikes: PendingStrike[] = [];
+  /** Wir miotły (krok 213): ramię miotły sprzątaczki rysowane co klatkę do końca wiru. */
+  private broomSpin: { readonly motion: BroomSpinMotion; readonly gfx: Phaser.GameObjects.Graphics } | null = null;
   private bursts: PendingBurst[] = [];
   private webs: ThrownWeb[] = [];
   private throws: PendingThrow[] = [];
@@ -880,6 +883,10 @@ export class BossFight {
       return to ? { ...web, from: to, to } : web;
     });
     const throws = plan.throws.map((thrown) => ({ ...thrown, to: moved.get(thrown.to) ?? thrown.to }));
+    if (plan.spin) {
+      this.broomSpin?.gfx.destroy();
+      this.broomSpin = { motion: plan.spin, gfx: scene.add.graphics().setDepth(RENDER_DEPTH.combatFx) };
+    }
     for (const strike of strikes) {
       const group = strikes.filter((other) => other.impactAt === strike.impactAt && other.telegraphStartAt === strike.telegraphStartAt);
       const lash = plan.kind === BossAttackKind.Lash && this.boss !== null && hasLashFx(this.boss.definition.id);
@@ -1410,8 +1417,35 @@ export class BossFight {
       .setPosition(Math.round(boss.x), Math.round(boss.y - boss.radius - COMBAT_WEIGHT_CONFIG.marks.gapPx));
   }
 
+  /** Ramię miotły w wirze (krok 213): jasny pas od bossa do zasięgu uderzenia, z ciemnym włosiem na końcu. */
+  private updateBroomSpin(now: number): void {
+    const spin = this.broomSpin;
+    if (!spin) return;
+    const boss = this.boss;
+    if (!boss || boss.isDead || boss.isFleeing || now >= spin.motion.endsAt) {
+      spin.gfx.destroy();
+      this.broomSpin = null;
+      return;
+    }
+    const gfx = spin.gfx.clear();
+    if (!isBroomSpinning(spin.motion, now)) return;
+    const v = CLEANER_FX_VISUAL.spin;
+    const angle = broomSpinAngle(spin.motion, now);
+    const reach = broomSpinReach(spin.motion, now);
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const tip = { x: boss.x + dx * reach, y: boss.y + dy * reach };
+    const base = { x: boss.x + dx * boss.radius, y: boss.y + dy * boss.radius };
+    gfx.lineStyle(v.armWidth + 2, v.armOutline, v.armAlpha).lineBetween(base.x, base.y, tip.x, tip.y);
+    gfx.lineStyle(v.armWidth, v.armColor, v.armAlpha).lineBetween(base.x, base.y, tip.x, tip.y);
+    // Włosie na końcu: poprzeczka prostopadła do ramienia, zbita do środka ramienia.
+    const from = { x: tip.x - dx * v.bristleLength, y: tip.y - dy * v.bristleLength };
+    gfx.lineStyle(v.bristleWidth, v.bristleColor, v.armAlpha).lineBetween(from.x, from.y, tip.x, tip.y);
+  }
+
   private updateStrikes(now: number): void {
     const { party, effects } = this.deps;
+    this.updateBroomSpin(now);
     this.updatePunishBang(now);
     this.punishGfx ??= this.deps.scene.add.graphics().setDepth(RENDER_DEPTH.combatFx);
     const punishGfx = this.punishGfx.clear();
@@ -1449,6 +1483,7 @@ export class BossFight {
         this.deps.decals.add('scorch', strike.center.x, strike.center.y);
       } else if (strike.look === 'dive') effects.blast(strike.center.x, strike.center.y, strike.radius, group, WITCH_FX_VISUAL.dive);
       else if (strike.look === 'whirl') effects.blast(strike.center.x, strike.center.y, strike.radius, group, WITCH_FX_VISUAL.whirl);
+      else if (strike.look === 'spin') effects.blast(strike.center.x, strike.center.y, strike.radius, group, CLEANER_FX_VISUAL.spin.blast);
       else if (strike.look === 'spores') {
         // Strąk zarodników (krok 111): wybuch w kolorach soku, rozprysk soku; płat grzybów wyrasta w tej chwili.
         effects.blast(strike.center.x, strike.center.y, strike.radius, [], SPORE_BLAST_VISUAL);
@@ -1865,6 +1900,8 @@ export class BossFight {
   /** Koniec walki (śmierć albo odjazd windą): zaplanowane ataki, pomocnicy i płaty znikają razem z bossem. */
   private clearFight(boss: Boss): void {
     this.ropeGfx?.clear();
+    this.broomSpin?.gfx.destroy();
+    this.broomSpin = null;
     for (const pending of [...this.strikes, ...this.bursts, ...this.pendingHelpers]) pending.gfx.destroy();
     this.punishGfx?.clear();
     this.punishBang?.text.destroy();

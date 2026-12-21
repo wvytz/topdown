@@ -7318,3 +7318,31 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 - **Karta nagrody:** dwuwierszowa nazwa przesuwa podtytuł, kropki i opis o drugi wiersz (`RewardScene.createCard`).
 
 **Weryfikacja:** `npm run build`; podgląd karty w Chromium (Pogrzebacz Palacza, Elektryczna strzała — dwa wiersze nazwy, bez nakładania). Liczby to model planowania, nie pełne biegi bota — **czeka na ocenę** `#ocena`: czy ok. 17 przedmiotów na run jest dobre, czy kapliczka na ~2 z 7 pięter nie jest za rzadka.
+
+## Krok 213 (laboratorium, gałąź `lab`): wir miotły sprzątaczek `#sprzataczki` `#ocena`
+
+**Skąd:** uwaga właściciela (21.12.2026): „sprzątaczki jeszcze nigdy nie zadały mi więcej niż jednego uderzenia; niech zaczną się kręcić wokół siebie z miotłą — duże obrażenia na dużym obszarze”.
+
+**Dlaczego prawie nie trafiały (kod + pomiar botem przed zmianą):**
+- Jedyny cios obszarowy to cios miotłą: strefa promienia 36–42 px, środek 30–34 px przed bossem, czyli zasięg ok. 66–76 px, z telegrafem 0,6 s. Kto trzyma dystans (łucznik, Czarodziejka) albo robi dash, praktycznie nie jest w zasięgu. Chlust to 6 obrażeń, plątanie 4 — oba lekkie; wiadro (tylko blondynka) działa z dystansu, ale ma 5 s odstępu i zadaje 5 + 14.
+- Walka jest krótka: blondynka walczy tylko do 2/3 HP (potem ucieka windą), brunetka do połowy (wraca blondynka z 1/3 HP). Przy zestawie z ok. 15–30 przedmiotów to kilka sekund ataków — pierwszy atak blondynki zaczyna się po 1,2 s otwarcia i 0,75 s telegrafu, a pierwszy atak ze wzoru to chlust (6 obrażeń).
+- Mierzone botem (`npm run bench:sprzataczki`, piętro 6, areny z `?boss=1`, 2 seedy × 3 bohaterowie, bot i P1 jako cele, dolewanie HP): walka trwa 35–55 s, 17–27 ataków ze wzoru, bot dostaje 19–28 trafień, ale większość to chlust (6) i plątanie (4); cios miotłą trafia 3–10 razy. Bot stoi w zasięgu — człowiek z unikami dostaje wielokrotnie mniej. Błędu (boss, który nie atakuje albo ginie przed ciosem) nie znalazłem: ataki ruszają zgodnie z `openingDelayMs`, ogłuszenie i poślizg na własnej kałuży tylko odsuwają kolejny atak (to zamierzone).
+
+**Zrobione:**
+- Nowy atak `BossAttackKind.BroomSpin` we wzorze obu sprzątaczek (`ai/cleanerAttacks.ts`, `core/bossTypes.ts` `BroomSpinDefinition`, `config/bossConfig.ts` `CLEANER_BROOM_SPIN`): telegraf **0,95 s** — cały pierwszy krąg (promień **80** px blondynka / **84** brunetka) świeci od zamachu, więc jest czas na odskok (bieg + dash ≈ 235 px). Potem **2 obroty co 0,45 s**, każdy o 14 px szerszy (odrzut z pierwszego obrotu zwykle nie wystarcza — trzeba odbiec), we wściekłości **3 obroty** i krótszy telegraf (×0,8). Obrażenia na trafienie: **15** blondynka, **18** brunetka (bazowo; na piętrze 6 po skalowaniu ok. 20 — to wartość zmierzona botem); skalują się z piętrem jak inne ataki (`scaleBossForFloor`). Odrzut 240/260. Po wirze **0,85 s** „zawrotu głowy” (po ciosie miotłą jest 0,6–0,65 s) — okno na kontratak. Boss w wirze stoi (strefy leżą na jego pozycji z chwili planu).
+- Wygląd: ten sam telegraf co inne strefy (czerwień, zaciskający się pierścień); od `spinUpMs` = 0,3 s przed pierwszym uderzeniem boss **obraca się** (kierunek postaci w 8 kierunkach razem z ramieniem, pętla animacji „polerowania” z błyskami), a od bossa do zasięgu kręgu biegnie **ramię miotły** (jasny pas z ciemnym obrysem i włosiem na końcu; `CLEANER_FX_VISUAL.spin`, `BossFight.updateBroomSpin`). Każdy obrót kończy wybuch w barwie mydlin (jasny błękit zamiast ognia). Okrzyki: „Zakręcę ci w głowie!”, „Wirówka!”, „Uwaga, zamiatam!”. Używa istniejącej klatki 'broom' na zamach i 'polish' w obrocie — bez nowych arkuszy.
+- Wyłącznik do porównań: `?spin=0` (sprzątaczki bez wiru; `withoutBroomSpin`). Liczby w `CLEANER_BROOM_SPIN` (blondynka) i nadpisaniu w `CLEANER_DARK`.
+- Narzędzie: `npm run bench:sprzataczki -- [--heroes …] [--seeds N] [--spin 0,1]` (`tools/cleaner-bench.mjs`) — walka z botem na `?floor=6&boss=1`, liczy ataki, trafienia i HP wg rodzaju ataku.
+
+**Pomiar botem (średnia z 2 seedów, piętro 6, wejście `?boss=1`; wir 0 → 1):**
+
+| bohater | walka (s) | trafień | HP przyjęte | trafień wirem na użycie |
+| --- | --- | --- | --- | --- |
+| barbarzyńca | 44 → 46 | 28,5 → 34 | 319 → 525 | ok. 1,7 |
+| łucznik | 35 → 45 | 19,5 → 30,5 | 203 → 485 | ok. 1,75 |
+| Czarodziejka | 41 → 44 | 26 → 32,5 | 268 → 477 | ok. 1,3 |
+
+Wir to teraz 5–7 użyć na walkę, a bot trafiony zostaje średnio 1,3–1,75 razy na użycie (stoi w zasięgu i dopiero potem odbiega); zadaje ok. 20 HP na trafienie. Łączne obrażenia wzrosły o ok. 60–140% względem walki bez wiru. Bot nie unika celowo (to prosty „wabik”), więc to **górna granica** — człowiek, który odskakuje w czasie telegrafu, dostanie 0–1 trafienia na wir; zdecydowanie bardziej niż wcześniej wymusza ruch i dash, ale nie zabija w ciemno.
+**Testy:** `tests/ai/BroomSpin.test.ts` (10: strefy, okno na reakcję i dystans ucieczki, kontratak, wściekłość, ruch ramienia, skalowanie piętra, animacje w arkuszu, wzór bez wiru, mózg bossa naprawdę go losuje). `npm run build` zielony. **Weryfikacja w przeglądarce** (Chromium, `?hero=barbarian&seed=1&floor=6&boss=1`, gra zatrzymana i krokowana): zrzuty telegrafu, zakrętu, obu uderzeń i końca wiru w `screens/krok213-wir-miotly/`; 0 błędów w konsoli.
+
+**Czeka na ocenę** `#ocena`: czy 15/18 obrażeń i telegraf 0,95 s są dobre (zbyt miękkie/zbyt twarde), czy sprzątaczki mają kręcić się tak samo często (wir to 1 z 3–4 ataków ze wzoru), czy ramię miotły ma być widoczniejsze. Nie sprawdzano ręcznie co-opu ani telefonu (wir używa zwykłych stref, więc działa u każdego bohatera).

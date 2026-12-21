@@ -2284,6 +2284,8 @@ export const ENEMY_PROJECTILE_VISUALS: Readonly<Partial<Record<EnemyVariant, Ene
 };
 
 export interface BossVisual extends EnemyVisual {
+  /** Animacja obrotu bossa w wirze miotły (krok 213): gra w pętli, a kierunek obraca się razem z ramieniem. */
+  readonly spin?: string;
   /** Animacja przed atakiem danego rodzaju; ataki bez wpisu (np. uderzenie Strażnika) mają tylko telegraf. */
   readonly attacks: Readonly<Partial<Record<BossAttackKind, string>>>;
   /** Trwały ślad w miejscu śmierci bossa. */
@@ -2394,10 +2396,12 @@ export const BOSS_VISUALS: Readonly<Record<BossId, BossVisual>> = {
     sheet: 'cleanerBlonde',
     move: 'walk',
     idle: 'polish',
+    spin: 'polish',
     attacks: {
       [BossAttackKind.Spill]: 'spill',
       [BossAttackKind.Hook]: 'bucket',
       [BossAttackKind.Cleave]: 'broom',
+      [BossAttackKind.BroomSpin]: 'broom',
       [BossAttackKind.Roar]: 'shout',
     },
     deathDecal: 'splat',
@@ -2408,10 +2412,12 @@ export const BOSS_VISUALS: Readonly<Record<BossId, BossVisual>> = {
     sheet: 'cleanerDark',
     move: 'walk',
     idle: 'polish',
+    spin: 'polish',
     attacks: {
       [BossAttackKind.Cleave]: 'broom',
       [BossAttackKind.Tangle]: 'tangle',
       [BossAttackKind.Spill]: 'spill',
+      [BossAttackKind.BroomSpin]: 'broom',
       [BossAttackKind.Roar]: 'shout',
     },
     deathDecal: 'splat',
@@ -2912,6 +2918,31 @@ export const CLEANER_FX_VISUAL = {
   polish: { sheet: 'polishSparkle', animation: 'twinkle', everyMs: 140, spread: 22 },
   /** Plątanie (krok 126): włosie u stóp unieruchomionego bohatera i napis. */
   tangle: { sheet: 'broomTangle', grow: 'grow', hold: 'hold', break: 'break', offsetY: 6, text: 'Zaplątany!', color: '#c8c0d8' },
+  /**
+   * Wir miotły (krok 213): ramię miotły rysowane od bossa do zasięgu ostatniego uderzenia (jasny pas z ciemnym obrysem,
+   * z włosiem na końcu), wybuch każdego obrotu w barwie mydlin zamiast czerwieni ognia.
+   */
+  spin: {
+    armColor: 0xf4f0e8,
+    armOutline: 0x2a2630,
+    armWidth: 3,
+    armAlpha: 0.9,
+    bristleColor: 0x2a2630,
+    bristleWidth: 7,
+    bristleLength: 14,
+    blast: {
+      frameMs: 60,
+      frames: [
+        { fill: 0xffffff, fillAlpha: 0.5, ring: 0xffffff, ringWidth: 3, ringAlpha: 1, sparks: 0 },
+        { fill: 0xbfe4ff, fillAlpha: 0.45, ring: 0xe8f6ff, ringWidth: 3, ringAlpha: 0.95, sparks: 14 },
+        { fill: 0x7fb8e8, fillAlpha: 0.3, ring: 0xbfe4ff, ringWidth: 2, ringAlpha: 0.8, sparks: 10 },
+        { fill: 0x3a4a6a, fillAlpha: 0.18, ring: 0x7fb8e8, ringWidth: 1, ringAlpha: 0.55, sparks: 5 },
+      ],
+      sparkColor: 0xffffff,
+      sparkSize: 2,
+      sparkReach: 0.95,
+    },
+  },
 } as const;
 
 export const SPIDERLING_DROP_VISUAL = {
