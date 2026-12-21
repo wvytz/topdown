@@ -7280,3 +7280,14 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Kolejność palców:** bot, który wciska Spację 0–30 ms PRZED drugim klawiszem skosu, trafia tylko 20–50% (dash startuje w tej samej klatce z kierunkiem osi/myszy). Test to wykrywa i nazywa „KOLEJNOŚĆ”. Do porównania dodany **opóźniony wybór kierunku** (`systems/DashSettle.ts`, `DASH_TRAVEL_CONFIG.directionSettleMs`, domyślnie **0 = wyłączone**; `?settle=40` włącza w adresie): dash rusza `settle` ms po Spacji z kierunkiem z tamtej chwili; skos wciśnięty przed Spacją startuje od razu. W teście bota 50% → 100% trafień kosztem 40 ms opóźnienia dashów z osi/z miejsca. **Czeka na ocenę** `#ocena`: czy włączyć na stałe (i ile ms).
 
 **Testy:** `tests/systems/DashTest.test.ts` (8), `PressBuffer.test.ts`, `DashSettle.test.ts`; pełny `npm run build` zielony. **Weryfikacja w Chromium (~25–40 FPS, bot z Playwright):** idealne wciśnięcie 20/20 (Czarodziejka, błąd 0 px, długość 77,0), Spacja po 0–30 ms przed kierunkiem 20–50% (KOLEJNOŚĆ), z `settle=40` 100%.
+
+## Krok 211 (laboratorium, gałąź `lab`): opóźniony wybór kierunku dasha włączony na stałe (30 ms)
+
+**Skąd:** wynik testu dasha od właściciela (21.12.2026, `#ocena`, Czarodziejka, bezprzewodowa klawiatura Surface Booka): trafione 14/20 (70%), po skosie 4/8; w 5 próbach drugi klawisz skosu doszedł średnio 11 ms po Spacji (KOLEJNOŚĆ), w 3 próbach przeglądarka nie dostała klawisza w ogóle lub po ponad 150 ms (SPRZĘT); zamrożeń 0, zgubionych Spacji 0.
+
+- `DASH_TRAVEL_CONFIG.directionSettleMs` = **30 ms** (było 0): ok. 2 klatki, z zapasem nad zmierzonymi 11 ms. Skos wciśnięty przed Spacją rusza od razu; opóźnienie dotyczy dashy po osi i z miejsca (nie da się odróżnić „oś” od „skos z drugim klawiszem tuż po Spacji”). Tylko Spacja z klawiatury — pad nie czeka. `?settle=0` wyłącza (porównanie), `?settle=N` ustawia inną wartość.
+- Panel wyniku testu zna opóźnienie i odpowiednio opisuje „KOLEJNOŚĆ”; `lab.html`: link „bez opóźnienia kierunku” do porównań.
+- Nie do naprawienia w grze: 3 próby bez klawisza (klawiatura/połączenie albo zbyt późne wciśnięcie) — sprzęt.
+
+**Weryfikacja (Chromium, bot, Spacja 0 ms przed kierunkiem, średnio 17 ms spóźnienia):** domyślnie 20/20, `?settle=0` 14/20; test na osiach bez spóźnienia nadal 20/20; `npm run build` zielony (3498 testów).
+**Czeka na ocenę** `#ocena`: czy 30 ms nie przeszkadza w dashu po osi / z miejsca.

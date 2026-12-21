@@ -21,9 +21,11 @@ export const DASH_TRAVEL_CONFIG = {
   /**
    * Opóźniony wybór kierunku (krok 210): od wciśnięcia Spacji do startu dasha mija tyle ms, by dojść mógł drugi klawisz
    * skosu (palce nie naciskają jednocześnie — 20–40 ms różnicy wystarcza, by dash poszedł osią zamiast skosu). Nie czeka,
-   * gdy kierunek jest już skosem. 0 = wyłączone (domyślnie, do oceny); `?settle=40` włącza w adresie.
+   * gdy kierunek jest już skosem. Krok 211: włączone na stałe w labie, 30 ms — z testu Wicia (Surface Book, klawiatura
+   * bezprzewodowa) drugi klawisz skosu dochodził średnio 11 ms po Spacji; 30 ms to ok. 2 klatki. `?settle=0` wyłącza
+   * (porównanie), `?settle=40` ustawia inną wartość.
    */
-  directionSettleMs: 0,
+  directionSettleMs: 30,
   /** Przy tyle px reszty dash uznajemy za dokończony. */
   arriveEpsilonPx: 0.5,
   /** Zakres długości klatki (ms), którym liczymy prędkość ostatniego kroku — chroni przed zerem i skokami. */
