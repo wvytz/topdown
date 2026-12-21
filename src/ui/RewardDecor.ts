@@ -11,75 +11,23 @@ import { drawFrame } from '@/ui/UiFrame';
  */
 
 export const REWARD_TEXTURES = {
-  pixel: 'reward-pixel',
-  star: 'reward-star',
   vignette: 'reward-vignette',
-  rays: 'reward-rays',
 } as const;
 
-/** Gwiazdka 7×7: krzyż z jaśniejszym środkiem — tintowana barwą rzadkości. */
-const STAR_PATTERN = ['...#...', '...#...', '..###..', '#######', '..###..', '...#...', '...#...'];
-
-/** Tworzy (raz na grę) tekstury pomocnicze: piksel, gwiazdkę, winietę i promienie światła. */
+/** Tworzy (raz na grę) teksturę winiety tła. */
 export function ensureRewardTextures(scene: Phaser.Scene): void {
   const textures = scene.textures;
-  if (!textures.exists(REWARD_TEXTURES.pixel)) {
-    const g = scene.make.graphics({ x: 0, y: 0 }, false);
-    g.fillStyle(0xffffff, 1).fillRect(0, 0, 2, 2);
-    g.generateTexture(REWARD_TEXTURES.pixel, 2, 2);
-    g.destroy();
-  }
-  if (!textures.exists(REWARD_TEXTURES.star)) {
-    const g = scene.make.graphics({ x: 0, y: 0 }, false);
-    g.fillStyle(0xffffff, 1);
-    STAR_PATTERN.forEach((row, y) => [...row].forEach((c, x) => c === '#' && g.fillRect(x, y, 1, 1)));
-    g.generateTexture(REWARD_TEXTURES.star, 7, 7);
-    g.destroy();
-  }
-  if (!textures.exists(REWARD_TEXTURES.vignette)) {
-    const canvas = textures.createCanvas(REWARD_TEXTURES.vignette, 480, 270);
-    const ctx = canvas?.getContext();
-    if (canvas && ctx) {
-      const gradient = ctx.createRadialGradient(240, 150, 40, 240, 150, 330);
-      gradient.addColorStop(0, 'rgba(3,3,8,0)');
-      gradient.addColorStop(0.55, 'rgba(3,3,8,0.35)');
-      gradient.addColorStop(1, 'rgba(2,2,6,0.92)');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 480, 270);
-      canvas.refresh();
-    }
-  }
-  if (!textures.exists(REWARD_TEXTURES.rays)) {
-    const size = 256;
-    const canvas = textures.createCanvas(REWARD_TEXTURES.rays, size, size);
-    const ctx = canvas?.getContext();
-    if (canvas && ctx) {
-      const c = size / 2;
-      const fade = ctx.createRadialGradient(c, c, 6, c, c, c);
-      fade.addColorStop(0, 'rgba(255,255,255,0.95)');
-      fade.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = fade;
-      const rays = REWARD_SCREEN.rays.count;
-      for (let i = 0; i < rays; i++) {
-        const centre = (i / rays) * Math.PI * 2;
-        const half = (Math.PI / rays) * 0.42;
-        ctx.beginPath();
-        ctx.moveTo(c, c);
-        ctx.arc(c, c, c, centre - half, centre + half);
-        ctx.closePath();
-        ctx.fill();
-      }
-      canvas.refresh();
-    }
-  }
-}
-
-/** Pełny dysk z pikseli (wiersz po wierszu) — ostre krawędzie, w odróżnieniu od `fillCircle`. */
-export function pixelDisc(g: Phaser.GameObjects.Graphics, cx: number, cy: number, radius: number): void {
-  for (let dy = -radius; dy <= radius; dy++) {
-    const half = Math.floor(Math.sqrt(radius * radius - dy * dy));
-    g.fillRect(cx - half, cy + dy, half * 2 + 1, 1);
-  }
+  if (textures.exists(REWARD_TEXTURES.vignette)) return;
+  const canvas = textures.createCanvas(REWARD_TEXTURES.vignette, 480, 270);
+  const ctx = canvas?.getContext();
+  if (!canvas || !ctx) return;
+  const gradient = ctx.createRadialGradient(240, 150, 40, 240, 150, 330);
+  gradient.addColorStop(0, 'rgba(3,3,8,0)');
+  gradient.addColorStop(0.55, 'rgba(3,3,8,0.35)');
+  gradient.addColorStop(1, 'rgba(2,2,6,0.92)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 480, 270);
+  canvas.refresh();
 }
 
 /** Romb z pikseli o „promieniu” r (r = 2 → 5×5). */
@@ -113,12 +61,7 @@ export function drawPlate(g: Phaser.GameObjects.Graphics, cx: number, y: number,
   const x = Math.round(cx - w / 2);
   g.fillStyle(0x07060c, 0.92).fillRect(x, y, w, h);
   g.fillStyle(theme.dark, 1).fillRect(x, y, w, 1).fillRect(x, y + h - 1, w, 1);
-  g.fillStyle(theme.accent, 0.5).fillRect(x + 4, y + 1, w - 8, 1).fillRect(x + 4, y + h - 2, w - 8, 1);
-  pixelDiamond(g, x, y + Math.floor(h / 2), 3, UI_PALETTE.ink);
-  pixelDiamond(g, x, y + Math.floor(h / 2), 2, theme.accent);
-  pixelDiamond(g, x + w - 1, y + Math.floor(h / 2), 3, UI_PALETTE.ink);
-  pixelDiamond(g, x + w - 1, y + Math.floor(h / 2), 2, theme.accent);
-}
+  }
 
 export interface CardFrameOptions {
   readonly hover: boolean;
@@ -139,29 +82,12 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
- * Mroczne tło wnętrza karty: ciemnienie ku dołowi, winieta przy krawędziach, mgiełka i runiczny pierścień za ikoną
- * w barwie rzadkości oraz rozsypany pył. Barwa jest tu tylko tchnieniem — tekst leży na prawie czarnym polu.
+ * Matowe tło wnętrza karty: ciemnienie ku dołowi, winieta przy krawędziach i rozsypany pył (jak kurz w ruinie).
+ * Bez poświat i pierścieni — tekst leży na prawie czarnym polu.
  */
 export function drawCardBackdrop(g: Phaser.GameObjects.Graphics, left: number, top: number, w: number, h: number, theme: RewardTheme, seed: number): void {
-  const iconX = left + w / 2;
-  const iconY = top + REWARD_SCREEN.card.iconCenterY;
   // Ciemnienie ku dołowi: pasy co 8 px, od 0 do 0,4.
   for (let y = 0; y < h - 4; y += 8) g.fillStyle(0x000000, 0.4 * (y / h)).fillRect(left + 2, top + 2 + y, w - 4, 8);
-  // Mgiełka za ikoną.
-  for (const [radius, alpha] of [[54, 0.025], [44, 0.03], [34, 0.035]] as const) {
-    g.fillStyle(theme.glow, alpha);
-    pixelDisc(g, iconX, iconY, radius);
-  }
-  // Runiczny pierścień: kropkowany zewnętrzny i cienki wewnętrzny.
-  const dots = 28;
-  for (let i = 0; i < dots; i++) {
-    const angle = (i / dots) * Math.PI * 2;
-    g.fillStyle(theme.dark, 0.7).fillRect(Math.round(iconX + Math.cos(angle) * 46) - 1, Math.round(iconY + Math.sin(angle) * 46), 2, 1);
-  }
-  for (let i = 0; i < 120; i++) {
-    const angle = (i / 120) * Math.PI * 2;
-    g.fillStyle(theme.dark, 0.28).fillRect(Math.round(iconX + Math.cos(angle) * 40), Math.round(iconY + Math.sin(angle) * 40), 1, 1);
-  }
   // Pył: pojedyncze piksele, więcej przy dolnej połowie (jak kurz osiadający w krypcie).
   const random = seededRandom(seed);
   for (let i = 0; i < REWARD_SCREEN.card.dust; i++) {
@@ -185,16 +111,11 @@ export function drawCardBackdrop(g: Phaser.GameObjects.Graphics, left: number, t
 export function drawCardFrame(g: Phaser.GameObjects.Graphics, left: number, top: number, w: number, h: number, theme: RewardTheme, options: CardFrameOptions): void {
   const { hover, seed } = options;
   const footerH = REWARD_SCREEN.card.footerHeight;
-  // Poświata wokół karty pod myszą / padem.
-  if (hover) {
-    g.fillStyle(theme.glow, 0.28).fillRect(left - 2, top + 2, 1, h - 4).fillRect(left + w + 1, top + 2, 1, h - 4).fillRect(left + 2, top - 2, w - 4, 1).fillRect(left + 2, top + h + 1, w - 4, 1);
-    g.fillStyle(theme.glow, 0.14).fillRect(left - 4, top + 4, 1, h - 8).fillRect(left + w + 3, top + 4, 1, h - 8).fillRect(left + 4, top - 4, w - 8, 1).fillRect(left + 4, top + h + 3, w - 8, 1);
-  }
   drawFrame(g, left, top, w, h, {
     fill: hover ? lighten(theme.fill, 0.06) : theme.fill,
     fillAlpha: 0.97,
     edge: hover ? theme.light : theme.accent,
-    rivets: theme.richness > 0 || hover ? theme.accent : UI_PALETTE.edge,
+    rivets: theme.richness > 0 || hover ? theme.dark : UI_PALETTE.edge,
   });
   drawCardBackdrop(g, left, top, w, h, theme, seed);
   // Cienka poświata pod górną krawędzią — jedyne „wypełnienie” kolorem, resztę niesie ramka.
@@ -220,28 +141,6 @@ export function drawCardFrame(g: Phaser.GameObjects.Graphics, left: number, top:
       g.fillRect(cx, sy > 0 ? cy : cy - 7, 1, 8);
     }
   }
-  if (theme.richness >= 2) {
-    const inset = 7;
-    g.fillStyle(theme.accent, 0.35);
-    g.fillRect(left + inset + 6, top + inset, w - (inset + 6) * 2, 1).fillRect(left + inset + 6, top + h - inset - 1, w - (inset + 6) * 2, 1);
-    g.fillRect(left + inset, top + inset + 6, 1, h - (inset + 6) * 2).fillRect(left + w - inset - 1, top + inset + 6, 1, h - (inset + 6) * 2);
-    // Klejnoty: w narożnikach i pośrodku boków.
-    for (const [gx, gy] of [
-      [left + 11, top + 11],
-      [left + w - 12, top + 11],
-      [left + 11, top + h - 12],
-      [left + w - 12, top + h - 12],
-    ] as const) {
-      pixelDiamond(g, gx, gy, 2, UI_PALETTE.ink);
-      pixelDiamond(g, gx, gy, 1, theme.light);
-    }
-    for (const gx of [left + 2, left + w - 3]) {
-      const gy = top + Math.round(h * 0.5);
-      pixelDiamond(g, gx, gy, 4, UI_PALETTE.ink);
-      pixelDiamond(g, gx, gy, 3, theme.dark);
-      pixelDiamond(g, gx, gy, 1, theme.light);
-    }
-  }
 }
 
 /** Wstążka na górze karty: płytka z ostrymi końcami i klejnotami po bokach napisu. */
@@ -249,58 +148,14 @@ export function drawRibbon(g: Phaser.GameObjects.Graphics, cx: number, top: numb
   const h = 19;
   const x = Math.round(cx - w / 2);
   const y = top - 9;
-  drawFrame(g, x, y, w, h, { fill: 0x0b0a12, fillAlpha: 1, edge: theme.accent, bevel: null, rivets: theme.light });
-  g.fillStyle(theme.accent, 0.22).fillRect(x + 3, y + 3, w - 6, 3);
+  drawFrame(g, x, y, w, h, { fill: 0x0b0a12, fillAlpha: 1, edge: theme.accent, bevel: null, rivets: theme.dark });
   g.fillStyle(theme.dark, 1).fillRect(x + 3, y + h - 4, w - 6, 1);
 }
 
-/** Płytka nagłówka „BOSS POKONANY”: sześciokątna tabliczka z podwójną złotą linią u góry i u dołu. */
-export function drawHeadingPlate(g: Phaser.GameObjects.Graphics, cx: number, cy: number, w: number, h: number): void {
-  const { gold, goldDark, plate, plateAlpha } = REWARD_SCREEN.heading;
-  const top = Math.round(cy - h / 2);
-  const left = Math.round(cx - w / 2);
-  for (let row = 0; row < h; row++) {
-    const d = Math.abs(row - (h - 1) / 2);
-    const inset = Math.floor(d * 0.55);
-    const xs = left + inset;
-    const width = w - inset * 2;
-    const edge = row === 0 || row === h - 1;
-    g.fillStyle(UI_PALETTE.ink, 1);
-    if (edge) {
-      g.fillRect(xs, top + row, width, 1);
-      continue;
-    }
-    g.fillStyle(plate, plateAlpha).fillRect(xs + 1, top + row, width - 2, 1);
-    g.fillStyle(gold, 1).fillRect(xs, top + row, 2, 1).fillRect(xs + width - 2, top + row, 2, 1);
-  }
-  g.fillStyle(gold, 1).fillRect(left + 14, top + 1, w - 28, 1).fillRect(left + 14, top + h - 2, w - 28, 1);
-  g.fillStyle(goldDark, 1).fillRect(left + 20, top + 4, w - 40, 1).fillRect(left + 20, top + h - 5, w - 40, 1);
-  // Złoty połysk na górnej krawędzi.
-  g.fillStyle(0xfff0b0, 0.5).fillRect(left + 30, top + 2, w - 60, 1);
-  // Rombowe ucha po bokach.
-  for (const x of [left + 2, left + w - 3]) {
-    pixelDiamond(g, x, top + Math.floor(h / 2), 4, UI_PALETTE.ink);
-    pixelDiamond(g, x, top + Math.floor(h / 2), 3, gold);
-    pixelDiamond(g, x, top + Math.floor(h / 2), 1, 0xfff0b0);
-  }
-}
-
-/** Zawijas po obu stronach nagłówka: linia, trzy malejące romby, krótka kropka. `dir` −1 w lewo, 1 w prawo. */
-export function drawFlourish(g: Phaser.GameObjects.Graphics, x: number, cy: number, dir: -1 | 1): void {
-  const { gold, goldDark } = REWARD_SCREEN.heading;
-  const at = (offset: number): number => x + dir * offset;
-  const line = (from: number, to: number, color: number, alpha: number, dy = 0): void => {
-    const a = Math.min(at(from), at(to));
-    g.fillStyle(color, alpha).fillRect(a, cy + dy, Math.abs(to - from) + 1, 1);
-  };
-  line(0, 96, gold, 0.85);
-  line(8, 80, goldDark, 0.9, 2);
-  line(8, 80, goldDark, 0.9, -2);
-  line(30, 60, gold, 0.45, 4);
-  line(30, 60, gold, 0.45, -4);
-  pixelDiamond(g, at(14), cy, 3, UI_PALETTE.ink);
-  pixelDiamond(g, at(14), cy, 2, gold);
-  pixelDiamond(g, at(52), cy, 2, gold, 0.9);
-  pixelDiamond(g, at(84), cy, 1, gold, 0.7);
-  g.fillStyle(gold, 0.5).fillRect(at(100), cy, 2, 1);
+/** Prosta linia pod nagłówkiem z małym krzyżem pośrodku (ten sam język co ekran „POLEGŁEŚ”). */
+export function drawRule(g: Phaser.GameObjects.Graphics, cx: number, y: number, half: number): void {
+  const { rule } = REWARD_SCREEN.heading;
+  g.fillStyle(rule, 0.9).fillRect(cx - half, y, half - 8, 1).fillRect(cx + 9, y, half - 8, 1);
+  g.fillStyle(UI_PALETTE.ink, 1).fillRect(cx - 1, y - 5, 3, 11).fillRect(cx - 4, y - 2, 9, 3);
+  g.fillStyle(rule, 1).fillRect(cx, y - 4, 1, 9).fillRect(cx - 3, y - 1, 7, 1);
 }

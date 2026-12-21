@@ -7406,3 +7406,19 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Weryfikacja:** Chromium (Vite dev, `?hero=barbarian&floor=1&seed=7&items=...` ze wszystkimi 19 przedmiotami): HUD z pełnym rzędem, ekran nagrody z kartą bazową, efektu broni, relikwii i przemiany (wywołany z konsoli jak w kroku 216). Arkusz przed/po i zrzuty w `screens/krok217-ikony/`.
 
 **Czeka na ocenę** `#ocena`: czy ikony są rozpoznawalne w HUD (24 px) — najwięcej wątpliwości: Elektryczna strzała, Wampirzy kieł (zostały bliskie dawnym sylwetkom), Fajka Barona. Osobne ikony „na kartę” (większe niż HUD) są możliwe, ale wymagałyby nowego rozmiaru atlasu.
+
+## Krok 218 (laboratorium, gałąź `lab`): ekran nagrody bez „świętowania” — surowo i ponuro `#ocena` `#interfejs`
+
+**Skąd:** uwaga właściciela (21.12.2026): „ten ekran wygląda jak z jakiegoś SLOTS — jednorękiego bandyty; my tu nie świętujemy jackpotów, tylko przemy na przód byle przeżyć. Nie chodzi o to, by karty były ciemniejsze; zwiększ szczegółowość spriteów, bo trudno się domyślić, że to pięść albo but.”
+
+**Zrobione (tło i kolory kart zostają jak po kroku 216b — karty nie ciemnieją):**
+- **Usunięte wszystko, co świętuje:** obracające się promienie, kolorowe iskry i cząstki, migoczące gwiazdki wokół kart i przy nagłówku, pulsująca poświata i runiczny pierścień za ikoną, poświata wokół karty pod myszą, wybuch iskier po wyborze, klejnoty i druga ramka na przemianie/relikwii, odbicie `Back.easeOut` przy wejściu.
+- **Nagłówek:** zwykły kostny napis (`#d8ccb0`) i cienka linia z krzyżem pod nim — ten sam język co ekran „POLEGŁEŚ”; bez złotej tabliczki i zawijasów.
+- **Barwy rzadkości stłumione** (matowe złoto, wyblakła zieleń i czerwień, `REWARD_THEMES`), nadal tylko na obwódkach, wstążce, tabliczce nazwy, kropkach i stopce; romby legendy zastąpiły małe kwadraciki.
+- **Ruch:** krótkie wyblaknięcie i podjazd o 14 px (`Quad`), unoszenie karty pod myszą o 3 px, po wyborze reszta kart gaśnie (180 ms); ikony stoją w miejscu.
+- Kod ekranu jest krótszy: z `ui/RewardDecor.ts` zniknęły promienie, gwiazdki, tabliczka nagłówka, zawijasy i dyski poświaty; „Mniej błysków” nie ma już czego wyłączać na tym ekranie.
+
+**Sprite'y:** nowe, bardziej szczegółowe ikony przedmiotów (16×16, rzadkości, relikwie, przemiany) wprowadził osobny krok 217 — ekran nagrody używa ich (przemiana ma ikonę przemiany); iskierki na ikonie przemiany są częścią tego sprite'a (zasada z HUD-u), nie ozdobą ekranu.
+
+**Weryfikacja:** `npm run build` zielony (3536 testów); Chromium, trzy zestawy kart (przemiana + rozwój + relikwia; 2 relikwie + przemiana; baza + efekt + relikwia z nagłówkiem „SPRZĄTACZKA UCIEKŁA!”), kliknięcie wybiera właściwy przedmiot, 0 błędów w konsoli. Zrzuty: `screens/krok214-ekran-nagrody/8-…10-`.
+
