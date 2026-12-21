@@ -2443,16 +2443,23 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Powrót drabiną: piętro budzi się dokładnie takie, jakie zostawiono; zmieniają się tylko HP, złoto i miejsce ekipy (przy ołtarzu). */
   private climbFromVault(result: VaultResult): void {
     if (!this.diving) return;
-    this.scene.stop(SceneKey.TrapVault);
+    // Porażka w komnatach (decyzja właściciela 21.12): POLEGŁEŚ ma się pokazać na tle biomu, a nie na piętrze —
+    // scena komnat zostaje zamrożona i widoczna, piętro budzi się ukryte tylko po to, by poprowadzić ekran śmierci.
+    const lost = result.outcome === 'defeat';
+    if (!lost) this.scene.stop(SceneKey.TrapVault);
     (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
     this.scene.wake();
+    if (lost) {
+      this.scene.setVisible(false, SceneKey.Game);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.stop(SceneKey.TrapVault));
+    }
     (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
     this.input.keyboard?.resetKeys();
     this.diving = false;
     const now = this.time.now;
     const cam = this.cameras.main;
     cam.resetFX();
-    cam.fadeIn(600, 10, 5, 0);
+    if (!lost) cam.fadeIn(600, 10, 5, 0);
     // HP z komnat (pułapki ranią, leczenia tam nie ma); poległy w komnatach wraca jako powalony.
     this.party.members.forEach((hero, i) => {
       const hp = result.hp[i];
@@ -2465,7 +2472,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     const at = this.crusher?.surfacePoint() ?? DungeonView.tileToWorldCenter(this.dungeon.playerSpawn);
     this.party.members.forEach((hero, i) => (hero.body as Phaser.Physics.Arcade.Body).reset(at.x + (i === 0 ? -14 : 14), at.y));
     this.leashFrom = null;
-    sound.play(SoundCue.Elevator, at);
+    if (!lost) sound.play(SoundCue.Elevator, at);
     // Komnata wyboru z pięcioma przedmiotami (decyzja właściciela 21.12): każdy bohater bierze jeden, rząd pod północnym murem pokoju ołtarza.
     if (result.outcome === 'climbed') this.openChoiceVault();
     diag.note('vault-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });

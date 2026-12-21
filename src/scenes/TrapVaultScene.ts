@@ -470,9 +470,9 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
   private beginLost(time: number): void {
     this.phase = VaultPhase.Lost;
     this.phaseAt = time;
-    this.cameras.main.fadeOut(900, 20, 10, 5);
+    // Bez zaciemnienia: ekran POLEGŁEŚ pojawia się na tle komnat (scena zostaje zamrożona po `finish`).
     diag.note('vault-lost', { floor: this.vault.floorNumber });
-    this.time.delayedCall(950, () => this.finish('defeat'));
+    this.time.delayedCall(1100, () => this.finish('defeat'));
   }
 
   private finish(outcome: 'climbed' | 'defeat'): void {
