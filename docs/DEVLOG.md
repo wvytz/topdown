@@ -7429,3 +7429,14 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Weryfikacja w przeglądarce (Chromium):** `?flooded=1` (solo i z botem), prawdziwa droga `?flood=1` (ołtarz → woda → zejście z płyt → cysterna → wyrwa → powrót), utonięcie wszystkich → ekran śmierci; 0 błędów w konsoli. Zrzuty: `screens/krok218-podwodny-biom/`.
 
 **Czeka na ocenę** `#ocena`: czy tlen 16 s i odstęp baniek jest trafiony, czy bez broni pod wodą to dobry kierunek (pytanie do Wicia w dokumencie), wygląd (kaustyki, kolory), czy kara 25 HP także na dnie ma zostać. Backlog: pauza w cysternie, wrogowie wodni, własny arkusz kafli, dźwięk pod wodą, ciśnienie, wersja dla Aktu II.
+
+
+## Krok 219 (laboratorium, gałąź `lab`): cysterna po uwagach Wicia — kara to sam spadek, komnata wyboru z pięcioma przedmiotami `#zatopiona-cysterna` `#decyzja`
+
+**Skąd:** uwaga właściciela (21.12.2026): „kara za nieudaną próbę będzie spadek na to piętro i dopiero tam niech postacie zaczną tracić życie. A na koniec z obu tych biomów będzie komnata z pięcioma przedmiotami, każdy z graczy bierze jeden”.
+
+- **Kara zmieniona (tylko Zalewana komnata):** porażka w wodzie nie zostawia już 25 HP, kara to sam spadek do cysterny. Życie bohaterowie tracą dopiero tam: meduza 12 HP (było 5), duszenie 8 HP co 0,9 s (było 4). Pozostałe zabójcze próby bez zmian (reguła 4 kategorii: 25 HP). Bohaterowie schodzą z pełnym HP, w cysternie HP nie wraca.
+- **Komnata wyboru (współdzielony składnik, nazwa `ChoiceVaultSite`):** `world/ChoiceVaultSite.ts` (rysunek, zasięg, [E]), `systems/ChoiceVault.ts` (czysta logika: `pickVaultItems` — 5 różnych przedmiotów ważonych `weight`, `ChoiceVaultState` — kto wziął który piedestał, każdy bohater dokładnie jeden), `config/choiceVaultConfig.ts` (liczby i napisy). Pięć piedestałów z ikonami w rzędzie; [E] przy piedestale pokazuje nazwę i efekt, wzięty piedestał gaśnie (w co-opie z podpisem „wziął: P1”); gdy wszyscy żywi wzięli (solo: jeden), reszta przedmiotów rozwiewa się. Bot-partner sam bierze losowy wolny po 2,5 s. API: `new ChoiceVaultSite({ scene, center, party, pool, rng, grantItem, onDone?, isBot?, maxWidthPx? })`, `update(now, interactOf)`, `canTake` (flaga „można interakcję” w HUD).
+- **Użycie w cysternie:** po wynurzeniu wyrwą bohaterowie lądują w osuszonej Zalewanej komnacie, a pod jej północnym murem stoi rząd piedestałów (pula = suma przedmiotów przydatnych obu bohaterom). Test `?flooded=1` (bez komnaty próby) stawia rząd nad miejscem startu piętra.
+- Testy: `tests/systems/choiceVault.test.ts`; przeglądarka: solo (jeden przedmiot, koniec), z botem (P1 i bot po jednym, drugi raz nie da się wziąć, koniec), 0 błędów. Zrzuty: `screens/krok219-komnata-wyboru/`.
+- **Czeka na ocenę** `#ocena`: czy 5 przedmiotów za samo przetrwanie cysterny to nie za dużo względem budżetu przedmiotów (krok 212), czy HP z cysterny ma w ogóle wracać (teraz tak, bez leczenia).

@@ -64,7 +64,7 @@ export const FLOOD_VISUAL = {
     sink: 'PŁYTY TONĄ!',
     win: 'ZALICZONE!',
     lost: 'TONIESZ!',
-    shock: 'Porażenie!',
+    shock: 'Toniesz!',
   },
   colors: { rise: '#9bf06a', sink: '#ffe27a', win: '#7dffb0', fail: '#ff7a6a' },
 } as const;
