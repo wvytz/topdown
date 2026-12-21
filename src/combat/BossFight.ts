@@ -21,6 +21,8 @@ import type { BossHudData, BossPortrait, Vector2 } from '@/core/types';
 import { bossPhaseMarks, bossPortrait } from '@/systems/BossPresentation';
 import { BOSS_PHASE_MARKS } from '@/config/bossPresentationConfig';
 import { hasLashFx, playLashFx } from '@/effects/BossLashFx';
+import { BossStageFx } from '@/effects/BossStageFx';
+import { BOSS_FX_THEMES } from '@/config/bossFxConfig';
 import type { BossDefinition, BossDogDefinition, BossId, BroomSpinMotion, GrateRow } from '@/core/bossTypes';
 import type { Rng } from '@/core/random';
 import { createRng, deriveSeed } from '@/core/random';
@@ -276,6 +278,8 @@ export class BossFight {
   private readonly spiderlingDefinition: SpiderlingDefinition | null;
   /** Trwa animacja śmierci — boss już nie walczy, ale nagroda i kraty czekają na jej koniec. */
   private dying = false;
+  /** Oprawa wizualna bossa (krok 214): aura, poświata, wejście, śmierć; null, gdy boss nie ma motywu. */
+  private stageFx: BossStageFx | null = null;
   /** Spiżarnia Grzybowego Pożeracza (krok 33): kokony z zarażonymi. */
   private larders: LarderCocoon[] = [];
   private readonly larderRng: Rng;
@@ -374,6 +378,10 @@ export class BossFight {
     const rng = createRng(deriveSeed(seed, BOSS_SEED_SALT));
     const boss = new Boss(deps.scene, spawn.x, spawn.y, definition, rng);
     this.boss = boss;
+    // `?bossFx=0` — walka bez oprawy z kroku 214 (porównanie przed/po).
+    const fxOff = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('bossFx') === '0';
+    const fxTheme = fxOff ? undefined : BOSS_FX_THEMES[definition.id];
+    this.stageFx = fxTheme ? new BossStageFx(deps.scene, fxTheme, definition.radius) : null;
     this.retinue = definition.retinue && deps.spawnHelper ? new RetinueSchedule(definition.retinue) : null;
     this.retinueRng = createRng(deriveSeed(seed, RETINUE_SEED_SALT));
     this.reflectRng = createRng(deriveSeed(seed, REFLECT_SEED_SALT));
@@ -575,6 +583,9 @@ export class BossFight {
     }
     // Walka zaczyna się, gdy którykolwiek żywy bohater wejdzie na arenę.
     if (!boss.isFighting && this.deps.party.living.some((member) => this.isInArena(member))) boss.activate(now);
+    // Wejście (pierścień pyłu) przy pierwszym przebudzeniu — także gdy boss ruszył od trafienia.
+    if (boss.isFighting) this.stageFx?.enter(boss, boss.radius);
+    this.stageFx?.update(boss, now);
 
     this.lastNow = now;
     const burn = boss.tickBurn(now);
@@ -1873,8 +1884,11 @@ export class BossFight {
     this.deps.effects.deathBurst(boss.x, boss.y, boss.definition.color, boss.radius * 1.5);
     combatFeel.bossKill(boss, boss.radius, boss.definition.color);
     sound.play(SoundCue.BossDeath, boss);
+    const stageFx = this.stageFx;
     this.clearFight(boss);
     const position: Vector2 = { x: boss.x, y: boss.y };
+    // Śmierć w locie przenosi zwłoki na miejsce lądowania — oprawa wybucha tam, gdzie leży boss.
+    stageFx?.death(position, boss.radius);
     const { visual, facing } = boss;
     boss.destroy();
     this.boss = null;
@@ -1899,6 +1913,8 @@ export class BossFight {
 
   /** Koniec walki (śmierć albo odjazd windą): zaplanowane ataki, pomocnicy i płaty znikają razem z bossem. */
   private clearFight(boss: Boss): void {
+    this.stageFx?.destroy();
+    this.stageFx = null;
     this.ropeGfx?.clear();
     this.broomSpin?.gfx.destroy();
     this.broomSpin = null;

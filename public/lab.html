@@ -52,6 +52,12 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Upgrade wizualny bossów — paczka 1 (krok 214)', 'Król Szlamu, pajęczy duet i Grzybowy Pożeracz dostają oprawę: aura z cząstek (bąble szlamu, zarodniki, jedwab), poświata na posadzce, pierścień pyłu przy wejściu i bogatsza śmierć (pierścienie i odłamki). Bez zmian mechaniki. Trzeci link wyłącza oprawę do porównania.', [
+      ['Król Szlamu (piętro 1)', './?hero={hero}&floor=1&seed=7&boss=1'],
+      ['pajęczy duet (piętro 2)', './?hero={hero}&floor=2&seed=7&boss=1'],
+      ['Grzybowy Pożeracz (piętro 3)', './?hero={hero}&floor=3&seed=7&boss=1'],
+      ['Król Szlamu BEZ oprawy (do porównania)', './?hero={hero}&floor=1&seed=7&boss=1&bossFx=0'],
+    ], '2026-12-21'],
     ['Wir miotły sprzątaczek (krok 213)', 'Sprzątaczki (piętro 6, Lustrzana komnata) kręcą się wokół siebie z miotłą: czerwony krąg świeci od zamachu przez 0,95 s (czas na odskok poza krąg), potem 2 obroty co 0,45 s, każdy o 14 px szerszy (we wściekłości 3). Duże obrażenia na dużym obszarze (ok. 20 HP na piętrze 6), ramię miotły obraca się razem z postacią. Po wirze 0,85 s „zawrotu głowy” — okno na kontratak. Wir to 1 z 3–4 ataków ze wzoru; okrzyki „Wirówka!”, „Zakręcę ci w głowie!”. Drugi link wyłącza wir do porównania.', [
       ['arena sprzątaczek (bohater z przycisków u góry)', './?hero={hero}&floor=6&seed=1&boss=1'],
       ['arena sprzątaczek BEZ wiru (do porównania)', './?hero={hero}&floor=6&seed=1&boss=1&spin=0'],
