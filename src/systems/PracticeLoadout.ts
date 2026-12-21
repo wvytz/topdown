@@ -8,6 +8,9 @@ import { EnemyType } from '@/core/combatTypes';
 import { PickupKind } from '@/core/lootTypes';
 import { createRng, deriveSeed } from '@/core/random';
 import { AMBUSH_CONFIG } from '@/config/ambushConfig';
+import { DEADLY_TRIAL_CONFIG } from '@/config/deadlyTrialConfig';
+import { ELITE_CONFIG } from '@/config/eliteConfig';
+import { eliteLoot, eliteMinPerFloor } from '@/systems/Elites';
 import { biomeForFloor } from '@/config/biomeConfig';
 import { getEncounterConfigForFloor } from '@/config/combatConfig';
 import { SECRET_ROOM_BIOME, getDungeonConfigForFloor } from '@/config/gameConfig';
@@ -24,6 +27,8 @@ import {
 } from '@/config/lootConfig';
 import type { PracticeLoadoutConfig } from '@/config/practiceLoadoutConfig';
 import { hasAmbush } from '@/systems/Ambush';
+import { ItemSource } from '@/systems/ItemBudget';
+import { itemSourcesForFloor } from '@/systems/ItemSchedule';
 import { usefulItemPool } from '@/systems/ItemUsefulness';
 import { rollLoot, pickWeightedItem } from '@/systems/Loot';
 import type { RewardRoll } from '@/systems/ItemEvolution';
@@ -31,7 +36,7 @@ import { countItems, rollRewardChoices } from '@/systems/ItemEvolution';
 import { makeOffering } from '@/systems/Shrine';
 
 /** Skąd przedmiot trafił do zestawu — do diagnostyki i testów. */
-export type PracticeItemSource = 'drop' | 'ambush' | 'shrine' | 'secret' | 'boss';
+export type PracticeItemSource = 'drop' | 'ambush' | 'shrine' | 'chest' | 'trial' | 'secret' | 'boss';
 
 export interface PracticeLoadout {
   readonly items: readonly ItemId[];
@@ -60,7 +65,7 @@ export function simulatePracticeLoadout(
 ): PracticeLoadout {
   const rng = createRng(deriveSeed(runSeed, PRACTICE_LOADOUT_SALT + stream));
   const items: ItemId[] = [];
-  const sources: Record<PracticeItemSource, number> = { drop: 0, ambush: 0, shrine: 0, secret: 0, boss: 0 };
+  const sources: Record<PracticeItemSource, number> = { drop: 0, ambush: 0, shrine: 0, chest: 0, trial: 0, secret: 0, boss: 0 };
   let gold = 0;
   const grant = (id: ItemId | null, source: PracticeItemSource): void => {
     if (id === null) return;
@@ -78,8 +83,20 @@ export function simulatePracticeLoadout(
         if (drop.kind === PickupKind.Item) grant(drop.itemId, 'drop');
       }
     }
-    if (hasAmbush(runSeed, floor, AMBUSH_CONFIG)) grant(pickWeightedItem(ITEM_POOL, rng), 'ambush');
-    if (rng.chance(config.shrineChance)) {
+    // Krok 212: źródła dodatkowe wg budżetu przedmiotów (null — budżet wyłączony, dawne szanse).
+    const scheduled = itemSourcesForFloor(runSeed, floor);
+    if (scheduled === null ? hasAmbush(runSeed, floor, AMBUSH_CONFIG) : scheduled.has(ItemSource.Ambush)) grant(pickWeightedItem(ITEM_POOL, rng), 'ambush');
+    // Skrzynia i próba (krok 212): tylko wg budżetu przedmiotów; bez budżetu zestaw ich nie symuluje (jak dotąd).
+    if (scheduled?.has(ItemSource.Chest)) grant(pickWeightedItem(ITEM_POOL, rng), 'chest');
+    if (scheduled?.has(ItemSource.Trial)) for (let i = 0; i < DEADLY_TRIAL_CONFIG.rewardItems; i += 1) grant(pickWeightedItem(ITEM_POOL, rng), 'trial');
+    // Elity (min. 1 na piętro, od piętra 2 dwie): każda z szansą na przedmiot jak w grze.
+    for (let i = 0; i < eliteMinPerFloor(ELITE_CONFIG, floor); i += 1) {
+      for (const drop of rollLoot(eliteLoot(ENEMY_LOOT[EnemyType.Rusher], ELITE_CONFIG), floor, LOOT_SCALING, ITEM_POOL, rng)) {
+        if (drop.kind === PickupKind.Item) grant(drop.itemId, 'drop');
+      }
+    }
+    // Kapliczka: gracz składa ofiarę tylko na piętrach z kapliczką (budżet) i gdy go stać (`shrineChance`).
+    if ((scheduled === null || scheduled.has(ItemSource.Shrine)) && rng.chance(config.shrineChance)) {
       const offering = makeOffering({ gold, floor, alreadyUsed: false, config: SHRINE_CONFIG, pool: useful(), rng });
       if (offering.ok) {
         gold -= offering.cost;

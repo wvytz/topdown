@@ -41,7 +41,12 @@ describe('Nawała — plan pokojów (krok 175)', () => {
     const floor = sampleFloors([5], 1)[0]!;
     const solo = planHordeRooms(floor, 5, HORDE_CONFIG, false, createRng(1))[0]!;
     const coop = planHordeRooms(floor, 5, HORDE_CONFIG, true, createRng(1))[0]!;
-    expect(solo.waves.length).toBe(HORDE_CONFIG.wavesByFloor[4]);
+    // Krok 212: solo ma sufit fal, co-op pełną liczbę z `wavesByFloor`.
+    expect(solo.waves.length).toBe(Math.min(HORDE_CONFIG.soloMaxWaves, HORDE_CONFIG.wavesByFloor[4]!));
+    expect(coop.waves.length).toBe(HORDE_CONFIG.wavesByFloor[4]);
+    for (const floorNumber of [1, 2, 3, 4, 5, 6, 7]) {
+      for (const plan of planHordeRooms(sampleFloors([floorNumber], 1)[0]!, floorNumber, HORDE_CONFIG, false, createRng(3))) expect(plan.waves.length).toBeLessThanOrEqual(2);
+    }
     expect(coop.waves[0]).toBe(solo.waves[0]! + HORDE_CONFIG.coopExtraPerWave);
   });
 

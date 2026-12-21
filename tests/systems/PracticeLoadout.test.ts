@@ -44,11 +44,13 @@ describe('simulatePracticeLoadout', () => {
   it('bez kapliczki gracz ma więcej złota', () => {
     const noShrine = { ...PRACTICE_LOADOUT_CONFIG, shrineChance: 0 };
     const always = { ...PRACTICE_LOADOUT_CONFIG, shrineChance: 1 };
-    const a = simulatePracticeLoadout(9, 6, barbarian, always);
-    const b = simulatePracticeLoadout(9, 6, barbarian, noShrine);
-    expect(b.sources.shrine).toBe(0);
-    expect(a.sources.shrine).toBeGreaterThan(0);
-    expect(b.gold).toBeGreaterThan(a.gold);
+    // Krok 212: kapliczka stoi nie na każdym piętrze, a strumień losowań zależy od jej obecności — porównujemy średnie.
+    const goldWith = average((seed) => simulatePracticeLoadout(seed, 6, barbarian, always).gold);
+    const goldWithout = average((seed) => simulatePracticeLoadout(seed, 6, barbarian, noShrine).gold);
+    const shrines = average((seed) => simulatePracticeLoadout(seed, 6, barbarian, always).sources.shrine);
+    expect(simulatePracticeLoadout(9, 6, barbarian, noShrine).sources.shrine).toBe(0);
+    expect(shrines).toBeGreaterThan(0);
+    expect(goldWithout).toBeGreaterThan(goldWith);
   });
 });
 

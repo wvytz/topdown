@@ -222,20 +222,24 @@ export const STAT_LIMITS: StatLimits = {
   maxRangedCharges: 6,
 };
 
+/**
+ * Krok 212 (uwaga właściciela 21.12: „31 przedmiotów to przesada”): szanse na przedmiot z wroga o połowę niższe
+ * (wcześniej 4–6%); elity — `ELITE_CONFIG.loot.itemChance`. Budżet źródeł dodatkowych: `config/itemBudgetConfig.ts`.
+ */
 export const ENEMY_LOOT: Readonly<Record<EnemyType, LootTable>> = {
   [EnemyType.Rusher]: {
     gold: { min: 1, max: 3 },
     goldChance: 0.8,
     healthChance: 0.12,
     healthAmount: 15,
-    itemChance: 0.04,
+    itemChance: 0.02,
   },
   [EnemyType.Kiter]: {
     gold: { min: 2, max: 4 },
     goldChance: 0.8,
     healthChance: 0.12,
     healthAmount: 15,
-    itemChance: 0.05,
+    itemChance: 0.025,
   },
   // Czyhacz (krok 123): nagroda za ryzyko zasadzki — zawsze złoto, więcej niż u gniazda.
   [EnemyType.Lurker]: {
@@ -243,7 +247,7 @@ export const ENEMY_LOOT: Readonly<Record<EnemyType, LootTable>> = {
     goldChance: 1,
     healthChance: 0.15,
     healthAmount: 15,
-    itemChance: 0.06,
+    itemChance: 0.03,
   },
   // Gniazdownik (krok 122): nagroda za wybicie gniazda — trochę więcej złota; czerwie nie mają łupu.
   [EnemyType.Nester]: {
@@ -251,7 +255,7 @@ export const ENEMY_LOOT: Readonly<Record<EnemyType, LootTable>> = {
     goldChance: 0.9,
     healthChance: 0.12,
     healthAmount: 15,
-    itemChance: 0.05,
+    itemChance: 0.025,
   },
 };
 

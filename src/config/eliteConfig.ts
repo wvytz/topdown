@@ -59,6 +59,7 @@ export const ELITE_CONFIG: EliteConfig = {
   // Krok 69: było 2 (leczenie 200% zadanych obrażeń — elita z 2,5× HP była nie do zabicia); teraz połowa zadanych.
   vampiric: { lifesteal: 0.5 },
   volatile: { radius: 52, delayMs: 900, damage: 18, knockback: 260 },
-  loot: { goldMultiplier: 3, goldChance: 1, healthChanceBonus: 0.2, itemChance: 0.25 },
+  // Krok 212: szansa na przedmiot z elity 25% → 6% (elit jest 2–3 na piętro, dawały ok. 6 przedmiotów na run).
+  loot: { goldMultiplier: 3, goldChance: 1, healthChanceBonus: 0.2, itemChance: 0.06 },
 };
 
