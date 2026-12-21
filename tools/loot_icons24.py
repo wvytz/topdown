@@ -339,27 +339,53 @@ def electric_arrow():
     return cv.rows()
 
 
-def fire_fist():
+def fire_fist(tier=1):
+    """Klasyczna skórzana rękawica bokserska (krok 220, szkic właściciela) otoczona ząbkowanym płomieniem, który
+    rośnie z tierem: jasny zewnętrzny, pomarańczowy środkowy i czerwony wewnętrzny pas; z każdym tierem więcej i wyższych języków."""
     cv = Cv()
-    # płomienie nad pięścią: zewnętrzne ciemniejsze, środek jasny, rdzeń złoty (bez cieniowania — czytelne języki)
-    cv.poly([(4, 10), (3.5, 5), (6, 7.5), (7, 1), (9.5, 6.5), (11.5, 0.5), (13, 6.5), (15.5, 2.0), (16, 7.5), (19, 4), (19.5, 10)], 'F')
-    cv.poly([(5.5, 10), (5.5, 7), (7, 8.5), (8, 3.5), (10, 8), (11.5, 3.5), (13, 8), (15.3, 5), (16.5, 10)], 'Y')
-    cv.poly([(8.5, 10), (9.5, 7.5), (11.5, 5.8), (13.2, 8), (14, 10)], 'H')
-    # pięść pomarańczowa
-    cv.ellipse(12, 15, 9, 6.6, 'B')
-    cv.rect(4, 12, 20, 18, 'B')
-    for cx in (6.5, 10.2, 13.8, 17.5):
-        cv.ellipse(cx, 11.8, 2.2, 2.1, 'B')
-    cv.bevel('B')
-    for x in (8.4, 12, 15.6):
-        cv.line(x, 12.5, x, 17, 'D')
-    cv.line(4, 17.5, 20, 17.5, 'D')
-    cv.ellipse(7.5, 20, 3.2, 2.2, 'B').bevel('B')
-    cv.put(5.5, 11, 'H').put(9.2, 10.5, 'H')
-    cv.rect(5, 22, 19, 22, 'D')
-    # iskry
-    for x, y in ((2, 3), (21, 2), (22, 7), (1, 9)):
-        cv.put(x, y, 'Y')
+    gx, gy = 12.0, 14.2
+    t = min(max(tier, 1), 3)
+    # języki płomienia: (kąt od pionu w stopniach, długość, półszerokość w stopniach, skręt czubka w stopniach)
+    tongues = {
+        1: [(0, 10.6, 0, 4), (-38, 9.6, 0, -5), (38, 9.8, 0, 5), (-76, 8.6, 0, -3), (76, 8.6, 0, 3)],
+        2: [(0, 12.4, 0, 5), (-24, 11.2, 0, -6), (26, 11.4, 0, 6), (-50, 10.6, 0, -5), (52, 10.4, 0, 5), (-78, 9.6, 0, -3), (80, 9.4, 0, 3)],
+        3: [(0, 13.2, 0, 5), (-16, 12.4, 0, -6), (17, 12.6, 0, 6), (-34, 12.0, 0, -5), (35, 12.0, 0, 5), (-53, 11.4, 0, -5),
+            (54, 11.2, 0, 5), (-74, 10.4, 0, -4), (75, 10.2, 0, 4), (-95, 9.4, 0, -2), (96, 9.2, 0, 2)],
+    }[t]
+
+    def pt(angle, rad, side=0.0):
+        a = math.radians(angle)
+        return gx + math.sin(a) * rad + math.cos(a) * side, gy - math.cos(a) * rad + math.sin(a) * side
+    for ang, length, half, bend in tongues:
+        w = {1: 2.1, 2: 1.9, 3: 1.5}[t]  # półszerokość u nasady w pikselach
+        for cut, wf, ch in ((0.0, 1.0, 'F'), (2.4, .6, 'B'), (4.8, .3, 'D')):
+            ln = length - cut
+            sway = bend * .25
+            cv.poly([pt(ang, 4.5, -w * wf), pt(ang, 4.5 + (ln - 4.5) * .55, -w * wf * .85 + sway), pt(ang, ln, sway * 2.4),
+                     pt(ang, 4.5 + (ln - 4.5) * .55, w * wf * .85 + sway), pt(ang, 4.5, w * wf)], ch)
+        if t >= 3:  # jasny czubek
+            tip = pt(ang, length - 1.0, bend * .25 * 2.4)
+            cv.put(tip[0] - .2, tip[1] + .2, 'H')
+    # ciemny kontur rękawicy odcina ją od płomieni
+    for dr in (1.0,):
+        cv.ellipse(12.2, 14.2, 5.4 + dr, 5.2 + dr, 'z').ellipse(7.0, 16.0, 2.3 + dr, 3.0 + dr, 'z').rect(8.5 - dr, 18 - dr, 15.5 + dr, 22 + dr, 'z')
+    # rękawica: zaokrąglony kułak, kciuk po lewej, mankiet ze sznurowaniem
+    cv.ellipse(12.2, 14.2, 5.4, 5.2, 'R')
+    cv.ellipse(7.0, 16.0, 2.3, 3.0, 'R')
+    cv.rect(8.5, 18, 15.5, 19, 'R')
+    cv.fill(lambda x, y: (x - 12.2) * .6 + (y - 14.2) * .8 > 3.4 and ((x - 12.2) / 5.4) ** 2 + ((y - 14.2) / 5.2) ** 2 <= 1, 'r', only='R')
+    cv.line(8.5, 13.5, 9.5, 17, 'r')  # szew kciuka
+    for x in (10.5, 12.8, 15):
+        cv.line(x, 10, x, 11.4, 'r')
+    cv.line(9.5, 12.2, 16, 12.2, 'r')
+    cv.ellipse(10.0, 10.8, 1.8, 1.2, 'k')
+    cv.put(9, 10.4, 'W') if False else None
+    # mankiet: kremowy, ze sznurówką
+    cv.rect(8.5, 19, 15.5, 22, 'K')
+    cv.rect(8.5, 22, 15.5, 22, 'j')
+    cv.rect(8.5, 19, 15.5, 19, 'r')
+    for x in (10, 12, 14):
+        cv.put(x, 20, 'z').put(x + 1, 21, 'z')
     return cv.rows()
 
 
@@ -813,26 +839,7 @@ def up_arrow(cv, tier):
 
 
 def up_fist(cv, tier):
-    if tier == 2:
-        # boczne języki ognia i więcej iskier
-        cv.poly([(3, 12), (1.6, 7), (4.2, 9.4), (4.6, 12)], 'F')
-        cv.poly([(20.6, 12), (21, 6.6), (22.8, 9), (20, 12.2)], 'F')
-        cv.put(3, 10, 'Y').put(21, 9, 'Y')
-        for x, y in ((6, 0), (15, 0), (0, 4), (23, 12)):
-            cv.put(x, y, 'Y')
-    else:
-        up_fist(cv, 2)
-        # biało-niebieski żar w środku płomieni (Pożoga)
-        for y in range(0, 11):
-            for x in range(N):
-                ch = cv.c[y][x]
-                if ch == 'F':
-                    cv.c[y][x] = 'Y'
-                elif ch == 'H':
-                    cv.c[y][x] = 'C'
-        for x, y in ((9, 7), (12, 5), (14, 8)):
-            cv.put(x, y, 'C')
-        _spark(cv, 20, 2, 'H')
+    cv.c = [list(r) for r in fire_fist(tier)]
 
 
 def up_quiver(cv, tier):

@@ -192,7 +192,7 @@ def item_frames(item_id):
     return frames
 
 
-BIG_COLORS = {**ITEM_COLORS, 'p': hx('#6a3a9a'), 'P': hx('#b88ae8'), 'c': hx('#6ab8d8'), 'C': hx('#d8f8ff')}
+BIG_COLORS = {**ITEM_COLORS, 'z': OUT, 'p': hx('#6a3a9a'), 'P': hx('#b88ae8'), 'c': hx('#6ab8d8'), 'C': hx('#d8f8ff')}
 
 
 def big_icon(item_id, tier=1):

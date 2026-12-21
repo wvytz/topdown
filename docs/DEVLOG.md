@@ -7458,3 +7458,5 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Weryfikacja:** Chromium (Vite dev, bez błędów strony): HUD z mieszanką kopii (`?items=heart*2,boots*3,…`), karty nagrody z tierami 1/2/3 i dla przedmiotów z efektem, „Moje przedmioty”; arkusze „tiery” (wcześniej / kopia 1 / 2 / 3) w `screens/krok220-tiery/`.
 
 **Czeka na ocenę** `#ocena`: czy każdy kolejny tier wyraźnie „rośnie” (najmniejsza różnica: Szuriken, Ognista pięść i Lodowy odłamek na tierze 2), i czy serce oraz miecz są już dobre.
+
+**Dopisek (21.12, wieczór): Ognista pięść jako rękawica bokserska** `#ocena`: właściciel (szkic na kartce): klasyczna skórzana rękawica bokserska (zaokrąglony kciuk, szwy, mankiet ze sznurówką), a wokół niej ząbkowany płomień — żółty, pomarańczowy i czerwony — rosnący z tierem. `fire_fist(tier)` w `tools/loot_icons24.py`: 5 języków na kopii 1, 7 na kopii 2, 11 na przemianie (z jasnymi czubkami i błękitną obwódką); ciemny kontur odcina rękawicę od płomieni (litera `z` = kolor obrysu w `BIG_COLORS`). Zrzut przed/po: `screens/krok220-tiery/ognista-piesc-rekawica.png`. `npm run build` zielony (3551 testów).
