@@ -37,7 +37,7 @@ const framePixels = (name: string): Rgba[] => {
 /** Wszystkie klatki, których używa gra. */
 const USED_FRAMES = [
   ...Object.values(LOOT_FRAMES).flat(),
-  ...ITEM_POOL.flatMap((item) => itemFrames(item.id, item.kind)),
+  ...ITEM_POOL.flatMap((item) => [...itemFrames(item.id, item.kind), ...itemFrames(item.id, item.kind, true)]),
 ];
 
 describe('atlas łupów: zgodność z PNG', () => {
@@ -85,6 +85,22 @@ describe('ikony przedmiotów', () => {
     for (const item of ITEM_POOL) {
       const expected = `#${ITEM_DEFINITIONS[item.id].color.toString(16).padStart(6, '0')}`;
       expect(atlas.meta.items[item.id], item.id).toBe(expected);
+    }
+  });
+
+  it('ikony przedmiotów mają komórkę 20×20 (krok 217), a każdy przedmiot poza relikwiami ma statyczną ikonę przemiany z błękitną obwódką', () => {
+    for (const item of ITEM_POOL) {
+      const r = rectOf(itemFrames(item.id, item.kind)[0]!);
+      expect({ w: r.w, h: r.h }, item.id).toEqual({ w: 20, h: 20 });
+      if (item.kind === ItemKind.Relic) {
+        expect(itemFrames(item.id, item.kind, true), item.id).toEqual(itemFrames(item.id, item.kind));
+        continue;
+      }
+      const evolved = itemFrames(item.id, item.kind, true);
+      expect(evolved, item.id).toHaveLength(1);
+      expect(atlas.frames, item.id).toHaveProperty(evolved[0]!);
+      expect(hex(spriteColors(image, rectOf(evolved[0]!)).outline), item.id).toBe('#9fe8ff');
+      expect(framePixels(evolved[0]!).map(hex).join(''), item.id).not.toBe(framePixels(itemFrames(item.id, item.kind)[0]!).map(hex).join(''));
     }
   });
 
