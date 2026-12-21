@@ -3,7 +3,7 @@ import type { RewardRarity } from '@/config/rewardScreenConfig';
 import type { RewardCardKind } from '@/systems/ItemEvolution';
 
 /**
- * Rzadkość karty nagrody (krok 214) — od niej zależy oprawa karty. Kolejność jak od kroku 170:
+ * Rzadkość karty nagrody (krok 216) — od niej zależy oprawa karty. Kolejność jak od kroku 170:
  * przemiana, relikwia, karta rozwoju, efekt broni, przedmiot bazowy.
  */
 export function rewardRarity(cardKind: RewardCardKind, itemKind: ItemKind, development: boolean): RewardRarity {

@@ -5,7 +5,7 @@ import { UI_PALETTE } from '@/config/uiConfig';
 import { drawFrame } from '@/ui/UiFrame';
 
 /**
- * Ozdoby ekranu nagrody za bossa (krok 214): rysowane w całkowitych pikselach płótna, w jednym języku z ramkami
+ * Ozdoby ekranu nagrody za bossa (krok 216): rysowane w całkowitych pikselach płótna, w jednym języku z ramkami
  * z kroku U7 (obrys, ramka, fazka). Funkcje niczego nie przechowują — scena wywołuje je ponownie przy zmianie
  * podświetlenia i w kolejnych klatkach błysku.
  */

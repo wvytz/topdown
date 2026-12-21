@@ -52,10 +52,20 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
-    ['Nowy ekran nagrody za bossa (krok 214)', 'Ekran „BOSS POKONANY — wybierz nagrodę” z oprawą wg rzadkości: bazowa (stal), efekt broni (bursztyn), karta rozwoju (zieleń), przemiana (złoto) i relikwia (karmazyn) — te dwie z drugą ramką, klejnotami, iskrami i błyskiem po karcie. Tło z winietą, obracającymi się promieniami i wznoszącymi się iskrami, złoty nagłówek na tabliczce, karty wjeżdżają po kolei i unoszą się pod myszą/padem, wybór kończy rozbłysk. Naprawione tytuły kart (były pod ramką) i nachodzenie „PRZEMIANA” na kropki poziomu. Test: wejdź na arenę bossa i naciśnij B (tryb dev pokonuje bossa).', [
+    ['Nowy ekran nagrody za bossa (krok 216)', 'Ekran „BOSS POKONANY — wybierz nagrodę” z oprawą wg rzadkości: bazowa (stal), efekt broni (bursztyn), karta rozwoju (zieleń), przemiana (złoto) i relikwia (karmazyn) — te dwie z drugą ramką, klejnotami, iskrami i błyskiem po karcie. Tło z winietą, obracającymi się promieniami i wznoszącymi się iskrami, złoty nagłówek na tabliczce, karty wjeżdżają po kolei i unoszą się pod myszą/padem, wybór kończy rozbłysk. Naprawione tytuły kart (były pod ramką) i nachodzenie „PRZEMIANA” na kropki poziomu. Test: wejdź na arenę bossa i naciśnij B (tryb dev pokonuje bossa).', [
       ['arena bossa piętra 4 → B pokonuje bossa (bohater z przycisków u góry)', './?hero={hero}&floor=4&seed=7&boss=1'],
       ['piętro 6, relikwia sprzątaczek (po B)', './?hero={hero}&floor=6&seed=1&boss=1'],
       ['piętro 7, relikwia Wiedźmy (po B)', './?hero={hero}&floor=7&seed=1&boss=1'],
+    ], '2026-12-21'],
+    ['Upgrade wizualny bossów — paczki 1–2 (kroki 214–215)', 'Wszyscy bossowie wspinaczki (Król Szlamu, pajęczy duet, Pożeracz, Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma) dostają oprawę: aura z cząstek (bąble szlamu, zarodniki, jedwab), poświata na posadzce, pierścień pyłu przy wejściu i bogatsza śmierć (pierścienie i odłamki). Bez zmian mechaniki. Trzeci link wyłącza oprawę do porównania.', [
+      ['Król Szlamu (piętro 1)', './?hero={hero}&floor=1&seed=7&boss=1'],
+      ['pajęczy duet (piętro 2)', './?hero={hero}&floor=2&seed=7&boss=1'],
+      ['Grzybowy Pożeracz (piętro 3)', './?hero={hero}&floor=3&seed=7&boss=1'],
+      ['Król Szlamu BEZ oprawy (do porównania)', './?hero={hero}&floor=1&seed=7&boss=1&bossFx=0'],
+      ['Palacz (piętro 4)', './?hero={hero}&floor=4&seed=7&boss=1'],
+      ['Baron Dymu (piętro 5)', './?hero={hero}&floor=5&seed=7&boss=1'],
+      ['sprzątaczki (piętro 6)', './?hero={hero}&floor=6&seed=7&boss=1'],
+      ['Brudna Wiedźma (piętro 7)', './?hero={hero}&floor=7&seed=7&boss=1'],
     ], '2026-12-21'],
     ['Wir miotły sprzątaczek (krok 213)', 'Sprzątaczki (piętro 6, Lustrzana komnata) kręcą się wokół siebie z miotłą: czerwony krąg świeci od zamachu przez 0,95 s (czas na odskok poza krąg), potem 2 obroty co 0,45 s, każdy o 14 px szerszy (we wściekłości 3). Duże obrażenia na dużym obszarze (ok. 20 HP na piętrze 6), ramię miotły obraca się razem z postacią. Po wirze 0,85 s „zawrotu głowy” — okno na kontratak. Wir to 1 z 3–4 ataków ze wzoru; okrzyki „Wirówka!”, „Zakręcę ci w głowie!”. Drugi link wyłącza wir do porównania.', [
       ['arena sprzątaczek (bohater z przycisków u góry)', './?hero={hero}&floor=6&seed=1&boss=1'],

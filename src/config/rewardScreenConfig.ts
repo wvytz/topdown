@@ -1,5 +1,5 @@
 /**
- * Ekran wyboru nagrody za bossa (krok 214): barwy rzadkości, układ i czasy animacji.
+ * Ekran wyboru nagrody za bossa (krok 216): barwy rzadkości, układ i czasy animacji.
  * Czyste dane — rysuje je `ui/RewardDecor.ts`, a scena `RewardScene` tylko składa ekran.
  */
 

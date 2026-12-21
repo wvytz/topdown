@@ -109,7 +109,7 @@ interface CardView {
  * - klawisz 1–3 musi zostać wciśnięty po uaktywnieniu kart (puszczenie starego wciśnięcia nie liczy się).
  * - pad (krok 95): ← → zaznacza kartę, A wybiera; liczy się tylko A wciśnięte po uaktywnieniu kart.
  *
- * Krok 214: oprawa wg rzadkości (`config/rewardScreenConfig.ts`, `ui/RewardDecor.ts`) — tło z promieniami i iskrami,
+ * Krok 216: oprawa wg rzadkości (`config/rewardScreenConfig.ts`, `ui/RewardDecor.ts`) — tło z promieniami i iskrami,
  * nagłówek na tabliczce, karty wjeżdżają po kolei, przemiana i relikwia mają błysk i migoczące gwiazdki.
  */
 export class RewardScene extends Phaser.Scene {
