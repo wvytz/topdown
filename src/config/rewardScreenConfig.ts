@@ -90,6 +90,9 @@ export const REWARD_THEMES: Record<RewardRarity, RewardTheme> = {
   },
 };
 
+/** Iskry na ikonie przemiany (barwa jak `EVOLVED_SPARK` w `tools/loot_sprites.py`) znikają z karty nagrody. */
+export const EVOLVED_SPARKLE = { color: [232, 250, 255] as const, cornerSize: 4 } as const;
+
 export const REWARD_SCREEN = {
   layout: {
     /** Środek rzędu kart (płótno 960×540). */
