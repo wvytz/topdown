@@ -184,6 +184,7 @@ import { FEEDBACK_CONFIG } from '@/config/feedbackConfig';
 import { feedbackUi } from '@/diagnostics/FeedbackBox';
 import type { FloorModifierDefinition, FloorModifierEffects } from '@/core/floorModifierTypes';
 import { FLOOR_MODIFIER_CONFIG, FLOOR_MODIFIER_POOL } from '@/config/floorModifierConfig';
+import { ChoiceVaultSite } from '@/world/ChoiceVaultSite';
 import { UNDERWATER_CONFIG } from '@/config/underwaterConfig';
 import type { DiveResult, DiveSceneData } from '@/core/underwaterTypes';
 import { TRAP_VAULT_CONFIG } from '@/config/trapVaultConfig';
@@ -239,6 +240,8 @@ import { BOSS_RUSH_CONFIG, BOSS_RUSH_TEXT } from '@/config/bossRushConfig';
 import { BossRushArena, arenaLabel, isBossRush } from '@/systems/BossRush';
 
 /** Sole dla RNG — każdy system losuje ze swojego strumienia, niezależnie od pozostałych. */
+/** Sól strumienia RNG komnaty wyboru po cysternie (krok 219). */
+const CHOICE_VAULT_SEED_SALT = 0xc401;
 const ENCOUNTER_SEED_SALT = 0xe11e;
 const LOOT_SEED_SALT = 0x1007;
 const SHRINE_SEED_SALT = 0x5419;
@@ -427,6 +430,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private trialKind: DeadlyTrialKind | null = null;
   /** Zatopiona cysterna (krok 218): ekipa jest pod wodą, ta scena śpi. `diveMark` — chwila zejścia (do wycięcia z osi czasu). */
   private diving = false;
+  /** Komnata wyboru po wynurzeniu z cysterny (krok 219): każdy bierze jeden z pięciu przedmiotów. */
+  private vault: ChoiceVaultSite | null = null;
   private diveMark = 0;
   private arenaGates!: ArenaGates;
   /** Krok 99: cofa gracza przepchniętego przez mur lub kratę (i poza zamkniętą arenę). */
@@ -495,6 +500,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.lightTrial = null;
     this.flood = null;
     this.diving = false;
+    this.vault = null;
     this.pendulums = null;
     this.trialRoomId = null;
     this.trialKind = null;
@@ -870,6 +876,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.lightTrial?.update(time, interactOf);
     this.flood?.update(time, interactOf);
     this.pendulums?.update(time, interactOf);
+    this.vault?.update(time, interactOf);
     this.updateRevives(time);
 
     // Co-op: run trwa, dopóki stoi choć jeden bohater (powalonego wskrzesza partner).
@@ -897,7 +904,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       enemiesAlive: ready ? this.enemies.aliveCount : 0,
       stairsUnlocked: this.stairsUnlocked,
       onStairs: this.onStairs,
-      canInteract: ready && !this.player.isDead && (this.onStairs || (this.shrine?.canOffer ?? false) || (this.cursedChest?.canOpen ?? false) || (this.crusher?.canActivate ?? false) || (this.memory?.canActivate ?? false) || (this.lightTrial?.canActivate ?? false) || (this.flood?.canActivate ?? false) || (this.pendulums?.canActivate ?? false)),
+      canInteract: ready && !this.player.isDead && (this.onStairs || (this.shrine?.canOffer ?? false) || (this.cursedChest?.canOpen ?? false) || (this.crusher?.canActivate ?? false) || (this.memory?.canActivate ?? false) || (this.lightTrial?.canActivate ?? false) || (this.flood?.canActivate ?? false) || (this.pendulums?.canActivate ?? false) || (this.vault?.canTake ?? false)),
       isPlayerDead: ready && this.party.isDown,
       minimap: ready ? this.minimapData() : null,
       boss: ready ? this.bossFight.getStatus() : null,
@@ -2377,6 +2384,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     }
     this.leashFrom = null;
     sound.play(SoundCue.Splash, at);
+    if (result.outcome === 'surfaced') this.openChoiceVault();
     diag.note('dive-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
     if (result.outcome === 'defeat' && !this.party.isDown) this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
   }
@@ -2458,8 +2466,30 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.party.members.forEach((hero, i) => (hero.body as Phaser.Physics.Arcade.Body).reset(at.x + (i === 0 ? -14 : 14), at.y));
     this.leashFrom = null;
     sound.play(SoundCue.Elevator, at);
+    // Komnata wyboru z pięcioma przedmiotami (decyzja właściciela 21.12): każdy bohater bierze jeden, rząd pod północnym murem pokoju ołtarza.
+    if (result.outcome === 'climbed') this.openChoiceVault();
     diag.note('vault-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
     if (result.outcome === 'defeat' && !this.party.isDown) this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
+  }
+
+  /**
+   * Komnata wyboru (krok 219, decyzja właściciela): po wynurzeniu z cysterny pięć przedmiotów, każdy bohater bierze jeden.
+   * Pula to suma przydatnych obu bohaterom; rząd stoi pod północnym murem osuszonej komnaty.
+   */
+  private openChoiceVault(): void {
+    const seen = new Map<ItemId, ItemDefinition>();
+    for (const hero of this.party.members) for (const def of this.usefulPoolFor(hero)) seen.set(def.id, def);
+    const row = this.flood?.vaultRow() ?? this.crusher?.vaultRow() ?? { center: { x: DungeonView.tileToWorldCenter(this.dungeon.playerSpawn).x, y: DungeonView.tileToWorldCenter(this.dungeon.playerSpawn).y - 72 }, maxWidthPx: 200 };
+    this.vault = new ChoiceVaultSite({
+      scene: this,
+      center: row.center,
+      maxWidthPx: row.maxWidthPx,
+      party: this.party,
+      pool: [...seen.values()],
+      rng: createRng(deriveSeed(this.dungeon.seed, CHOICE_VAULT_SEED_SALT)),
+      grantItem: (hero, itemId) => this.grantItem(itemId, hero),
+      isBot: (hero) => this.botPartner && hero === this.partner,
+    });
   }
 
   private goToNextFloor(): void {

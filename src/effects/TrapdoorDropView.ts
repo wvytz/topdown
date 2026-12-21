@@ -5,7 +5,7 @@ import { TRAP_VAULT_VISUAL as V } from '@/config/trapVaultConfig';
 import type { Vector2 } from '@/core/types';
 
 /**
- * Klapa pod bohaterami po zaliczeniu próby zgniatacza (krok 219): posadzka pęka (rysy rosną od środka), potem deski
+ * Klapa pod bohaterami po zaliczeniu próby zgniatacza (krok 220): posadzka pęka (rysy rosną od środka), potem deski
  * odchylają się na boki i otwiera się czarny otwór. Rysuje pod każdym bohaterem, razem z nim (klapa jedzie za bohaterem,
  * bo „podłoga ustępuje tam, gdzie stoisz”). Tylko wizualizacja — o zrzuceniu decyduje scena piętra.
  */

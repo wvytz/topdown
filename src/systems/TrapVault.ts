@@ -6,7 +6,7 @@ import type { GoldCache, IntSpan } from '@/systems/Underwater';
 import { shortestRoute, withoutStairs } from '@/systems/Underwater';
 
 /**
- * Komnaty Pułapek (krok 219): piętro niżej po zaliczeniu próby ruchomych ścian (zgniatacz). Czysta logika: plan sal
+ * Komnaty Pułapek (krok 220): piętro niżej po zaliczeniu próby ruchomych ścian (zgniatacz). Czysta logika: plan sal
  * (ruchome ściany, kruszące się płyty, ruchome piaski, zapadnie, strzałki, skrzynie, drabina) i automaty pułapek.
  * Phaser (`scenes/TrapVaultScene.ts`) tylko rysuje i stosuje wyniki do bohaterów.
  */

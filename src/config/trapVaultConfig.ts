@@ -3,7 +3,7 @@ import type { TrapVaultConfig } from '@/systems/TrapVault';
 import { VaultHazard } from '@/systems/TrapVault';
 
 /**
- * Komnaty Pułapek (krok 219): liczby poziomu, do którego spada ekipa po zaliczeniu próby ruchomych ścian.
+ * Komnaty Pułapek (krok 220): liczby poziomu, do którego spada ekipa po zaliczeniu próby ruchomych ścian.
  * Chód bohaterów to 175–215 px/s (kafel = 32 px), więc zapadnia (0,45 s ostrzeżenia) łapie tylko tego, kto się
  * zatrzyma, ściana ma 0,8 s zapowiedzi, a strzałka 0,65 s błysku linii strzału.
  */

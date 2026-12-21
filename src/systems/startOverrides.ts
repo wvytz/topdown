@@ -26,7 +26,7 @@ export interface StartOverrides {
   readonly trial?: TrialForce;
   /** `?flooded=1` (krok 218): po chwili na piętrze bohaterowie spadają od razu do Zatopionej cysterny (test bez próby wody). */
   readonly flooded?: boolean;
-  /** `?trapvault=1` (krok 219): po chwili na piętrze otwiera się klapa i ekipa spada od razu do Komnat Pułapek (test bez próby zgniatacza). */
+  /** `?trapvault=1` (krok 220): po chwili na piętrze otwiera się klapa i ekipa spada od razu do Komnat Pułapek (test bez próby zgniatacza). */
   readonly trapvault?: boolean;
   /** true, gdy adres zmienił piętro, seed albo zasady (np. `?wagi=`) — wynik runu nie jest zapisywany. */
   readonly practice: boolean;

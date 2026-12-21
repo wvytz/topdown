@@ -93,7 +93,7 @@ const tileOf = (at: Vector2): TilePoint => ({ x: Math.floor(at.x / TILE_SIZE), y
 const tileKey = (t: TilePoint): string => `${t.x},${t.y}`;
 
 /**
- * Komnaty Pułapek (krok 219): piętro niżej po zaliczeniu próby zgniatacza. Klapa zrzuca tu ekipę; scena piętra jest tylko
+ * Komnaty Pułapek (krok 220): piętro niżej po zaliczeniu próby zgniatacza. Klapa zrzuca tu ekipę; scena piętra jest tylko
  * uśpiona (`scene.sleep`), a drabina na końcu budzi ją z powrotem. Pod ziemią nie ma wrogów ani walki — to ruchome ściany,
  * kruszące się płyty, piaski, zapadnie i strzałki (`systems/TrapVault.ts`); zostaje chód i dash.
  */
