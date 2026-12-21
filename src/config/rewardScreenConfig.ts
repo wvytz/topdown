@@ -110,9 +110,9 @@ export const REWARD_SCREEN = {
   /** Wnętrze karty (od górnej krawędzi). */
   card: {
     iconFrameTop: 27,
-    iconFrameSize: 62,
-    iconCenterY: 58,
-    titleTop: 102,
+    iconFrameSize: 70,
+    iconCenterY: 62,
+    titleTop: 106,
     /** Przerwy między kolejnymi wierszami wnętrza. */
     gap: 5,
     pipsHeight: 14,

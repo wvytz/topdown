@@ -266,7 +266,7 @@ function hudItems(counts: readonly { readonly id: ItemId; readonly count: number
       name: evolved && evolution ? evolution.name : ITEM_DEFINITIONS[id].name,
       count,
       color: ITEM_DEFINITIONS[id].color,
-      frame: itemFrames(id, ITEM_DEFINITIONS[id].kind)[0] ?? '',
+      frame: itemFrames(id, ITEM_DEFINITIONS[id].kind, evolved)[0] ?? '',
       rare: ITEM_DEFINITIONS[id].kind === ItemKind.Effect,
       relic: ITEM_DEFINITIONS[id].kind === ItemKind.Relic,
       evolved,

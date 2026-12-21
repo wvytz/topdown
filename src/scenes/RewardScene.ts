@@ -404,7 +404,7 @@ export class RewardScene extends Phaser.Scene {
       pixelDisc(glow, 0, iconY, radius);
     }
 
-    const icon = this.add.image(0, iconY, LOOT_ATLAS.key, itemIconFrame(itemId)).setScale(REWARD_CARD.iconScale);
+    const icon = this.add.image(0, iconY, LOOT_ATLAS.key, itemIconFrame(itemId, evolution)).setScale(REWARD_CARD.iconScale);
     const keyLabel = uiTextFromStyle(this, left + 18, top + 20, `${index + 1}`, textStyle(13, theme.subtitle)).setOrigin(0.5);
     const footer = uiTextFromStyle(this, 0, footerTop + 5, theme.footerText, textStyle(11, theme.footer)).setOrigin(0.5, 0);
     const ribbonText = theme.ribbon ? uiTextFromStyle(this, 0, top + 1, theme.ribbon, { ...style, fontSize: '12px', color: theme.subtitle }).setOrigin(0.5) : null;

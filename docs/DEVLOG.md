@@ -7388,3 +7388,21 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Poprawka po ocenie właściciela (21.12.2026, krok 216b):** „ramki są spoko, ten błysk niekoniecznie; dodaj klimatyczne mroczne tła, żeby tekst odróżniał się od koloru nagrody; kolor ma być motywem przewodnim, a nie wypełniać pełni pola”. **Błysk po karcie usunięty** (kod też). Tło karty jest teraz prawie czarne z cieniem rzadkości (`REWARD_THEMES[*].fill`), ciemnieje ku dołowi, ma winietę przy krawędziach, mgiełkę i runiczny pierścień za ikoną oraz rozsypany pył (`drawCardBackdrop`, `REWARD_SCREEN.card.dust`); kolor niosą obwódki, klejnoty, wstążka, tabliczka nazwy, kropki i stopka, a poświata za ikoną i górny pas są kilka razy słabsze. Ramki bez zmian. Zrzuty: `screens/krok214-ekran-nagrody/` (pliki `6-…`).
 
+
+## Krok 217 (laboratorium, gałąź `lab`): nowe ikony przedmiotów, relikwii i przemian `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** prośba właściciela (21.12.2026): ramki ekranu nagrody są OK, teraz przerobić same obrazy przedmiotów — bogatsze, czytelniejsze, w stylu gry. Bez zmian mechaniki, identyfikatory i nazwy klatek zostają.
+
+**Co powstało:**
+- **Ikony 16×16 zamiast 12×12** (`tools/loot_icons.py`, nowy plik; siatki ASCII i szkice liniami/wzorem — miecz, szuriken, kokon, lotka). Wszystkie 12 przedmiotów i 7 relikwii narysowane od nowa: pełniejsze bryły, rampa 4 tonów ze światłem z lewej góry, własny detal na przedmiot (rysa i jelec miecza, odbłysk serca, sprzączka i klamra butów, knykcie rękawicy, piasek i opadający strumień klepsydry, łuk lodu itd.). Przerobione sylwetki, które były nieczytelne: Elektryczna strzała (grot + trzon + wyładowania), Kołczan (lotki, pas, klamra), Burzowy pęd (chmura z piorunem i smugami), Jedwab pająków (kokon z oplotem), Fajka Barona (z dymem), Mokry mop (z kroplami), Pióro bociana (pełna broda i czarny koniec).
+- **Komórka atlasu 20×20** (`ITEM_CELL`): ciało 16×16 + obrys 1 px + obwódka rzadkości 1 px (złota — efekt broni, karmazynowa — relikwia, bez zmian). Ikony zajmują w HUD slot 24×24 prawie w całości (było 14 px w 24).
+- **Ikony przemian** (`item_<id>_evo_0`, 12 sztuk, bez relikwii — te się nie przemieniają): rampa o stopień jaśniejsza, błękitna obwódka (`#9fe8ff`, ta sama co ramka przemiany w HUD) i dwie iskry. Pokazują się w HUD po 3. kopii, na karcie przemiany w ekranie nagrody i na stronie „Przedmioty” w pauzie (`itemFrames(id, kind, evolved)`, `itemIconFrame(id, evolved)`). Przedmioty leżące na ziemi i w zasadzkach bez zmian (bazowa ikona, relikwie i efekty iskrzą jak dawniej).
+- Ekran nagrody: ramka ikony 62 → 70 px (`iconFrameSize`, `iconCenterY`, `titleTop` w `config/rewardScreenConfig.ts`), bo ikona 20 px × skala 3 = 60 px dotykała ramki.
+- Pauza, strona „Przedmioty”: ikona w rzędzie przesunięta o 2 px (większa komórka).
+- Generator: `python tools/loot_sprites.py` przebudowuje atlas (`loot.png` 320×164, 108 klatek); walidacja generatora (bez półprzezroczystości i czystej czerni/bieli) i test czytelności na posadzce (WCAG, STYLEGUIDE §6a) przechodzą bez poprawek progów.
+
+**Testy:** `tests/assets/loot.test.ts` — komórka 20×20 każdej ikony, istnienie i błękitna obwódka ikon przemian, różność ikon bazowej i przemiany, relikwie bez wariantu przemiany; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev, `?hero=barbarian&floor=1&seed=7&items=...` ze wszystkimi 19 przedmiotami): HUD z pełnym rzędem, ekran nagrody z kartą bazową, efektu broni, relikwii i przemiany (wywołany z konsoli jak w kroku 216). Arkusz przed/po i zrzuty w `screens/krok217-ikony/`.
+
+**Czeka na ocenę** `#ocena`: czy ikony są rozpoznawalne w HUD (24 px) — najwięcej wątpliwości: Elektryczna strzała, Wampirzy kieł (zostały bliskie dawnym sylwetkom), Fajka Barona. Osobne ikony „na kartę” (większe niż HUD) są możliwe, ale wymagałyby nowego rozmiaru atlasu.

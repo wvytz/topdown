@@ -3011,8 +3011,12 @@ export function lootAnimationKey(name: LootAnimation | `item-${string}`): string
   return `${LOOT_ATLAS.key}-${name}`;
 }
 
-/** Klatki ikony przedmiotu: bazowy — 1 (statyczny), z efektem i relikwia (krok 170) — 4 (iskra). */
-export function itemFrames(id: ItemId, kind: ItemKind): readonly string[] {
+/**
+ * Klatki ikony przedmiotu (20×20, krok 217): bazowy — 1 (statyczny), z efektem i relikwia (krok 170) — 4 (iskra).
+ * Przemiana (krok 150) ma osobną, statyczną klatkę z błękitną obwódką; relikwie się nie przemieniają.
+ */
+export function itemFrames(id: ItemId, kind: ItemKind, evolved = false): readonly string[] {
+  if (evolved && kind !== ItemKind.Relic) return numbered(`item_${id}_evo`, 1);
   return numbered(`item_${id}`, kind === ItemKind.Stat ? 1 : 4);
 }
 

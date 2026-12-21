@@ -4,9 +4,9 @@ import { PickupKind } from '@/core/lootTypes';
 import { ITEM_DEFINITIONS } from '@/config/lootConfig';
 import { LOOT_ATLAS, LOOT_FRAMES, itemFrames, lootAnimationKey } from '@/config/spriteConfig';
 
-/** Pierwsza klatka ikony przedmiotu w atlasie łupów (także karta nagrody). */
-export function itemIconFrame(id: ItemId): string {
-  return itemFrames(id, ITEM_DEFINITIONS[id].kind)[0]!;
+/** Pierwsza klatka ikony przedmiotu w atlasie łupów (także karta nagrody); `evolved` — ikona przemiany. */
+export function itemIconFrame(id: ItemId, evolved = false): string {
+  return itemFrames(id, ITEM_DEFINITIONS[id].kind, evolved)[0]!;
 }
 
 /** Klatka startowa i animacja (moneta się obraca, przedmioty z efektem iskrzą; reszta statyczna). */
