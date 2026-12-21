@@ -227,6 +227,27 @@ PALETTES = {
                   (.68, .028, 85)),                                      # zżółkły papier
         sky=oks((.20, .040, 262), (.25, .045, 258), (.31, .040, 252), (.38, .032, 245), (.70, .020, 85)),
     ),
+    # Komnaty Pułapek (krok 220, uwaga właściciela „do gruntownego szlifowania graficznego”): piaszczysta krypta —
+    # złoto-ochrowa podłoga zamiast szarego piaskowca ruin i ceglasto-terakotowe mury z ciemnym, ciepłym cieniem.
+    'piasek_pulapek': Palette(
+        key='piasek_pulapek', label='Komnaty Pułapek: piasek i terakota',
+        floor=oks((.34, .040, 55), (.42, .050, 70), (.50, .068, 78), (.55, .076, 82), (.60, .080, 86), (.65, .082, 90)),
+        floor_alt=ok(.48, .062, 74),
+        wall_top=oks((.30, .035, 48), (.40, .046, 52), (.52, .062, 58), (.58, .066, 62), (.66, .068, 68), (.74, .068, 76)),
+        wall_block_alt=ok(.55, .058, 55),
+        wall_face=oks((.25, .040, 35), (.32, .050, 38), (.37, .052, 40)),
+        wall_fade=oks((.20, .030, 35), (.27, .036, 38), (.30, .036, 40)),
+        deep=oks((.13, .020, 40), (.16, .022, 40)),
+        stain=oks((.34, .060, 28), (.39, .060, 30)),
+        ash=oks((.58, .030, 82), (.50, .028, 70)),
+        wreck=oks((.30, .035, 40), (.37, .045, 45), (.45, .050, 55),
+                  (.30, .016, 55), (.36, .016, 60), (.43, .014, 70),
+                  (.30, .030, 60), (.39, .038, 65), (.48, .042, 72),
+                  (.33, .022, 230), (.41, .024, 225), (.50, .022, 220),
+                  (.60, .018, 210), (.76, .014, 200),
+                  (.68, .028, 85)),
+        sky=oks((.20, .040, 262), (.25, .045, 258), (.31, .040, 252), (.38, .032, 245), (.70, .020, 85)),
+    ),
     # Pajęcze leże (krok 23a, poprawka właściciela): fiolet, zieleń i biel — mroczne leże w starej wieży.
     # Zasady biomu inne niż w ruinach: fioletowy kamień, zielona posoka i upiorny zielony ogień, białe nici i jaja.
     # Jasność podłogi jak w C — kontrast obrysu postaci zostaje (pilnują testy czytelności).
@@ -488,6 +509,8 @@ BIOMES = {
     # Od kroku U4a (upgrade Aktu I, pilot kafli) z dodatkiem `v2`: warianty płyt, progi, obwódka areny, nieregularne
     # ciosy muru, masa wieży i wyrwy z widokiem na otchłań (tools/ruins_v2_tiles.py).
     'tower_ruins': {'palette': 'piaskowiec', 'extras': ('wreck', 'v2'), 'reserved_hues': True},
+    # Komnaty Pułapek (krok 220): biom pod piętrem po próbie ruchomych ścian; kafle ruin w piaszczystej palecie.
+    'sand_vault': {'palette': 'piasek_pulapek', 'extras': ('wreck', 'v2'), 'reserved_hues': True},
     'spider_lair': {'palette': 'pajeczy', 'extras': ('spider',), 'reserved_hues': False},
     # Grzybnia (krok 28a): dalszy ciąg leża (jaja, nici, pancerzyki) porośnięty grzybem; fiolet z wyboru właściciela.
     'fungal_grove': {'palette': 'grzybnia', 'extras': ('spider', 'fungus', 'v2'), 'reserved_hues': False},

@@ -4,6 +4,8 @@ import type { Rng } from '@/core/random';
 import type { Vector2 } from '@/core/types';
 import type { GoldCache, IntSpan } from '@/systems/Underwater';
 import { shortestRoute, withoutStairs } from '@/systems/Underwater';
+import type { CreatureSpawn, CreaturesConfig } from '@/systems/VaultCreatures';
+import { planCreatures } from '@/systems/VaultCreatures';
 
 /**
  * Komnaty Pułapek (krok 220): piętro niżej po zaliczeniu próby ruchomych ścian (zgniatacz). Czysta logika: plan sal
@@ -82,6 +84,17 @@ export interface TrapVaultConfig {
     readonly knockbackPx: number;
     readonly hitRadiusPx: number;
   };
+  /** Przeszkody w salach: filary (pełny kafel pośrodku) i wystające cegły (garby muru); zmieniają kafle mapy na mur. */
+  readonly obstacles: {
+    /** 1 filar na tyle kafli powierzchni sali (zaokrąglone w dół), najwyżej `maxPerRoom`. */
+    readonly tilesPerPillar: number;
+    readonly maxPerRoom: number;
+    /** Szansa na wystającą cegłę przy murze (na salę). */
+    readonly stubChance: number;
+    /** Tyle kafli wokół startu zostaje bez przeszkód. */
+    readonly spawnClearTiles: number;
+  };
+  readonly creatures: CreaturesConfig;
   readonly caches: {
     readonly count: number;
     readonly radiusPx: number;
@@ -166,6 +179,15 @@ export interface TrapVaultPlan {
   readonly trapdoors: readonly TrapdoorBand[];
   readonly darts: readonly DartTurret[];
   readonly caches: readonly GoldCache[];
+  /** Filary i cegły, które w `floor` są już murem (lista do rysowania detali). */
+  readonly obstacles: readonly ObstacleTile[];
+  readonly creatures: readonly CreatureSpawn[];
+}
+
+export type ObstacleKind = 'pillar' | 'stub';
+
+export interface ObstacleTile extends TilePoint {
+  readonly kind: ObstacleKind;
 }
 
 const FOOTPRINT_ORDER: readonly VaultHazard[] = [VaultHazard.Trapdoors, VaultHazard.Walls, VaultHazard.Crumble, VaultHazard.Sand, VaultHazard.Darts];
@@ -578,8 +600,15 @@ export function planTrapVault(source: DungeonFloor, tilePx: number, config: Trap
     ctx.pistons.pop();
   }
 
+  // Przeszkody (mur w środku sali) i mobki: po pułapkach i skrzyniach, na wolnych kaflach; droga do drabiny i skrzyń zostaje otwarta.
+  const blockedByPistons = blockedBy(ctx.pistons);
+  const obstacles = placeObstacles(ctx, caches, blockedByPistons, targets(), spawnTile);
+  const finalFloor = obstacles.length > 0 ? withObstacles(floor, obstacles) : floor;
+  const occupied = new Set<string>([...ctx.used, ...blockedByPistons, ...obstacles.map((o) => key(o.x, o.y)), ...ctx.crumbles.flatMap((c) => c.tiles.map((t) => key(t.x, t.y))), ...ctx.trapdoors.flatMap((b) => b.tiles.map((t) => key(t.x, t.y)))]);
+  const creatures = planCreatures(finalFloor, tilePx, config.creatures, spawnTile, exitTile, occupied, rng);
+
   return {
-    floor,
+    floor: finalFloor,
     spawn: tileCenter(spawnTile, tilePx),
     exit: tileCenter(exitTile, tilePx),
     exitTile,
@@ -591,7 +620,88 @@ export function planTrapVault(source: DungeonFloor, tilePx: number, config: Trap
     trapdoors: ctx.trapdoors,
     darts: ctx.darts,
     caches,
+    obstacles,
+    creatures,
   };
+}
+
+function withObstacles(floor: DungeonFloor, obstacles: readonly TilePoint[]): DungeonFloor {
+  const tiles = floor.tiles.slice();
+  for (const o of obstacles) tiles[o.y * floor.width + o.x] = TileType.Wall;
+  return { ...floor, tiles };
+}
+
+/**
+ * Filary w głębi sal (z wolnym kaflem wokół, nigdy na drodze, pułapce, skrzyni ani dziurze pod ścianą) i wystające cegły
+ * przy murach. Każda przeszkoda jest sprawdzana: po jej dołożeniu start nadal łączy się ze wszystkimi celami, także przy
+ * pełnym wysunięciu ścian.
+ */
+function placeObstacles(ctx: PlanContext, caches: readonly GoldCache[], pistonTiles: ReadonlySet<string>, targets: readonly TilePoint[], spawn: TilePoint): ObstacleTile[] {
+  const { floor, config, rng, tilePx } = ctx;
+  const cfg = config.obstacles;
+  const out: ObstacleTile[] = [];
+  const taken = new Set<string>([...ctx.used, ...pistonTiles, ...ctx.lane]);
+  for (const c of caches) taken.add(key(Math.floor(c.x / tilePx), Math.floor(c.y / tilePx)));
+  for (const p of ctx.crumbles) for (const t of p.tiles) taken.add(key(t.x, t.y));
+  for (const b of ctx.trapdoors) for (const t of b.tiles) taken.add(key(t.x, t.y));
+  for (const patch of ctx.sands) {
+    const cx = Math.floor(patch.x / tilePx);
+    const cy = Math.floor(patch.y / tilePx);
+    const r = Math.ceil(Math.max(patch.rx, patch.ry) / tilePx) + 1;
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) taken.add(key(x, y));
+  }
+  // Pasy strzałek (cała kolumna / rząd sali) zostają wolne, żeby pocisk nie leciał przez kamień.
+  const dartCols = new Set<string>();
+  for (const d of ctx.darts) dartCols.add(d.side === 'n' || d.side === 's' ? `c${d.roomId}:${Math.floor(d.x / tilePx)}` : `r${d.roomId}:${Math.floor(d.y / tilePx)}`);
+
+  const tryAdd = (tile: ObstacleTile): boolean => {
+    const trial = withObstacles(floor, [...out, tile]);
+    const blocked = new Set<string>(pistonTiles);
+    if (!targets.every((to) => reachable(trial, spawn, to, blocked))) return false;
+    out.push(tile);
+    taken.add(key(tile.x, tile.y));
+    return true;
+  };
+  const free = (x: number, y: number): boolean => isFloor(floor, x, y);
+
+  for (const room of floor.rooms) {
+    const area = room.width * room.height;
+    const pillars = Math.min(cfg.maxPerRoom, Math.floor(area / cfg.tilesPerPillar));
+    let placed = 0;
+    for (let attempt = 0; attempt < 30 && placed < pillars; attempt++) {
+      // Wnętrze sali z marginesem 1 kafla od murów: wokół filara zawsze da się przejść.
+      if (room.width < 5 || room.height < 5) break;
+      const x = room.x + 1 + rng.int(0, room.width - 3);
+      const y = room.y + 1 + rng.int(0, room.height - 3);
+      const k = key(x, y);
+      if (taken.has(k) || dartCols.has(`c${room.id}:${x}`) || dartCols.has(`r${room.id}:${y}`)) continue;
+      if (Math.hypot(x - spawn.x, y - spawn.y) < cfg.spawnClearTiles || nearExit(ctx, { x, y })) continue;
+      // Odstęp od innych przeszkód i od kafli pułapek (8-sąsiedztwo), by nie powstawały wąskie szczeliny ani zamknięte kieszenie.
+      let crowded = false;
+      for (let dy = -1; dy <= 1 && !crowded; dy++) for (let dx = -1; dx <= 1; dx++) if (out.some((o) => o.x === x + dx && o.y === y + dy) || (ctx.used.has(key(x + dx, y + dy)) && (dx !== 0 || dy !== 0))) { crowded = true; break; }
+      if (crowded || !free(x, y)) continue;
+      if (tryAdd({ x, y, kind: 'pillar' })) placed++;
+    }
+    // Wystająca cegła: jeden kafel przy murze o trzech murowych sąsiadach z zewnątrz (bez przejść i wejść).
+    if (rng.next() < cfg.stubChance && room.width >= 5 && room.height >= 5) {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const horizontal = rng.next() < 0.5;
+        const north = rng.next() < 0.5;
+        const along = horizontal ? room.x + 1 + rng.int(0, room.width - 3) : room.y + 1 + rng.int(0, room.height - 3);
+        const west = rng.next() < 0.5;
+        const x = horizontal ? along : west ? room.x : room.x + room.width - 1;
+        const y = horizontal ? (north ? room.y : room.y + room.height - 1) : along;
+        const [ox, oy] = horizontal ? [0, north ? -1 : 1] : [west ? -1 : 1, 0];
+        const [sx, sy] = horizontal ? [1, 0] : [0, 1];
+        const wallsAround = [-1, 0, 1].every((d) => !free(x + ox + sx * d, y + oy + sy * d));
+        if (!wallsAround || taken.has(key(x, y)) || Math.hypot(x - spawn.x, y - spawn.y) < cfg.spawnClearTiles || nearExit(ctx, { x, y })) continue;
+        if (dartCols.has(`c${room.id}:${x}`) || dartCols.has(`r${room.id}:${y}`)) continue;
+        if (out.some((o) => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1)) continue;
+        if (tryAdd({ x, y, kind: 'stub' })) break;
+      }
+    }
+  }
+  return out;
 }
 
 /** Skrzynie ze złotem: przede wszystkim na kruchych płytach (nagroda za ryzyko), potem w środku sal bez pułapek na tym miejscu. */

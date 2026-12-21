@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { heroLoadout } from '@/combat/HeroCombat';
+import { SAND_VAULT_TILESET_ASSET } from '@/config/tilesetConfig';
 import { biomeForFloor } from '@/config/biomeConfig';
 import { CAMERA_CONFIG, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE, getDungeonConfigForFloor } from '@/config/gameConfig';
 import { HERO_DEFINITIONS } from '@/config/heroConfig';
@@ -19,6 +20,7 @@ import { DungeonGenerator } from '@/dungeon/DungeonGenerator';
 import { dressFloor } from '@/dungeon/FloorDressing';
 import { DungeonView } from '@/dungeon/DungeonView';
 import { screenFx } from '@/effects/ScreenFx';
+import { CREATURE_FRAMES, ensureCreatureTextures } from '@/effects/VaultCreatureArt';
 import { Player } from '@/entities/Player';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
 import { createPlayerInput } from '@/input/playerInput';
@@ -46,6 +48,8 @@ import {
   sweptTiles,
 } from '@/systems/TrapVault';
 import type { TrapVaultPlan } from '@/systems/TrapVault';
+import { CreatureKind, CreaturePhase, newBrain, stepCreature, strikeHead } from '@/systems/VaultCreatures';
+import type { CreatureBrain } from '@/systems/VaultCreatures';
 import { uiText } from '@/ui/UiText';
 import type { UiText } from '@/ui/UiText';
 import { installSmoothPhysics } from '@/world/SmoothPhysics';
@@ -81,6 +85,13 @@ function ensureTextures(scene: Phaser.Scene): void {
     ctx.fillStyle = '#e8d6b0';
     ctx.fillRect(1, 1, 2, 2);
   });
+}
+
+interface Creature {
+  readonly brain: CreatureBrain;
+  readonly image: Phaser.GameObjects.Image;
+  /** Poprzednia faza i czas — do dźwięków i migania. */
+  walkClock: number;
 }
 
 interface Mote {
@@ -126,6 +137,9 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
   private takenCaches = new Set<number>();
   private goldFound = 0;
   private lastShake = -Infinity;
+  private creatures: Creature[] = [];
+  private lastDt = 16;
+  private creatureRng = createRng(1);
 
   constructor() {
     super(SceneKey.TrapVault);
@@ -148,10 +162,12 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     this.takenCaches = new Set();
     this.goldFound = 0;
     this.lastShake = -Infinity;
+    this.creatures = [];
   }
 
   create(): void {
     ensureTextures(this);
+    ensureCreatureTextures(this);
     const { runSeed, floorNumber } = this.vault;
     const generator = new DungeonGenerator(getDungeonConfigForFloor(C.generatorFloor));
     const seed = deriveSeed(deriveSeed(runSeed, floorNumber), C.seedSalt);
@@ -166,15 +182,18 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     for (const band of this.plan.trapdoors) for (const t of band.tiles) this.unsafe.add(tileKey(t));
 
     // Kafle biomu piętra, z którego spadli; ciepły mrok lochu robi nakładka (własny arkusz — etap 2, docs).
-    const biome = biomeForFloor(floorNumber);
-    const tileset = this.cache.json.get(biome.tileset.jsonKey) as TilesetMeta;
+    // Własny arkusz piaszczystej krypty (krok 220); wystrój ścian i podłogi z ruin, bo arkusz ma ten sam układ kafli.
+    const biome = biomeForFloor(1);
+    const asset = SAND_VAULT_TILESET_ASSET;
+    const tileset = this.cache.json.get(asset.jsonKey) as TilesetMeta;
     const dressed = dressFloor(floor, tileset, biome.dressing, deriveSeed(seed, 0xd7));
-    this.dungeonView = new DungeonView(this, floor, dressed, tileset, biome.tileset, null);
+    this.dungeonView = new DungeonView(this, floor, dressed, tileset, asset, null);
     this.minimap = new MinimapExplorer(floor, MINIMAP_CONFIG.revealRadius);
     this.physics.world.setBounds(0, 0, this.dungeonView.widthPx, this.dungeonView.heightPx);
     installSmoothPhysics(this);
 
     this.spawnHeroes();
+    this.spawnCreatures();
     this.buildAtmosphere();
     this.floorGfx = this.add.graphics().setDepth(RENDER_DEPTH.floorHazard);
     this.gfx = this.add.graphics().setDepth(RENDER_DEPTH.crusher);
@@ -225,6 +244,113 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
         );
       } else this.inputs.push(createPlayerInput(this, devices?.[1]));
     });
+  }
+
+  private spawnCreatures(): void {
+    this.creatureRng = createRng(deriveSeed(this.dungeonView.widthPx, 0x6d6f62));
+    for (const spawn of this.plan.creatures) {
+      const frames = CREATURE_FRAMES[spawn.kind];
+      const image = this.add.image(spawn.x, spawn.y, frames.walk[0]).setDepth(RENDER_DEPTH.enemy).setScale(C.creatures.spriteScale);
+      this.creatures.push({ brain: newBrain(spawn, 0), image, walkClock: 0 });
+    }
+  }
+
+  /** Mobki: automat z `systems/VaultCreatures.ts`; ranią tylko telegrafowanym ciosem (skok skorpiona, zamach strażnika). */
+  private updateCreatures(time: number, dt: number): void {
+    const blocked = (x: number, y: number): boolean => solidAt(this.plan.floor, TILE_SIZE, x, y);
+    const living = this.players.filter((p) => !p.isDead);
+    for (const creature of this.creatures) {
+      const { brain } = creature;
+      const cfg = C.creatures.kinds[brain.kind];
+      let target: Vector2 | null = null;
+      let best = Infinity;
+      for (const p of living) {
+        const d = Math.hypot(p.x - brain.x, p.y - brain.y);
+        if (d < best) {
+          best = d;
+          target = { x: p.x, y: p.y };
+        }
+      }
+      const events = stepCreature(brain, C.creatures, time, dt, target, blocked, this.creatureRng);
+      for (const event of events) {
+        const at = { x: brain.x, y: brain.y };
+        if (event === 'windup') sound.play(SoundCue.EnemyShot, at);
+        else if (event === 'crash') {
+          sound.play(SoundCue.Impact, at);
+          this.floating(at, 'ogłuszony', V.colors.hint);
+        } else if (brain.kind === CreatureKind.Sentinel) sound.play(SoundCue.Stomp, at);
+      }
+      if (brain.phase === CreaturePhase.Strike && !brain.hit) {
+        const head = strikeHead(brain, cfg);
+        for (const p of living) {
+          if (Math.hypot(p.x - head.x, p.y - head.y) > cfg.hitRadiusPx + C.walls.halfBody * 0.6) continue;
+          brain.hit = true;
+          const len = Math.hypot(p.x - brain.x, p.y - brain.y) || 1;
+          p.takeHit({ damage: cfg.damage, knockback: { x: ((p.x - brain.x) / len) * cfg.knockbackPx, y: ((p.y - brain.y) / len) * cfg.knockbackPx } }, time);
+          sound.play(SoundCue.Impact, p);
+          break;
+        }
+      }
+      this.drawCreature(creature, time, dt);
+    }
+  }
+
+  /** Cień pod mobkiem i telegraf ataku: pas skoku skorpiona, łuk zamachu strażnika (pulsują do chwili ciosu). */
+  private drawCreatureMarks(g: Phaser.GameObjects.Graphics, time: number): void {
+    for (const { brain } of this.creatures) {
+      const cfg = C.creatures.kinds[brain.kind];
+      g.fillStyle(0x000000, 0.3).fillEllipse(brain.x, brain.y + 4, brain.kind === CreatureKind.Scorpion ? 16 : 13, 7);
+      if (brain.phase === CreaturePhase.Telegraph) {
+        const t = Math.min(1, (time - brain.phaseAt) / cfg.telegraphMs);
+        const pulse = 0.35 + 0.35 * Math.abs(Math.sin(time / 90));
+        if (brain.kind === CreatureKind.Scorpion) {
+          const reach = (cfg.strikeSpeed * cfg.strikeMs) / 1000 + 6;
+          const px = -brain.dirY;
+          const py = brain.dirX;
+          const w = 7;
+          g.fillStyle(V.warn, pulse * 0.6);
+          g.fillPoints(
+            [
+              new Phaser.Math.Vector2(brain.x + px * w, brain.y + py * w),
+              new Phaser.Math.Vector2(brain.x - px * w, brain.y - py * w),
+              new Phaser.Math.Vector2(brain.x - px * w + brain.dirX * reach * t, brain.y - py * w + brain.dirY * reach * t),
+              new Phaser.Math.Vector2(brain.x + px * w + brain.dirX * reach * t, brain.y + py * w + brain.dirY * reach * t),
+            ],
+            true,
+          );
+        } else {
+          const head = strikeHead(brain, cfg);
+          g.fillStyle(V.warn, pulse * 0.55).fillCircle(head.x, head.y, cfg.hitRadiusPx * (0.5 + 0.5 * t));
+          g.lineStyle(1, V.warnSoft, 0.8).strokeCircle(head.x, head.y, cfg.hitRadiusPx);
+        }
+      } else if (brain.phase === CreaturePhase.Stunned) {
+        // Gwiazdki nad ogłuszonym skorpionem.
+        for (let i = 0; i < 3; i++) {
+          const a = time / 260 + (i * Math.PI * 2) / 3;
+          g.fillStyle(0xffe07a, 0.9).fillRect(Math.round(brain.x + Math.cos(a) * 9), Math.round(brain.y - 9 + Math.sin(a) * 3), 2, 2);
+        }
+      }
+    }
+  }
+
+  private drawCreature(creature: Creature, time: number, dt: number): void {
+    const { brain, image } = creature;
+    const frames = CREATURE_FRAMES[brain.kind];
+    const moving = brain.phase === CreaturePhase.Idle && (brain.wanderX !== 0 || brain.wanderY !== 0 || brain.kind === CreatureKind.Sentinel);
+    if (moving) creature.walkClock += dt;
+    let texture: string = frames.walk[Math.floor(creature.walkClock / 180) % 2]!;
+    image.clearTint();
+    if (brain.phase === CreaturePhase.Telegraph) {
+      texture = frames.windup;
+      if (Math.floor(time / 110) % 2 === 0) image.setTint(0xff9a80);
+    } else if (brain.phase === CreaturePhase.Strike && brain.kind === CreatureKind.Sentinel) {
+      texture = CREATURE_FRAMES.sentinel.strike;
+    }
+    image.setTexture(texture);
+    image.setPosition(Math.round(brain.x), Math.round(brain.y));
+    // Sprite jest narysowany „w górę”; obrót ku kierunkowi ruchu / ataku.
+    image.setRotation(Math.atan2(brain.dirY, brain.dirX) + Math.PI / 2);
+    image.setAlpha(brain.phase === CreaturePhase.Stunned ? 0.75 + Math.sin(time / 70) * 0.2 : 1);
   }
 
   /** Ciepła nakładka lochu, światło wokół bohaterów i pył w powietrzu. */
@@ -309,6 +435,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     if (this.finished) return;
     const dt = this.lastTime < 0 ? 16 : Math.min(100, time - this.lastTime);
     this.lastTime = time;
+    this.lastDt = dt;
     if (this.phase === VaultPhase.Exploring) this.updateExploring(time);
     else if (this.phase === VaultPhase.Climbing) this.updateClimbing(time);
     this.updateFocus();
@@ -375,6 +502,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       });
       if (!player.isDead && nearExitPoint(plan, player, C.exit.radiusPx)) climbing = true;
     });
+    this.updateCreatures(time, this.lastDt);
     if (this.hitMemory.size > 600) this.hitMemory.clear();
     if (this.players.every((p) => p.isDead)) this.beginLost(time);
     else if (climbing) this.beginClimbing(time);
@@ -518,6 +646,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     const near = (x: number, y: number, r: number): boolean => x > view.x - r && x < view.right + r && y > view.y - r && y < view.bottom + r;
     const { plan } = this;
     const T = TILE_SIZE;
+    this.drawCreatureMarks(g, time);
 
     // Ruchome piaski: wir z jaśniejszymi obwodami i ciemnym środkiem.
     for (const sand of plan.sands) {
