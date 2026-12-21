@@ -101,7 +101,7 @@ export const HUD_LAYOUT = {
 /** Karty nagrody za bossa (krok U7): ramki w pikselach, ikony rodzaju przedmiotu, kropki postępu jako romby. */
 export const REWARD_CARD = {
   width: 210,
-  height: 292,
+  height: 312,
   gap: 28,
   /** Ikona przedmiotu w całkowitej skali (§6c). */
   iconScale: 3,
