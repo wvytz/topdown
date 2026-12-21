@@ -358,7 +358,7 @@ export function summarize(results: readonly DashTrialResult[]): DashTestSummary 
 const px = (n: number): string => `${Math.round(n)} px`;
 
 /** Wynik prostymi słowami (po polsku): liczby, a pod spodem „co z tego wynika” — czyja to wina. */
-export function describeSummary(s: DashTestSummary, nominalPx: number): { readonly numbers: string[]; readonly verdict: string[] } {
+export function describeSummary(s: DashTestSummary, nominalPx: number, settleMs = 0): { readonly numbers: string[]; readonly verdict: string[] } {
   const numbers = [
     `Trafione: ${s.hits} z ${s.total} (${s.hitPct}%) — cel liczy się, gdy lądujesz do ${C.hitRadiusPx} px od jego środka`,
     `Po osiach: ${s.byKind.axis.hits}/${s.byKind.axis.total}   po skosie: ${s.byKind.diagonal.hits}/${s.byKind.diagonal.total}   z przerzutem klawisza: ${s.byKind.flip.hits}/${s.byKind.flip.total}`,
@@ -376,7 +376,11 @@ export function describeSummary(s: DashTestSummary, nominalPx: number): { readon
     verdict.push(`SPRZĘT: w ${s.missingTrials} próbach przeglądarka w ogóle nie dostała wymaganego klawisza kierunku (albo dostała dopiero po ponad ${C.lateKeyMs} ms). Gra nie mogła go zobaczyć — to klawiatura, jej połączenie albo system.`);
   }
   if (s.lateTrials > 0) {
-    verdict.push(`KOLEJNOŚĆ: w ${s.lateTrials} próbach drugi klawisz skosu doszedł średnio ${Math.round(s.avgLateMs)} ms PO Spacji, więc dash mógł pójść w złą stronę. To zwykła kolejność palców — da się to złagodzić w grze (opóźniony wybór kierunku).`);
+    verdict.push(
+      settleMs > 0
+        ? `KOLEJNOŚĆ: w ${s.lateTrials} próbach drugi klawisz skosu doszedł średnio ${Math.round(s.avgLateMs)} ms PO Spacji. Gra czeka teraz ${settleMs} ms z wyborem kierunku, więc takie spóźnienia powinny być już złapane; pudło tutaj oznacza spóźnienie dłuższe niż ${settleMs} ms.`
+        : `KOLEJNOŚĆ: w ${s.lateTrials} próbach drugi klawisz skosu doszedł średnio ${Math.round(s.avgLateMs)} ms PO Spacji, więc dash mógł pójść w złą stronę. To zwykła kolejność palców — gra może to złagodzić, czekając chwilę z wyborem kierunku (opóźnienie kierunku w adresie: &settle=30).`,
+    );
   }
   if (s.rawNotAccepted > 0 || s.freezes > 0 || s.wrongDirectionGame > 0) {
     verdict.push(`GRA: ${s.rawNotAccepted} razy Spacja była w przeglądarce, a gra jej nie przyjęła, ${s.freezes} razy gra uznała „stój” mimo kierunku, ${s.wrongDirectionGame} razy kierunek dasha był zły mimo kompletu klawiszy. To mój błąd — wyślij mi ten wynik.`);

@@ -132,10 +132,12 @@ export class InputController implements PlayerInput {
     }
 
     const move = pad ? combineMovement(keyboardMove, pad.move) : keyboardMove;
-    const dashPressed = this.justDown('dash') || (pad?.dash ?? false);
-    if (dashPressed) inputProbe.dashPresses++;
-    // Opóźniony wybór kierunku (krok 210, domyślnie wyłączony): dash rusza po `settleMs`, z kierunkiem z tamtej chwili.
-    const dash = this.dashSettle.update(this.scene.time.now, dashPressed, move.x !== 0 && move.y !== 0);
+    const keyboardDash = this.justDown('dash');
+    const padDash = pad?.dash ?? false;
+    if (keyboardDash || padDash) inputProbe.dashPresses++;
+    // Opóźniony wybór kierunku (krok 210–211): Spacja z klawiatury rusza po `settleMs`, z kierunkiem z tamtej chwili.
+    // Pad nie czeka — gałka ustawia kierunek razem z przyciskiem.
+    const dash = this.dashSettle.update(this.scene.time.now, keyboardDash, move.x !== 0 && move.y !== 0) || padDash;
     inputProbe.move = move;
     return {
       move,

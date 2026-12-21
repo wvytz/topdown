@@ -225,7 +225,7 @@ export class DashTestScene extends Phaser.Scene {
       html = `${counter}\n<b style="font-size:24px;color:${r.hit ? '#7ff09a' : '#ff8a8a'}">${r.hit ? 'TRAFIONE' : 'PUDŁO'} — ${Math.round(r.errorPx)} px od środka</b>\n<span style="opacity:.75">${detail}</span>`;
     } else if (phase === 'done') {
       const summary = summarize(session.results);
-      const { numbers, verdict } = describeSummary(summary, this.player.dashDistancePx);
+      const { numbers, verdict } = describeSummary(summary, this.player.dashDistancePx, settleFromSearch(window.location.search, DASH_TRAVEL_CONFIG.directionSettleMs));
       if (!this.recorded) this.record(summary, numbers, verdict);
       html =
         `<b style="font-size:22px">WYNIK — ${heroName}</b>\n${numbers.join('\n')}\n\n<b>Co z tego wynika</b>\n${verdict.join('\n')}\n\n` +
