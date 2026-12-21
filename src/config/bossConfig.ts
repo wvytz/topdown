@@ -802,9 +802,31 @@ const CLEANER_SHOUTS = {
     [BossAttackKind.Cleave]: ['Zaraz cię wymiotę!'],
     [BossAttackKind.Roar]: ['Kto tu nabłocił?!'],
     [BossAttackKind.Tangle]: ['Stój, nie depcz!', 'Ani kroku dalej!'],
+    [BossAttackKind.BroomSpin]: ['Zakręcę ci w głowie!', 'Wirówka!', 'Uwaga, zamiatam!'],
   },
   everyMs: { min: 5000, max: 9000 },
   minGapMs: 1800,
+} as const;
+
+/**
+ * Wir miotły sprzątaczek (krok 213, pomysł właściciela `#sprzataczki`: „niech kręcą się wokół siebie z miotłą — duże
+ * obrażenia na dużym obszarze”). Do tej pory sprzątaczki biły tylko krótkim zamachem przed sobą (zasięg ok. 66 px)
+ * i lekkim chlustem, więc kto trzymał dystans albo robił uniki, prawie nigdy nie dostawał.
+ * Telegraf 0,95 s z całym pierwszym kręgiem widocznym od początku (czas na odskok poza krąg: dash 70 px + bieg), potem
+ * dwa obroty co 0,45 s, każdy o 14 px szerszy (odrzut z pierwszego nie wystarcza — trzeba odbiec), a we wściekłości
+ * trzy. Po wirze 0,85 s „zawrotu głowy” — okno na kontratak. Liczby moje, do strojenia w teście właściciela.
+ */
+const CLEANER_BROOM_SPIN = {
+  telegraphMs: 950,
+  recoveryMs: 850,
+  damage: 15,
+  knockback: 240,
+  radius: 80,
+  radiusGrowth: 14,
+  revolutions: 2,
+  enragedExtraRevolutions: 1,
+  revolutionMs: 450,
+  spinUpMs: 300,
 } as const;
 
 /**
@@ -830,7 +852,7 @@ export const CLEANER_BLONDE = {
   engageDistance: 54,
   openingDelayMs: 1200,
   restBetweenAttacksMs: 1150,
-  pattern: [BossAttackKind.Spill, BossAttackKind.Cleave],
+  pattern: [BossAttackKind.Spill, BossAttackKind.Cleave, BossAttackKind.BroomSpin],
   patternOrder: PatternOrder.Shuffled,
   // Świta (krok 80): Rusher biomu — na razie śmieciarz z ruin, pasuje do sprzątania.
   retinue: { ...RETINUE_BASE, type: EnemyType.Rusher, everyMs: 18000, enragedEveryMs: 13000 },
@@ -848,6 +870,8 @@ export const CLEANER_BLONDE = {
   },
   // Cios miotłą: krótki zamach przed sobą.
   cleave: { reach: 30, radius: 36, telegraphMs: 600, recoveryMs: 650, damage: 16, knockback: 260 },
+  // Wir miotły (krok 213).
+  broomSpin: { ...CLEANER_BROOM_SPIN },
   // Wiadro na sznurze: z dystansu ściąga pod stopy, potem zamach miotłą dookoła przed sobą.
   hook: {
     look: 'bucket',
@@ -897,7 +921,7 @@ export const CLEANER_DARK = {
   engageDistance: 50,
   openingDelayMs: 1200,
   restBetweenAttacksMs: 1100,
-  pattern: [BossAttackKind.Cleave, BossAttackKind.Tangle, BossAttackKind.Spill],
+  pattern: [BossAttackKind.Cleave, BossAttackKind.Tangle, BossAttackKind.Spill, BossAttackKind.BroomSpin],
   patternOrder: PatternOrder.Shuffled,
   retinue: { ...RETINUE_BASE, type: EnemyType.Rusher, everyMs: 18000, enragedEveryMs: 13000 },
   cleave: { reach: 34, radius: 42, telegraphMs: 620, recoveryMs: 600, damage: 19, knockback: 300 },
@@ -911,6 +935,8 @@ export const CLEANER_DARK = {
     lead: { ms: 500, maxPx: 100 },
   },
   spill: { ...CLEANER_BLONDE.spill, count: 1 },
+  // Wir miotły (krok 213): brunetka kręci mocniej i szerzej niż blondynka.
+  broomSpin: { ...CLEANER_BROOM_SPIN, damage: 18, knockback: 260, radius: 84 },
   // `arrive` — wyjście z windy po ucieczce blondynki (krok 154).
   shouts: { ...CLEANER_SHOUTS, arrive: 'Teraz ja posprzątam!' },
   enrage: {
@@ -1090,6 +1116,7 @@ export function scaleBossForFloor<T extends BossDefinition>(boss: T, floor: numb
     ...(boss.sporeVolley && { sporeVolley: dmg(boss.sporeVolley) }),
     ...(boss.spill && { spill: dmg(boss.spill) }),
     ...(boss.tangle && { tangle: dmg(boss.tangle) }),
+    ...(boss.broomSpin && { broomSpin: dmg(boss.broomSpin) }),
     ...(boss.storkFlight && { storkFlight: dmg(boss.storkFlight) }),
     ...(boss.birdDive && { birdDive: dmg(boss.birdDive) }),
     ...(boss.flowerEye && { flowerEye: dmg(boss.flowerEye) }),

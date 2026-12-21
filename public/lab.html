@@ -52,6 +52,11 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Wir miotły sprzątaczek (krok 213)', 'Sprzątaczki (piętro 6, Lustrzana komnata) kręcą się wokół siebie z miotłą: czerwony krąg świeci od zamachu przez 0,95 s (czas na odskok poza krąg), potem 2 obroty co 0,45 s, każdy o 14 px szerszy (we wściekłości 3). Duże obrażenia na dużym obszarze (ok. 20 HP na piętrze 6), ramię miotły obraca się razem z postacią. Po wirze 0,85 s „zawrotu głowy” — okno na kontratak. Wir to 1 z 3–4 ataków ze wzoru; okrzyki „Wirówka!”, „Zakręcę ci w głowie!”. Drugi link wyłącza wir do porównania.', [
+      ['arena sprzątaczek (bohater z przycisków u góry)', './?hero={hero}&floor=6&seed=1&boss=1'],
+      ['arena sprzątaczek BEZ wiru (do porównania)', './?hero={hero}&floor=6&seed=1&boss=1&spin=0'],
+      ['z botem-partnerem (wir trafia też jego)', './?hero={hero}&floor=6&seed=1&boss=1&bot=1'],
+    ], '2026-12-21'],
     ['Test dasha (kroki 210–211)', 'Pomiar skuteczności i precyzji dasha: puste pole, krzyżyk startu i zielony cel w odległości dasha. 20 prób (8 kierunków po osi i skosie × 2, 4 „przerzuty” klawisza) — na sygnał wciskasz wskazane klawisze i Spację. Na końcu wynik w procentach i pikselach oraz podział winy: SPRZĘT (klawisz nie doszedł do przeglądarki), KOLEJNOŚĆ (drugi klawisz skosu po Spacji) albo GRA. Wyniki zostają w przeglądarce do porównań (klawiatury, bohaterowie): H — inny bohater, R — powtórz, C — skopiuj. Od kroku 211 gra czeka 30 ms z wyborem kierunku dasha (łapie drugi klawisz skosu wciśnięty tuż po Spacji); drugi link wyłącza to opóźnienie do porównania.', [
       ['test dasha (bohater z przycisków u góry)', './?hero={hero}&dashtest=1'],
       ['test dasha BEZ opóźnienia kierunku (do porównania)', './?hero={hero}&dashtest=1&settle=0'],
