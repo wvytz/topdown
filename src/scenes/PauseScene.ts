@@ -513,7 +513,7 @@ export class PauseScene extends Phaser.Scene {
       }
       for (const row of section.rows) {
         const color = `#${row.color.toString(16).padStart(6, '0')}`;
-        put(this.add.image(left + B.iconSize / 2, y + B.iconSize / 2, LOOT_ATLAS.key, itemIconFrame(row.id, row.evolved)));
+        put(this.add.image(left + B.iconSize / 2, y + B.iconSize / 2, LOOT_ATLAS.key, itemIconFrame(row.id, row.tier)));
         put(uiTextFromStyle(this, left + B.indent, y, row.title, { ...this.style, fontSize: `${B.titleSize}px`, color: row.evolved ? COLORS.selected : color, strokeThickness: 3 }));
         const detail = put(
           uiTextFromStyle(this, left + B.indent, y + B.titleSize + 2, row.detail, {

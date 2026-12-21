@@ -2,7 +2,7 @@ import { BossAttackKind, BossId } from '@/core/bossTypes';
 import type { CombatDecalKind } from '@/config/dressingConfig';
 import { EnemyVariant } from '@/core/combatTypes';
 import { HeroId } from '@/core/heroTypes';
-import type { ItemId } from '@/core/lootTypes';
+import type { ItemIconTier, ItemId } from '@/core/lootTypes';
 import { ItemKind } from '@/core/lootTypes';
 
 /** Animacja w arkuszu: kolumny (klatki) w obrębie wiersza kierunku. */
@@ -3020,11 +3020,12 @@ export function itemFrames(id: ItemId, kind: ItemKind): readonly string[] {
 }
 
 /**
- * Duża ikona przedmiotu (28×28, krok 219): HUD, karty nagrody, pauza i ekran śmierci. Przemiana (krok 150) ma osobną
- * ikonę z błękitną obwódką; relikwie się nie przemieniają, więc dostają zawsze zwykłą.
+ * Duża ikona przedmiotu (28×28, krok 219): HUD, karty nagrody, pauza i ekran śmierci. Krok 220: forma rośnie z tierem —
+ * `icon_<id>` (kopia 1), `icon_<id>_t2` (kopia 2), `icon_<id>_evo` (przemiana, błękitna obwódka); relikwie mają jedną ikonę.
  */
-export function itemIconName(id: ItemId, kind: ItemKind, evolved = false): string {
-  return evolved && kind !== ItemKind.Relic ? `icon_${id}_evo` : `icon_${id}`;
+export function itemIconName(id: ItemId, kind: ItemKind, tier: ItemIconTier = 1): string {
+  if (kind === ItemKind.Relic || tier <= 1) return `icon_${id}`;
+  return tier === 2 ? `icon_${id}_t2` : `icon_${id}_evo`;
 }
 
 /**

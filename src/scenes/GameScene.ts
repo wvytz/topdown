@@ -167,6 +167,7 @@ import { RELIC_CONFIG } from '@/config/relicConfig';
 import type { PlayerActions } from '@/entities/Player';
 import { rollLoot } from '@/systems/Loot';
 import { countItems, isItemEvolved, rollRewardChoices } from '@/systems/ItemEvolution';
+import { itemIconTier } from '@/systems/ItemIconTier';
 import { practiceRestart, withBotPracticeItems } from '@/scenes/practiceStart';
 import { usefulItemPool } from '@/systems/ItemUsefulness';
 import type { RewardSceneData } from '@/scenes/RewardScene';
@@ -266,7 +267,7 @@ function hudItems(counts: readonly { readonly id: ItemId; readonly count: number
       name: evolved && evolution ? evolution.name : ITEM_DEFINITIONS[id].name,
       count,
       color: ITEM_DEFINITIONS[id].color,
-      frame: itemIconName(id, ITEM_DEFINITIONS[id].kind, evolved),
+      frame: itemIconName(id, ITEM_DEFINITIONS[id].kind, itemIconTier(id, ITEM_DEFINITIONS[id].kind, count, ITEM_EFFECTS.evolution)),
       rare: ITEM_DEFINITIONS[id].kind === ItemKind.Effect,
       relic: ITEM_DEFINITIONS[id].kind === ItemKind.Relic,
       evolved,

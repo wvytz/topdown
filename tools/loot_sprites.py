@@ -19,7 +19,7 @@ import sys
 
 import tower_ruins_tiles as trt
 from loot_icons import ICONS_16
-from loot_icons24 import ICONS_24
+from loot_icons24 import tier_icon
 from tower_ruins_tiles import BONE, DIRT, FLAME, GOLD, IRON, OUT, SLIME, Img, hx, ok, outline, to_hex
 
 CELL = 16
@@ -195,14 +195,16 @@ def item_frames(item_id):
 BIG_COLORS = {**ITEM_COLORS, 'p': hx('#6a3a9a'), 'P': hx('#b88ae8'), 'c': hx('#6ab8d8'), 'C': hx('#d8f8ff')}
 
 
-def big_icon(item_id, evolved=False):
-    """Ikona 28x28 (krok 219): ciało 24x24 z tools/loot_icons24.py, obrys i obwódka rzadkości. Przemiana: jaśniejsza
-    rampa, błękitna obwódka i dwie iskry (statyczna klatka)."""
+def big_icon(item_id, tier=1):
+    """Ikona 28x28 (krok 219): ciało 24x24 z tools/loot_icons24.py, obrys i obwódka rzadkości. Krok 220: forma rośnie z tierem
+    (1 = kopia 1, 2 = kopia 2 z dodatkowymi detalami, 3 = przemiana: największa forma, jaśniejsza rampa, błękitna obwódka
+    i dwie iskry — statyczna klatka)."""
     color, kind = ITEMS[item_id]
     ramp = ramp_from(color)
+    evolved = tier >= 3
     if evolved:
         ramp = {'D': ramp['B'], 'B': ramp['L'], 'L': ramp['H'], 'H': BONE[2]}
-    body = from_ascii(ICONS_24[item_id], {**SHARED, **BIG_COLORS, **ramp}, size=24)
+    body = from_ascii(tier_icon(item_id, tier), {**SHARED, **BIG_COLORS, **ramp}, size=24)
     img = Img(ICON_CELL, ICON_CELL)
     img.blit(body, (ICON_CELL - 24) // 2, (ICON_CELL - 24) // 2)
     outline(img, OUT)
@@ -445,7 +447,8 @@ def build():
     for item_id, (_, kind) in ITEMS.items():
         icons.append((f'icon_{item_id}', big_icon(item_id)))
         if kind != 'relic':
-            icons.append((f'icon_{item_id}_evo', big_icon(item_id, evolved=True)))
+            icons.append((f'icon_{item_id}_t2', big_icon(item_id, 2)))
+            icons.append((f'icon_{item_id}_evo', big_icon(item_id, 3)))
     mid = []
     for item_id, (_, kind) in ITEMS.items():
         mid += [(f'item_{item_id}_{i}', img) for i, img in enumerate(item_frames(item_id))]

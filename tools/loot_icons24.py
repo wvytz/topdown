@@ -138,42 +138,57 @@ def mirror_x(cv):
 
 # ---------------------------------------------------------------- przedmioty bazowe
 def blade():
+    """Miecz po przekątnej, rysowany wierszami (stałe 45°): oś x = 23 - y, dzięki temu schodki są równe."""
     cv = Cv()
-    cv.quad((8.5, 15.5), (20.5, 3.5), 2.2, 1.5, 'S')  # klinga
-    cv.poly([(19, 5), (22.5, 1.0), (22.8, 1.2), (22, 4.8), (21, 6)], 'S')  # grot
-    cv.quad((8.5, 15.5), (19.5, 4.5), .5, .3, 'T')  # grzbiet (jasna rysa)
-    cv.bevel('S')
-    cv.quad((9.5, 14.5), (19, 5), .6, .4, 's')  # żłobek
-    cv.quad((8.0, 14.0), (18.0, 4.0), .45, .3, 'T')
-    # jelec
-    cv.quad((4.8, 11.2), (12.2, 18.8), 1.5, 1.5, 'G')
-    cv.ellipse(4.6, 11.0, 1.9, 1.9, 'G').ellipse(12.4, 19.0, 1.9, 1.9, 'G')
+
+    def cx(y):
+        return 23 - y
+    # klinga: 5 pikseli szerokości, grot zwężony
+    for y in range(1, 17):
+        half = {1: 0, 2: 1}.get(y, 2)
+        for x in range(cx(y) - half, cx(y) + half + 1):
+            d = x - cx(y)
+            cv.put(x, y, 'T' if d <= -1 else 'S' if d <= 1 else 's')
+    for y in range(3, 16):  # żłobek wzdłuż klingi
+        cv.put(cx(y), y, 'T' if y < 6 else 's')
+    cv.put(cx(1), 1, 'T')
+    # jelec: poprzeczka prostopadła do klingi, końce skośnie ścięte
+    for y in range(12, 21):
+        edge = y in (12, 20)
+        for x in range(y - 10 + (1 if edge else 0), y - 7 - (1 if edge else 0) + 1):
+            cv.put(x, y, 'G')
     cv.bevel('G')
-    cv.put(8.5, 15.0, 'Y')
-    # rękojeść i głowica
-    cv.quad((7.8, 16.8), (3.6, 21.0), 1.5, 1.5, 'W')
-    cv.bevel('W')
-    for x, y in ((6.6, 18.0), (5.3, 19.3), (4.4, 20.2)):
-        cv.put(x, y, 'w').put(x + 1, y - 1, 'w')
-    cv.ellipse(2.4, 22.0, 1.9, 1.9, 'G').bevel('G')
+    cv.put(7, 16, 'Y').put(6, 15, 'Y')
+    # rękojeść owinięta rzemieniem
+    for y in range(17, 22):
+        for x in range(cx(y) - 1, cx(y) + 2):
+            cv.put(x, y, 'W' if (x - cx(y)) < 1 else 'w')
+    for y in (18, 20):
+        for x in range(cx(y) - 1, cx(y) + 2):
+            cv.put(x, y, 'w')
+    cv.put(cx(17) - 1, 17, 'u').put(cx(19) - 1, 19, 'u')
+    # głowica: zaokrąglona złota kulka na końcu rękojeści
+    for y, xs in ((21, (0, 3)), (22, (0, 3)), (23, (1, 2))):
+        for x in range(xs[0], xs[1] + 1):
+            cv.put(x, y, 'G')
+    cv.put(0, 21, '.').put(3, 21, '.') if False else None
+    cv.bevel('G')
     return cv.rows()
 
 
 def heart():
     cv = Cv()
-    cv.ellipse(7.6, 8.2, 5.9, 5.7, 'B').ellipse(16.4, 8.2, 5.9, 5.7, 'B')
+    cv.ellipse(7.2, 8.2, 5.3, 5.2, 'B').ellipse(16.8, 8.2, 5.3, 5.2, 'B')
     cv.poly([(1.9, 10.2), (22.1, 10.2), (12, 22.8)], 'B')
-    cv.rect(2, 9, 22, 11, 'B')
+    cv.rect(2, 9, 21, 11, 'B')
     cv.bevel('B')
-    # duży odblask w lewym płacie, mniejszy w prawym
-    cv.ellipse(6.6, 6.8, 2.3, 1.7, 'H')
-    cv.put(5, 9, 'H').put(5, 10, 'L')
-    cv.put(14.5, 5.6, 'L').put(15.5, 5.0, 'L').put(16.5, 5.0, 'L')
-    # dolny cień i kontur środkowego wcięcia
-    cv.line(7, 16, 12, 22, 'D').line(17, 16, 13, 21, 'D').line(9, 17, 12, 21, 'D')
-    cv.put(12, 3.2, 'D').put(12, 4.2, 'D').put(11.5, 2.6, 'D')
+    # duży odblask w lewym płacie, mały w prawym (symetryczny kształt, światło z lewej)
+    cv.ellipse(6.4, 6.6, 2.2, 1.6, 'H')
+    cv.put(4.6, 9, 'H').put(4.6, 10, 'L')
+    cv.put(15.6, 5.4, 'L').put(16.6, 5.0, 'L').put(17.6, 5.4, 'L')
+    # dolny cień
+    cv.line(8, 16, 12, 22, 'D').line(16, 16, 12, 21, 'D').line(10, 18, 12, 21, 'D')
     return cv.rows()
-
 
 
 def boots():
@@ -292,25 +307,36 @@ def shuriken():
 
 
 def electric_arrow():
+    """Strzała po przekątnej (oś x = 23 - y): grot, żółty promień, lotki i błyskawica obok."""
     cv = Cv()
-    cv.quad((4.5, 19.5), (17, 7), 1.2, 1.2, 'B')
+
+    def cx(y):
+        return 23 - y
+    # grot: stalowy, z zadziorami
+    for y, half in {1: 0, 2: 1, 3: 2, 4: 3, 5: 3, 6: 1}.items():
+        for x in range(cx(y) - half, cx(y) + half + 1):
+            d = x - cx(y)
+            cv.put(x, y, 'T' if d < 0 else 'S' if d == 0 else 's')
+    cv.put(cx(2), 2, 'T')
+    # promień: dwa piksele szerokości
+    for y in range(7, 19):
+        cv.put(cx(y), y, 'u').put(cx(y) + 1, y, 'W')
+    # lotki
+    for y in range(17, 23):
+        h = (y - 16) // 2 + 1
+        for x in range(cx(y) - h, cx(y) + 2 + h):
+            d = x - cx(y)
+            cv.put(x, y, 'H' if d <= -h else 'L' if d < 1 else 'B' if d < 2 else 'D')
+    for y in range(17, 22):
+        cv.put(cx(y), y, 'D').put(cx(y) + 1, y, 'D') if False else None
+    # błyskawica obok promienia
+    cv.poly([(20.6, 8.6), (14.2, 16.6), (18, 16.6), (13.4, 23), (23, 13.2), (18.8, 13.2), (22.8, 8.6)], 'B')
     cv.bevel('B')
-    cv.poly([(14.6, 9.4), (18.8, 5.4), (23, 1), (22.2, 5.4), (20.4, 8.6), (16.8, 10.6)], 'S')
-    cv.bevel('S')
-    cv.line(16, 8, 21, 3, 'T')
-    cv.poly([(1, 23), (2.5, 16.5), (6.8, 14.5), (6.2, 18.2), (3.6, 21.6)], 'L')
-    cv.poly([(1, 23), (6.5, 21.5), (9.6, 17.8), (7.2, 18.4), (3.8, 20.8)], 'B')
-    cv.line(2, 22, 7, 17, 'H')
-    cv.edge('L', 'D')
-    # błyskawica w prawym dolnym rogu
-    cv.poly([(21.6, 11), (16.2, 18), (19.2, 18.2), (15.6, 23.6), (22.8, 15.6), (19.6, 15.4), (23, 11.4)], 'Y')
-    cv.edge('Y', 'G')
-    cv.line(20.5, 12.5, 17.5, 17, 'H')
+    cv.line(20, 10, 16.5, 15, 'H')
     # iskry i kreski energii w lewym górnym rogu
     cv.line(2, 5, 6, 4, 'H').line(1, 9, 5, 8, 'L').line(5, 1, 8, 1, 'L')
     cv.put(8, 5, 'H').put(3, 12, 'H')
     return cv.rows()
-
 
 
 def fire_fist():
@@ -625,3 +651,277 @@ ICONS_24 = {
 
 for _name, _rows in ICONS_24.items():
     assert len(_rows) == N and all(len(r) == N for r in _rows), _name
+
+
+# ---------------------------------------------------------------- tiery (krok 220)
+# Forma przedmiotu rośnie z liczbą kopii: tier 1 = kopia 1, tier 2 = kopia 2 (dodatkowe detale), tier 3 = przemiana
+# (kopia 3; największa forma, a loot_sprites.py dokłada jeszcze jaśniejszą rampę, błękitną obwódkę i iskry).
+# Relikwie są pojedyncze, więc mają tylko tier 1. Każda funkcja dorysowuje detale na gotowej ikonie bazowej.
+def _from_rows(rows):
+    cv = Cv()
+    cv.c = [list(r) for r in rows]
+    return cv
+
+
+def _spark(cv, x, y, ch='Y', arm=1):
+    cv.put(x, y, ch)
+    for k in range(1, arm + 1):
+        for dx, dy in ((k, 0), (-k, 0), (0, k), (0, -k)):
+            if cv.get(int(x + dx), int(y + dy)) == '.':
+                cv.put(x + dx, y + dy, ch)
+
+
+def _trim(cv, ch, test):
+    """Obwódka wewnętrzna: piksele nie-puste przy pustym sąsiedzie (góra/dół/lewo/prawo) dostają `ch`, jeśli test(x, y)."""
+    src = [row[:] for row in cv.c]
+    for y in range(N):
+        for x in range(N):
+            if src[y][x] == '.' or not test(x, y):
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                xx, yy = x + dx, y + dy
+                if not (0 <= xx < N and 0 <= yy < N) or src[yy][xx] == '.':
+                    cv.c[y][x] = ch
+                    break
+
+
+def up_blade(cv, tier):
+    cx = lambda y: 23 - y
+    if tier == 2:
+        for y in range(3, 14):  # złota inkrustacja wzdłuż klingi
+            cv.put(cx(y), y, 'Y' if y % 2 else 'G')
+        cv.put(7, 16, 'R').put(6, 16, 'R').put(7, 17, 'r').put(6, 15, 'H')  # rubin na jelcu
+        cv.put(2, 11, 'G').put(12, 21, 'G').put(3, 10, 'Y').put(13, 22, 'g')  # dłuższe końce jelca
+    else:
+        for y in range(2, 15):  # jasna, świecąca krawędź klingi
+            cv.put(cx(y) - 2, y, 'H')
+        # skrzydła jelca: dwa pióropusze
+        cv.poly([(3.6, 12.2), (1.2, 11.6), (0.8, 7.6), (3.0, 9.2), (4.2, 10.4)], 'k')
+        cv.poly([(11.4, 19.8), (12.4, 22.8), (16.4, 23.2), (14.6, 20.4), (12.2, 18.8)], 'k')
+        cv.line(3.5, 11.2, 1.2, 8.8, 'K').line(12.6, 20.2, 15.4, 22.4, 'K')
+        cv.put(8, 17, 'H').put(7, 16, 'H')
+        _spark(cv, 17, 11, 'H')
+
+
+def up_heart(cv, tier):
+    if tier == 2:
+        # złota zbroja: obręcz po całym obrysie i krzyż pośrodku
+        _trim(cv, 'G', lambda x, y: True)
+        for x, y in ((8, 4), (16, 4), (4, 6), (20, 6)):
+            cv.put(x, y, 'Y')
+        cv.rect(11, 6, 12, 15, 'G').rect(8, 9, 15, 10, 'G')
+        cv.put(11, 6, 'Y').put(8, 9, 'Y').put(11, 9, 'Y').put(11, 7, 'Y')
+        cv.rect(11, 15, 12, 15, 'g').rect(8, 10, 15, 10, 'g').put(15, 9, 'g')
+    else:
+        up_heart(cv, 2)
+        # aureola nad sercem i promienie świętości
+        for x in range(9, 15):
+            cv.put(x, 0, 'Y')
+        cv.put(8, 1, 'Y').put(15, 1, 'Y').put(7, 1, 'G').put(16, 1, 'G')
+        cv.rect(11, 7, 12, 14, 'H').rect(8, 9, 15, 10, 'H')
+        cv.put(11, 15, 'Y').put(12, 15, 'Y')
+
+
+def up_boots(cv, tier):
+    if tier == 2:
+        cv.rect(4, 5, 15, 5, 'G')  # złota lamówka mankietu
+        cv.ellipse(19.5, 16.5, 3.4, 2.2, 'S').bevel('S')  # stalowa osłonka noska
+        for x in (6, 11, 16, 21):  # ćwieki w podeszwie
+            cv.put(x, 20, 'T')
+    else:
+        up_boots(cv, 2)
+        # skrzydełko przy kostce
+        cv.poly([(4.5, 12.6), (4.5, 5.2), (1.0, 3.8), (0.6, 8.8), (2.2, 11.8)], 'k')
+        cv.line(4, 8.6, 1.2, 6.6, 'K').line(4, 10.8, 1.6, 9.6, 'K')
+        # kolce w podeszwie (Rozdeptanie)
+        for x in (5, 9, 13, 17, 21):
+            cv.put(x, 22, 'S').put(x, 23, 'T')
+        cv.rect(3, 22, 23, 22, 'S') if False else None
+
+
+def up_gloves(cv, tier):
+    if tier == 2:
+        for cx in (6, 9.7, 13.3, 17):  # złote nity na kostkach
+            cv.rect(cx - 1, 5, cx, 6, 'G').put(cx - 1, 5, 'Y')
+        cv.rect(4, 16, 20, 16, 'G') if False else None
+    else:
+        up_gloves(cv, 2)
+        for cx in (6, 10, 14, 17):  # kolce na kostkach
+            cv.put(cx - 1, 3, 'T').put(cx, 3, 'S').put(cx + 1, 3, 's').put(cx, 2, 'T').put(cx - 1, 4, 'S').put(cx + 1, 4, 's')
+        # smugi rozpędu
+        for x, y in ((21, 7), (22, 7), (23, 7), (22, 10), (23, 10), (21, 13), (22, 13)):
+            cv.put(x, y, 'H' if x > 21 else 'L')
+        _spark(cv, 1, 3, 'H')
+
+
+def up_hourglass(cv, tier):
+    if tier == 2:
+        cv.rect(3, 1, 20, 1, 'Y').rect(3, 22, 20, 22, 'Y')
+        for y in (7, 12, 17):
+            cv.put(4, y, 'Y').put(5, y, 'G').put(18, y, 'Y').put(19, y, 'G')
+        cv.rect(10, 0, 13, 0, 'g').rect(10, 23, 13, 23, 'g')
+    else:
+        up_hourglass(cv, 2)
+        # rozżarzony piasek i znaki pętli czasu
+        for y in range(N):
+            for x in range(6, 18):
+                if cv.c[y][x] == 'B':
+                    cv.c[y][x] = 'L'
+                elif cv.c[y][x] == 'L':
+                    cv.c[y][x] = 'H'
+        cv.rect(10, 0, 13, 0, 'Y').rect(10, 23, 13, 23, 'Y')
+        cv.put(11, 0, 'H').put(11, 23, 'H')
+
+
+def up_shuriken(cv, tier):
+    cx = cy = 11.5
+    if tier == 2:
+        cv.ellipse(cx, cy, 5.2, 5.2, 'S').ellipse(cx, cy, 3.6, 3.6, 'G').bevel('SG')
+        cv.ellipse(cx, cy, 1.8, 1.8, 'o')
+        for k in range(4):
+            a = math.radians(90 * k + 45)
+            cv.put(cx - .5 + math.cos(a) * 4.4, cy - .5 + math.sin(a) * 4.4, 'T')
+    else:
+        up_shuriken(cv, 2)
+        # dodatkowe ostrza po przekątnych
+        for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            cv.poly([(cx + sx * 4.4, cy + sy * 1.6), (cx + sx * 8.6, cy + sy * 8.6), (cx + sx * 1.6, cy + sy * 4.4)], 'S', only='.')
+            cv.put(cx - .5 + sx * 6.4, cy - .5 + sy * 6.4, 'T' if sx * sy > 0 else 's')
+
+
+def up_arrow(cv, tier):
+    cx = lambda y: 23 - y
+    if tier == 2:
+        # drugi piorun z lewej strony promienia (zamiast kresek) i jaśniejszy grot
+        cv.fill(lambda x, y: x < 10 and y < 14, '.')
+        cv.poly([(7.4, 2.4), (2.6, 8.4), (5.6, 8.4), (2.2, 13.4), (10, 6.6), (6.8, 6.6), (10, 2.4)], 'B')
+        cv.bevel('B')
+        cv.line(7, 3.6, 4.6, 7, 'H')
+        for y in range(2, 6):
+            cv.put(cx(y) - 1, y, 'H')
+    else:
+        up_arrow(cv, 2)
+        # kula błyskawic za grotem (Iskrownik)
+        cv.ellipse(18.0, 6.0, 5.4, 5.4, 'L', only='.')
+        cv.ellipse(18.0, 6.0, 3.4, 3.4, 'H', only='L')
+        # grot na wierzchu
+        for y, half in {1: 0, 2: 1, 3: 2, 4: 3, 5: 3, 6: 1}.items():
+            for x in range(cx(y) - half, cx(y) + half + 1):
+                d = x - cx(y)
+                cv.put(x, y, 'T' if d < 0 else 'S' if d == 0 else 's')
+        _spark(cv, 2, 20, 'H')
+
+
+def up_fist(cv, tier):
+    if tier == 2:
+        # boczne języki ognia i więcej iskier
+        cv.poly([(3, 12), (1.6, 7), (4.2, 9.4), (4.6, 12)], 'F')
+        cv.poly([(20.6, 12), (21, 6.6), (22.8, 9), (20, 12.2)], 'F')
+        cv.put(3, 10, 'Y').put(21, 9, 'Y')
+        for x, y in ((6, 0), (15, 0), (0, 4), (23, 12)):
+            cv.put(x, y, 'Y')
+    else:
+        up_fist(cv, 2)
+        # biało-niebieski żar w środku płomieni (Pożoga)
+        for y in range(0, 11):
+            for x in range(N):
+                ch = cv.c[y][x]
+                if ch == 'F':
+                    cv.c[y][x] = 'Y'
+                elif ch == 'H':
+                    cv.c[y][x] = 'C'
+        for x, y in ((9, 7), (12, 5), (14, 8)):
+            cv.put(x, y, 'C')
+        _spark(cv, 20, 2, 'H')
+
+
+def up_quiver(cv, tier):
+    if tier == 2:
+        for x0, x1, y1 in ((5.5, 3.5, 5.5), (18.5, 20.5, 5.5)):
+            cv.line(x0, 10, x1 + .5, y1 + 3, 'W').line(x0 + 1, 10, x1 + 1.5, y1 + 3, 'w')
+            cv.poly([(x1 - 1.0, y1 + 3.6), (x1 - 1.0, y1 + 0.5), (x1 + 0.8, y1 - 1.0), (x1 + 2.2, y1 + 0.5), (x1 + 2.0, y1 + 3.6)], 'K')
+            cv.line(x1 + .8, y1 - .6, x1 + .8, y1 + 3, 'R')
+        cv.rect(5, 12, 18, 12, 'Y')
+    else:
+        up_quiver(cv, 2)
+        # złoty blask lotek i obręczy, snop wystaje z góry
+        for y in range(0, 8):
+            for x in range(N):
+                if cv.c[y][x] == 'R':
+                    cv.c[y][x] = 'Y'
+        cv.rect(5, 19, 18, 19, 'Y')
+        for x, y in ((10, 0), (14, 0), (2, 3), (22, 3), (12, 3)):
+            cv.put(x, y, 'H')
+        _spark(cv, 12, 1, 'H') if False else None
+        cv.put(11, 15, 'H').put(12, 16, 'o') if False else None
+
+
+def up_fang(cv, tier):
+    if tier == 2:
+        # złota oprawa nasady (tylko tam, gdzie jest kieł) i rubin
+        cv.fill(lambda x, y: y < 3.2, 'G', only='KkjB')
+        cv.fill(lambda x, y: 3.2 <= y < 4.2, 'g', only='KkjB')
+        cv.put(11, 1, 'Y').put(12, 1, 'Y')
+        cv.ellipse(14.5, 2.4, 1.3, 1.1, 'R').put(14, 2, 'H')
+    else:
+        up_fang(cv, 2)
+        # krwawa tarcza w prawym dolnym rogu
+        cv.poly([(15, 13), (23, 13), (23, 18.5), (19, 23.4), (15, 18.5)], 'R')
+        cv.poly([(15, 13), (19, 13), (19, 23.4), (15, 18.5)], 'r')
+        cv.rect(15, 13, 23, 13, 'G')
+        cv.line(19, 14, 19, 21, 'H').line(16, 16, 22, 16, 'H')
+        cv.put(16, 14, 'H')
+        _spark(cv, 3, 3, 'R', 1)
+
+
+def up_storm(cv, tier):
+    if tier == 2:
+        # drugi, mniejszy piorun po prawej zamiast kresek deszczu
+        cv.fill(lambda x, y: x > 17.5 and y > 13, '.')
+        cv.poly([(21.6, 14), (18.2, 19), (20.4, 19), (18.6, 23), (23, 17.6), (21, 17.6), (23, 14)], 'Y')
+        cv.edge('Y', 'G')
+        cv.put(21, 15, 'H')
+    else:
+        up_storm(cv, 2)
+        # trzeci piorun z lewej i jasna chmura
+        cv.fill(lambda x, y: x < 7 and y > 13, '.')
+        cv.poly([(5.6, 14), (2.2, 19), (4.2, 19), (2.4, 23), (6.8, 17.6), (4.8, 17.6), (6.8, 14)], 'Y')
+        cv.edge('Y', 'G')
+        cv.put(5, 15, 'H')
+        for y in range(0, 14):
+            for x in range(N):
+                if cv.c[y][x] == 'B':
+                    cv.c[y][x] = 'L'
+                elif cv.c[y][x] == 'D':
+                    cv.c[y][x] = 'B'
+        _spark(cv, 22, 4, 'H')
+        _spark(cv, 1, 6, 'H')
+
+
+def up_frost(cv, tier):
+    if tier == 2:
+        for x, y in ((2, 5), (21, 7)):  # drobne pływające kryształki
+            cv.poly([(x, y - 2.8), (x + 1.8, y), (x, y + 2.8), (x - 1.8, y)], 'c')
+            cv.put(x - .5, y - 1, 'C')
+    else:
+        up_frost(cv, 2)
+        for x, y in ((6, 3), (18, 3)):
+            cv.poly([(x, y - 2.0), (x + 1.4, y), (x, y + 2.0), (x - 1.4, y)], 'c')
+            cv.put(x - .5, y - .5, 'C')
+
+
+UP_TIERS = {
+    'blade': up_blade, 'heart': up_heart, 'boots': up_boots, 'gloves': up_gloves, 'hourglass': up_hourglass,
+    'shuriken': up_shuriken, 'electric-arrow': up_arrow, 'fire-fist': up_fist, 'quiver': up_quiver,
+    'vampire-fang': up_fang, 'storm-dash': up_storm, 'frost-shard': up_frost,
+}
+
+
+def tier_icon(item_id, tier):
+    """Wiersze ikony 24x24 dla tieru 1–3 (przedmioty bez wariantów, np. relikwie, zawsze dają tier 1)."""
+    rows = ICONS_24[item_id]
+    if tier <= 1 or item_id not in UP_TIERS:
+        return rows
+    cv = _from_rows(rows)
+    UP_TIERS[item_id](cv, min(tier, 3))
+    return cv.rows()

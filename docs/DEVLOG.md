@@ -7440,3 +7440,21 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Weryfikacja:** Chromium (Vite dev): HUD ze wszystkimi 19 ikonami (`?items=...`), karty nagrody (bazowa, efekt, relikwia, przemiana), strona „Moje przedmioty” z 19 pozycjami (cała lista się zmniejsza, jak dawniej przy tylu wpisach), ekran śmierci; zrzuty i arkusze przed/po w `screens/krok218-ikony/`.
 
 **Czeka na ocenę** `#ocena`: czy sylwetki są teraz rozpoznawalne w HUD (32 px) i na kartach; kandydaci do dalszej poprawy: Elektryczna strzała, Wampirzy kieł, Fajka Barona, Mokry mop. Ikony 32×32 są możliwe, ale slot HUD musiałby urosnąć do ok. 40 px.
+
+## Krok 220 (laboratorium, gałąź `lab`): forma przedmiotu rośnie z tierem; nowe serce, miecz i strzała `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** ocena właściciela (21.12.2026, 18:53) po kroku 219: „już jest lepiej; zapomniałem zaproponować, żeby formy przedmiotów ulepszały się z każdym tierem; niebieska otoczka na trzecim jest fajna; serce jest zdeformowane — powinno emanować świętością albo twardością; ten dzyndzel na końcu miecza jest dziwny”.
+
+**Co powstało:**
+- **Trzy formy ikony** (`tools/loot_icons24.py`, `tier_icon(id, tier)`): tier 1 = kopia 1, tier 2 = kopia 2 (dodatkowe detale: złota inkrustacja i rubin w mieczu, złota zbroja i krzyż na sercu, stalowy nosek i ćwieki butów, złote nity rękawic, złote ramy klepsydry, pierścień szurikena, drugi piorun strzały, boczne języki ognia, pięć strzał w kołczanie, oprawa z rubinem na kle, drugi piorun burzy, pływające kryształki lodu), tier 3 = przemiana (największa forma: skrzydlaty jelec, aureola nad sercem z jasnym krzyżem, skrzydełko i kolce w butach, kolce na kostkach, żarząca się klepsydra, ośmioramienny szuriken, kula błyskawic za grotem, żar biało-niebieski w płomieniach, wypełniony kołczan, krwawa tarcza przy kle, trzy pioruny burzy, więcej kryształów) + jaśniejsza rampa, błękitna obwódka i iskry (jak w kroku 219). Relikwie są pojedyncze, więc mają jedną formę.
+- **Serce** przerysowane symetrycznie (dwa płaty i trójkąt, bez wybrzuszenia z prawej strony); tier 2 to „twardość” (złota zbroja), tier 3 — „świętość” (aureola, krzyż).
+- **Miecz** narysowany wierszami po stałej przekątnej: prosty jelec z ukośnie ściętymi końcami (bez kulek), rękojeść z rzemieniem i okrągła głowica na końcu — nie wystaje już poza ikonę.
+- **Elektryczna strzała** przerysowana (45°, stalowy grot z zadziorami, drewniany promień, lotki, błyskawica obok) — dawna była rozrzucona i trudna do odczytania.
+- **Atlas:** `icon_<id>` (kopia 1), nowe `icon_<id>_t2` (12 sztuk) i `icon_<id>_evo` (12) — razem 139 klatek, 320×256. `itemIconName(id, kind, tier)` (`config/spriteConfig.ts`), czysta funkcja `itemIconTier` (`systems/ItemIconTier.ts`, typ `ItemIconTier` w `core/lootTypes.ts`): 1 kopia → 1, 2 → 2, przemiana → 3; relikwia zawsze 1, przedmiot bez przemiany najwyżej 2.
+- **Gdzie widać tier:** HUD i „Moje przedmioty” (`BuildRow.tier`) pokazują formę zależną od liczby kopii; karta nagrody pokazuje formę, jaką przedmiot dostanie po wzięciu karty (kopie = `owned + 1`), a iskry ikony tieru 3 zamazuje `ensureCleanIcon` (też na kartach „po przemianie”).
+
+**Testy:** `tests/systems/itemIconTier.test.ts` (progi tierów, relikwia, przedmiot bez przemiany), `tests/assets/loot.test.ts` (trzy różne formy każdego przedmiotu poza relikwią, błękitna obwódka tieru 3, relikwia jedna), `BuildSummary` z polem `tier`; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev, bez błędów strony): HUD z mieszanką kopii (`?items=heart*2,boots*3,…`), karty nagrody z tierami 1/2/3 i dla przedmiotów z efektem, „Moje przedmioty”; arkusze „tiery” (wcześniej / kopia 1 / 2 / 3) w `screens/krok220-tiery/`.
+
+**Czeka na ocenę** `#ocena`: czy każdy kolejny tier wyraźnie „rośnie” (najmniejsza różnica: Szuriken, Ognista pięść i Lodowy odłamek na tierze 2), i czy serce oraz miecz są już dobre.

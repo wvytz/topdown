@@ -37,7 +37,7 @@ const framePixels = (name: string): Rgba[] => {
 /** Wszystkie klatki, których używa gra. */
 const USED_FRAMES = [
   ...Object.values(LOOT_FRAMES).flat(),
-  ...ITEM_POOL.flatMap((item) => [...itemFrames(item.id, item.kind), itemIconName(item.id, item.kind), itemIconName(item.id, item.kind, true)]),
+  ...ITEM_POOL.flatMap((item) => [...itemFrames(item.id, item.kind), itemIconName(item.id, item.kind), itemIconName(item.id, item.kind, 2), itemIconName(item.id, item.kind, 3)]),
 ];
 
 describe('atlas łupów: zgodność z PNG', () => {
@@ -97,16 +97,22 @@ describe('ikony przedmiotów', () => {
     }
   });
 
-  it('każdy przedmiot poza relikwiami ma dużą ikonę przemiany z błękitną obwódką, relikwie bez wariantu', () => {
+  it('każdy przedmiot poza relikwiami ma trzy formy: tier 2 i przemianę (błękitna obwódka), relikwie tylko jedną', () => {
     for (const item of ITEM_POOL) {
-      const evolved = itemIconName(item.id, item.kind, true);
+      const base = framePixels(itemIconName(item.id, item.kind)).map(hex).join('');
+      const tier2 = itemIconName(item.id, item.kind, 2);
+      const evolved = itemIconName(item.id, item.kind, 3);
       if (item.kind === ItemKind.Relic) {
+        expect(tier2, item.id).toBe(itemIconName(item.id, item.kind));
         expect(evolved, item.id).toBe(itemIconName(item.id, item.kind));
         continue;
       }
+      expect(atlas.frames, item.id).toHaveProperty(tier2);
       expect(atlas.frames, item.id).toHaveProperty(evolved);
       expect(hex(spriteColors(image, rectOf(evolved)).outline), item.id).toBe('#9fe8ff');
-      expect(framePixels(evolved).map(hex).join(''), item.id).not.toBe(framePixels(itemIconName(item.id, item.kind)).map(hex).join(''));
+      const t2 = framePixels(tier2).map(hex).join('');
+      const t3 = framePixels(evolved).map(hex).join('');
+      expect(new Set([base, t2, t3]).size, item.id).toBe(3);
     }
   });
 
