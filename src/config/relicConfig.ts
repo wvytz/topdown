@@ -16,6 +16,9 @@ export const RELIC_CONFIG: RelicConfig = {
     6: ItemId.WetMop,
     7: ItemId.StorkFeather,
   },
+  // Krok 212 (uwaga właściciela 21.12): Pogrzebacz dobija tylko zwykłych wrogów, a na arenie są sami bossowie
+  // i ich świta — relikwia nie ma tam efektu, więc nie trafia na kartę.
+  inertInArenas: [ItemId.HeadsmanAxe],
   // Galaretowata skóra Króla Szlamu: co 8 s jedno trafienie o połowę słabsze.
   slimeCrown: { cooldownMs: 8000, damageMultiplier: 0.5 },
   // Jedwab duetu: lżejsze i dłuższe spowolnienie niż Lodowy odłamek (40–70% na 1,5 s), za to na każdym trafieniu.

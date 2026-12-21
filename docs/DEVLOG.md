@@ -7291,3 +7291,30 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 
 **Weryfikacja (Chromium, bot, Spacja 0 ms przed kierunkiem, średnio 17 ms spóźnienia):** domyślnie 20/20, `?settle=0` 14/20; test na osiach bez spóźnienia nadal 20/20; `npm run build` zielony (3498 testów).
 **Czeka na ocenę** `#ocena`: czy 30 ms nie przeszkadza w dashu po osi / z miejsca.
+
+## Krok 212 (laboratorium, gałąź `lab`): budżet przedmiotów, najwyżej 2 fale nawały solo, Pogrzebacz poza arenami `#ocena` `#balans`
+
+**Skąd:** uwagi właściciela po biegu łucznikiem (21.12.2026): „31 przedmiotów to przesada, niemal w każdym pokoju był event gwarantujący przedmiot, za dużo mikro mobków — czasem trzy fale w single”; po bossach 2. piętra miał już 6 typów przedmiotów. Dodatkowo: relikwia Pogrzebacz Palacza na Arenie Bossów nie ma tam efektu, a napis „RELIKWIA BOSSA” nachodził na drugą linię nazwy.
+
+**Gdzie brały się przedmioty (pomiar: `tests/balance/itemBudget.test.ts`, odtwarza planowanie pięter 1–7 dla 200 seedów, zakłada, że gracz bierze wszystko i zabija wszystkich):**
+
+| źródło | przed | po |
+| --- | --- | --- |
+| karta za bossa | 7,0 | 7,0 |
+| kapliczka (była na każdym piętrze) | 7,0 | 1,9 |
+| zasadzka | 4,5 | 1,9 |
+| przeklęta skrzynia | 4,1 | 1,8 |
+| zabójcza próba (2 przedmioty) | 4,2 | 1,5 |
+| skarbiec pająków | 1,0 | 1,0 |
+| elity (szansa 25%, 2–3 elity na piętro) | 7,0 | 1,4 |
+| zwykli wrogowie | 1,1 | 0,6 |
+| **razem na run** | **35,8** (26–43) | **17,1** (16–18) |
+| po 2 pierwszych piętrach | 9,5 | 5,5 |
+
+- **Budżet** (`config/itemBudgetConfig.ts`, `systems/ItemBudget.ts`, `systems/ItemSchedule.ts`): kapliczka, zasadzka, skrzynia i próba dzielą budżet — piętro 1 najwyżej 1 przedmiot, dalej 2, w kręgu 7 (budżet narasta równo z piętrami, więc nie wyczerpuje się na początku; próba może pożyczyć 1 z następnych pięter). Źródła dalej losują swoje szanse (zasadzka — harmonogram z seeda), budżet odcina nadmiar; harmonogram zależy tylko od seeda runu (zapis, wybór piętra). Kapliczka ma szansę 60% na piętro (ofiara kosztuje wynik). `enabled: false` wraca do dawnego stanu. `?ambush=`, `?trial=`, `?chest=1` dalej wymuszają źródło.
+- **Elity** `ELITE_CONFIG.loot.itemChance` 25% → 6%, **wrogowie** `ENEMY_LOOT` 4–6% → 2–3%. Zestaw szybkiego startu (`PracticeLoadout`) liczy źródła z tego samego budżetu (dochodzą skrzynia, próba i elity).
+- **Nawała solo:** `HORDE_CONFIG.soloMaxWaves` = 2 (piętra 5–7 miały 3 fale); co-op zostaje przy `wavesByFloor`. Zasadzka (3 fale upiorów) bez zmian.
+- **Pogrzebacz Palacza:** `RELIC_CONFIG.inertInArenas` — na arenach bossów (są tam tylko bossowie i świta) relikwia nie jest oferowana; we wspinaczce działa jak dotąd.
+- **Karta nagrody:** dwuwierszowa nazwa przesuwa podtytuł, kropki i opis o drugi wiersz (`RewardScene.createCard`).
+
+**Weryfikacja:** `npm run build`; podgląd karty w Chromium (Pogrzebacz Palacza, Elektryczna strzała — dwa wiersze nazwy, bez nakładania). Liczby to model planowania, nie pełne biegi bota — **czeka na ocenę** `#ocena`: czy ok. 17 przedmiotów na run jest dobre, czy kapliczka na ~2 z 7 pięter nie jest za rzadka.

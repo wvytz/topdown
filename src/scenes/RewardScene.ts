@@ -180,6 +180,11 @@ export class RewardScene extends Phaser.Scene {
 
     // Krok U7: karta w pikselowej ramce (obrys, ramka w barwie rodzaju, nity), cokół pod ikoną, kropki postępu
     // jako romby z pełnych pikseli i wstążka jako mała ramka — jeden język z HUD-em i pauzą.
+    // Długa nazwa (np. „Pogrzebacz Palacza”) łamie się na dwa wiersze — reszta karty przesuwa się o drugi wiersz.
+    const title = uiTextFromStyle(this, x, top + 96, info.title, textStyle(17, evolution ? '#f5c542' : '#f1e2a9')).setOrigin(0.5, 0);
+    const probe = uiTextFromStyle(this, x, top, 'A', textStyle(17, '#ffffff'));
+    const shift = Math.max(0, Math.round(title.height - probe.height));
+    probe.destroy();
     const ribbon = evolution ? 'PRZEMIANA' : relic ? 'RELIKWIA' : development ? 'KARTA ROZWOJU' : null;
     const ribbonColor = evolution ? EVOLUTION_GOLD : relic ? RELIC_CRIMSON : DEVELOPMENT_GREEN;
     const fill = evolution ? 0x2a2414 : relic ? 0x2a1418 : 0x1a1a24;
@@ -189,7 +194,7 @@ export class RewardScene extends Phaser.Scene {
       g.clear();
       drawFrame(g, left, top, CARD_WIDTH, CARD_HEIGHT, { fill: hover ? 0x2a2a3a : fill, fillAlpha: 0.97, edge: hover ? UI_PALETTE.goldLight : accent, rivets: evolution || relic || hover ? accent : UI_PALETTE.edge });
       drawFrame(g, x - 31, top + 27, 62, 62, { fill: UI_PALETTE.void, fillAlpha: 0.55, edge: hover ? accent : UI_PALETTE.edge, bevel: null });
-      drawPips(g, x, top + 150, info.pips, evolution);
+      drawPips(g, x, top + 150 + shift, info.pips, evolution);
       if (ribbon) drawFrame(g, x - 68, top - 9, 136, 19, { fill: 0x101018, fillAlpha: 1, edge: ribbonColor, bevel: null, rivets: ribbonColor });
     };
     draw(false);
@@ -201,9 +206,9 @@ export class RewardScene extends Phaser.Scene {
       card,
       uiTextFromStyle(this, left + 10, top + 8, `[${index + 1}]`, textStyle(13, '#8f7f72')).setOrigin(0, 0),
       this.add.image(x, top + 58, LOOT_ATLAS.key, itemIconFrame(itemId)).setScale(REWARD_CARD.iconScale),
-      uiTextFromStyle(this, x, top + 96, info.title, textStyle(17, evolution ? '#f5c542' : '#f1e2a9')).setOrigin(0.5, 0),
-      uiTextFromStyle(this, x, top + 122, info.subtitle, textStyle(12, evolution ? '#f5c542' : relic ? '#ff8aa0' : owned > 0 ? '#9fe0a0' : '#9c8f74')).setOrigin(0.5, 0),
-      uiTextFromStyle(this, x, top + 164, info.effect, textStyle(13, '#d8ccb0')).setOrigin(0.5, 0),
+      title,
+      uiTextFromStyle(this, x, top + 122 + shift, info.subtitle, textStyle(12, evolution ? '#f5c542' : relic ? '#ff8aa0' : owned > 0 ? '#9fe0a0' : '#9c8f74')).setOrigin(0.5, 0),
+      uiTextFromStyle(this, x, top + 164 + shift, info.effect, textStyle(13, '#d8ccb0')).setOrigin(0.5, 0),
       uiTextFromStyle(this, x, top + CARD_HEIGHT - 62, info.progress, textStyle(11, evolution ? '#f5c542' : '#b8ab90')).setOrigin(0.5, 0),
       uiTextFromStyle(this, x, top + CARD_HEIGHT - 22, kind, textStyle(11, relic ? '#ff8aa0' : isEffect ? '#d0a040' : '#9c8f74')).setOrigin(0.5, 0),
     ];

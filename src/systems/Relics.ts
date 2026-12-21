@@ -32,10 +32,14 @@ export function withRelicStatus(status: StatusApplication, items: readonly ItemI
   return result;
 }
 
-/** Relikwia bossa piętra (w kręgu 1–7); null — piętro bez bossa albo bez relikwii. */
-export function relicForFloor(floor: number, floorsPerLoop: number, config: RelicConfig): ItemId | null {
+/**
+ * Relikwia bossa piętra (w kręgu 1–7); null — piętro bez bossa albo bez relikwii. Na arenach bossów (`arena`)
+ * pomijamy relikwie bez efektu (`inertInArenas`, krok 212).
+ */
+export function relicForFloor(floor: number, floorsPerLoop: number, config: RelicConfig, arena = false): ItemId | null {
   const inLoop = ((Math.max(1, floor) - 1) % floorsPerLoop) + 1;
-  return config.byFloorInLoop[inLoop] ?? null;
+  const relic = config.byFloorInLoop[inLoop] ?? null;
+  return relic !== null && arena && config.inertInArenas.includes(relic) ? null : relic;
 }
 
 /**

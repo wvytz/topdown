@@ -66,6 +66,8 @@ import { AmbushManager, type AmbushBossLink } from '@/combat/AmbushManager';
 import { AMBUSH_CONFIG, AMBUSH_VARIANTS } from '@/config/ambushConfig';
 import { planAmbushRoom } from '@/dungeon/AmbushPlanner';
 import { hasAmbush } from '@/systems/Ambush';
+import { ItemSource } from '@/systems/ItemBudget';
+import { itemSourcesForFloor } from '@/systems/ItemSchedule';
 import { GATE_WAIT_CONFIG } from '@/config/gateWaitConfig';
 import { GateWait } from '@/systems/GateWait';
 import type { Enemy } from '@/entities/Enemy';
@@ -348,6 +350,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private puffballs: PuffballManager | null = null;
   private wallDogs: WallDogManager | null = null;
   private secretArea: SecretArea | null = null;
+  /** Źródła przedmiotów zaplanowane na piętrze przez budżet (krok 212); null — budżet wyłączony. */
+  private itemSources: ReadonlySet<ItemSource> | null = null;
   private minimap: MinimapExplorer | null = null;
   private minimapRoute: MinimapRoute | null = null;
   private gamePaused = false;
@@ -514,6 +518,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.lastReviveAt = 0;
     this.leashFrom = null;
     this.ambush = null;
+    this.itemSources = null;
     this.roomEvents = null;
     this.ambushGhosts = new Set();
     this.stolenItem = null;
@@ -539,8 +544,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
     // Ukryta komnata (krok 46): rysujemy piętro z komnatą w przebraniu muru; prawdziwy obraz czeka na odsłonięcie.
     // Zasadzka (krok 49): co 1–2 piętra jeden zwykły pokój staje się pokojem zasadzki — przed dekorowaniem (kraty).
     this.ambushRoomId = null;
+    // Budżet przedmiotów (krok 212): które dodatkowe źródła (kapliczka, zasadzka, skrzynia, próba) są na tym piętrze.
+    this.itemSources = itemSourcesForFloor(this.runSeed, this.floorNumber);
     const forcedAmbush = parseStartOverrides(window.location.search).ambush;
-    if (!this.bossRush && (forcedAmbush || hasAmbush(this.runSeed, this.floorNumber, AMBUSH_CONFIG))) {
+    if (!this.bossRush && (forcedAmbush || this.sourceScheduled(ItemSource.Ambush, hasAmbush(this.runSeed, this.floorNumber, AMBUSH_CONFIG)))) {
       const plan = planAmbushRoom(this.dungeon, AMBUSH_CONFIG, createRng(deriveSeed(this.dungeon.seed, AMBUSH_ROOM_SEED_SALT)));
       if (plan) {
         this.dungeon = plan.floor;
@@ -550,13 +557,15 @@ export class GameScene extends Phaser.Scene implements HudSource {
     // Zabójcza próba (kroki 193, 195): najwyżej jedna na piętro — zwykły pokój staje się pustym pokojem z ołtarzem.
     this.trialRoomId = null;
     this.trialKind = null;
-    if (!this.bossRush) {
+    const forcedTrial = parseStartOverrides(window.location.search).trial ?? null;
+    if (!this.bossRush && (forcedTrial !== null || this.sourceScheduled(ItemSource.Trial, true))) {
       const trialPlan = planDeadlyTrial(
         this.dungeon,
         this.floorNumber,
         { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG, light: LIGHT_TRIAL_CONFIG, flood: FLOOD_CONFIG, pendulums: PENDULUM_CONFIG },
         createRng(deriveSeed(this.dungeon.seed, CRUSHER_ROOM_SEED_SALT)),
-        parseStartOverrides(window.location.search).trial ?? null,
+        // Budżet przedmiotów (krok 212) sam rzucił szansę próby — planer tylko szuka pokoju (null = stare losowanie).
+        forcedTrial ?? (this.itemSources === null ? null : 'any'),
       );
       if (trialPlan) {
         this.dungeon = trialPlan.floor;
@@ -1586,7 +1595,14 @@ export class GameScene extends Phaser.Scene implements HudSource {
     });
   }
 
+  /** Czy dodatkowe źródło przedmiotów jest na piętrze: z budżetu albo (gdy wyłączony) ze swojej dawnej szansy `legacy`. */
+  private sourceScheduled(source: ItemSource, legacy: boolean): boolean {
+    return this.itemSources === null ? legacy : this.itemSources.has(source);
+  }
+
   private setupShrine(): void {
+    // Krok 212: kapliczka tylko na części pięter (budżet przedmiotów).
+    if (!this.sourceScheduled(ItemSource.Shrine, true)) return;
     this.shrine = new ShrineSite({
       scene: this,
       floor: this.dungeon,
@@ -1611,7 +1627,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     const shrineTile = planShrineLocation(this.dungeon, createRng(deriveSeed(this.dungeon.seed, SHRINE_SEED_SALT)));
     const avoid = [...(shrineTile ? [shrineTile] : []), ...this.lurkerDens];
     const forced = parseStartOverrides(window.location.search).cursedChest ?? false;
-    const plan = planCursedChest(this.dungeon, this.floorNumber, CURSED_CHEST_CONFIG, rng, avoid, forced);
+    // Budżet przedmiotów (krok 212) sam rzucił szansę skrzyni; nie zaplanowana — pomijamy bez losowania.
+    if (!forced && !this.sourceScheduled(ItemSource.Chest, true)) return;
+    const plan = planCursedChest(this.dungeon, this.floorNumber, CURSED_CHEST_CONFIG, rng, avoid, forced || this.itemSources !== null);
     if (!plan) return;
     this.cursedChest = new CursedChestSite({
       scene: this,
@@ -1908,7 +1926,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       // Krok 150: karta rozwoju — gdy bohater ma przedmiot w trakcie budowy (1–2 kopie), jedna karta to on.
       const roll = rollRewardChoices(this.usefulPoolFor(hero), BOSS_REWARD.choices, rng, this.itemsOf(hero), ITEM_EFFECTS.evolution);
       // Krok 170 (decyzja właściciela 4a): jedna z kart to zawsze relikwia tego bossa, póki bohater jej nie ma.
-      const relic = relicForFloor(this.floorNumber, TOWER_CONFIG.floorsPerLoop, RELIC_CONFIG);
+      const relic = relicForFloor(this.floorNumber, TOWER_CONFIG.floorsPerLoop, RELIC_CONFIG, this.bossRush);
       const choices = withRelicCard(roll.choices, relic, this.itemsOf(hero), roll.development);
       this.offerRewardTo(hero, choices, offerNext, roll.development);
     };

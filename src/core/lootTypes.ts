@@ -137,6 +137,8 @@ export interface ItemEffectsConfig {
 export interface RelicConfig {
   /** Relikwia bossa danego piętra kręgu (1–7). */
   readonly byFloorInLoop: Readonly<Record<number, ItemId>>;
+  /** Relikwie bez żadnego efektu na arenach bossów (tam są tylko bossowie i ich pomocnicy) — karta ich tam nie oferuje. */
+  readonly inertInArenas: readonly ItemId[];
   /** Korona Szlamu: co `cooldownMs` jedno trafienie w bohatera zadaje `damageMultiplier` obrażeń. */
   readonly slimeCrown: { readonly cooldownMs: number; readonly damageMultiplier: number };
   /** Pajęczy jedwab: każde trafienie spowalnia wroga. */
