@@ -7450,3 +7450,13 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 - R / C / M zatrzymują scenę podwodną (`awaitNewRun`); nowy run po śmierci w cysternie przełącza HUD z powrotem na `GameScene`.
 - Ten sam wzorzec ma biom pułapek (PR #158, `climbFromVault`): scena biomu zamrożona i widoczna, piętro budzone pod spodem.
 - Weryfikacja: `?flooded=1` i ręczne `diveUnderwater()` → zabicie → POLEGŁEŚ na tle cysterny → R → nowa wspinaczka z HUD piętra, 0 błędów.
+
+## Krok 221 (laboratorium, gałąź `lab`): cysterna — radioaktywne ośmiornice i detale dna `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** uwaga Wicia (21.12.2026): „podwodny świat ok, dodaj większą szczegółowość i może jakieś macki czy radioaktywne ośmiornice łapiące nas i próbujące przyciągnąć do siebie”.
+
+- **Ośmiornica** (`systems/Octopus.ts`, czysty automat `OctopusBrain`; liczby w `UNDERWATER_CONFIG.octopi`): w salach poza startową, nie bliżej niż 10 kafli od lądowiska i 5 od wyrwy, 1–3 na poziom. Fazy: spoczynek → **telegraf** 0,85 s (jedna macka wyciąga się ku ofierze, pulsujący czerwony znak na bohaterze i „!”; da się odpłynąć poza zasięg 150 px albo zrobić dash) → **chwyt** (przyciąga ku ciału coraz mocniej: 85 → 200 px/s w 1,3 s, więc samym płynięciem się nie ucieknie) → odpoczynek. **Dash zrywa uścisk** i ogłusza ją na 1,8 s; dociągnięty do ciała dostaje 14 obrażeń z odrzutem (bez krwi); po 3,2 s macka sama się męczy. Co-op: celuje w najbliższego, trzyma jednego bohatera naraz.
+- **Detale dna** (`systems/UnderwaterDecor.ts` — czyste rozmieszczenie z seeda, `effects/UnderwaterArt.ts` — pikselowe tekstury z kodu): zmarszczki piasku, kamyki, koralowce (3 barwy), wachlarze, kołyszące się wodorosty, kości, zardzewiałe rury i beczki, muszle, glony i pąkle na licach murów. Duże rekwizyty stoją przy murach i omijają drogę do wyrwy, bańki, lądowisko, skrzynie i ośmiornice. Własny arkusz kafli cysterny wciąż do zrobienia (etap 3).
+- Pułapka: dekoracje to osobne obrazy (nie Graphics), bo Graphics w WebGL przerysowuje wszystkie komendy co klatkę.
+- Testy: `tests/systems/octopus.test.ts` (telegraf → chwyt, ucieczka w telegrafie, dash unika i zrywa, zmiażdżenie, zmęczenie, poległy, co-op, rozmieszczenie na 50 seedach, detale omijają drogę). Przeglądarka: telegraf, chwyt, zmiażdżenie, zerwanie dashem, 0 błędów.
+- **Czeka na ocenę** `#ocena`: siła przyciągania i czas telegrafu, 14 obrażeń; bot-partner nie robi dasha z uścisku (dostaje zmiażdżenie).
