@@ -23,7 +23,6 @@ import {
   drawHeadingPlate,
   drawPlate,
   drawRibbon,
-  drawShine,
   ensureRewardTextures,
   pixelDiamond,
   pixelDisc,
@@ -79,6 +78,13 @@ const KEY_NAMES = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'] as const;
 const LAYOUT = REWARD_SCREEN.layout;
 const CARD = REWARD_SCREEN.card;
 
+/** Ziarno tła karty z identyfikatora przedmiotu (to samo przy każdym odświeżeniu). */
+function seedOf(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
 /** Wysokość widocznego napisu: wiersze × odstęp wierszy, mierzone z tekstu po łamaniu. */
 function lineCount(text: UiText, size: number): number {
   return Math.max(1, Math.round(text.height / (FONT_LINE_HEIGHT * size)));
@@ -95,9 +101,7 @@ interface CardView {
   readonly theme: RewardTheme;
   readonly draw: (hover: boolean) => void;
   readonly glow: Phaser.GameObjects.Graphics;
-  readonly shine: Phaser.GameObjects.Graphics | null;
   hovered: boolean;
-  shining: boolean;
 }
 
 /**
@@ -185,25 +189,10 @@ export class RewardScene extends Phaser.Scene {
     this.time.delayedCall(BOSS_REWARD.armDelayMs, () => this.arm());
   }
 
-  override update(time: number): void {
-    if (this.calm) return;
-    const shine = REWARD_SCREEN.shine;
-    this.cards.forEach((card, index) => {
-      if (!card.shine) return;
-      const phase = (time + index * 900) % shine.everyMs;
-      if (phase < shine.sweepMs) {
-        card.shine.clear();
-        drawShine(card.shine, -CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, phase / shine.sweepMs, card.theme.light);
-        card.shining = true;
-      } else if (card.shining) {
-        card.shine.clear();
-        card.shining = false;
-      }
-    });
-    if (this.rays.length > 0) {
-      const step = (REWARD_SCREEN.rays.degPerSec * this.game.loop.delta) / 1000;
-      this.rays.forEach((ray, i) => ray.setAngle(ray.angle + (i === 0 ? step : -step * 0.7)));
-    }
+  override update(): void {
+    if (this.calm || this.rays.length === 0) return;
+    const step = (REWARD_SCREEN.rays.degPerSec * this.game.loop.delta) / 1000;
+    this.rays.forEach((ray, i) => ray.setAngle(ray.angle + (i === 0 ? step : -step * 0.7)));
   }
 
   private rarityOf(itemId: ItemId, data: RewardSceneData): RewardRarity {
@@ -393,7 +382,7 @@ export class RewardScene extends Phaser.Scene {
     const g = this.add.graphics();
     const draw = (hover: boolean): void => {
       g.clear();
-      drawCardFrame(g, left, top, CARD_WIDTH, CARD_HEIGHT, theme, { hover });
+      drawCardFrame(g, left, top, CARD_WIDTH, CARD_HEIGHT, theme, { hover, seed: seedOf(itemId) });
       // Klawisz wyboru w ramce w lewym górnym rogu.
       drawFrame(g, left + 9, top + 11, 19, 19, { fill: 0x0b0a12, fillAlpha: 1, edge: hover ? theme.light : theme.dark, bevel: null });
       // Cokół pod ikoną.
@@ -410,20 +399,19 @@ export class RewardScene extends Phaser.Scene {
     // Poświata za ikoną: trzy współśrodkowe dyski w trybie dodawania; pulsuje.
     const glow = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
     const iconY = top + CARD.iconCenterY;
-    for (const [radius, alpha] of [[48, 0.06], [40, 0.08], [33, 0.1]] as const) {
-      glow.fillStyle(theme.glow, alpha * (theme.richness + 1));
+    for (const [radius, alpha] of [[44, 0.03], [37, 0.045], [31, 0.06]] as const) {
+      glow.fillStyle(theme.glow, alpha * (1 + theme.richness * 0.6));
       pixelDisc(glow, 0, iconY, radius);
     }
-    const shine = theme.shine ? this.add.graphics() : null;
 
     const icon = this.add.image(0, iconY, LOOT_ATLAS.key, itemIconFrame(itemId)).setScale(REWARD_CARD.iconScale);
     const keyLabel = uiTextFromStyle(this, left + 18, top + 20, `${index + 1}`, textStyle(13, theme.subtitle)).setOrigin(0.5);
     const footer = uiTextFromStyle(this, 0, footerTop + 5, theme.footerText, textStyle(11, theme.footer)).setOrigin(0.5, 0);
     const ribbonText = theme.ribbon ? uiTextFromStyle(this, 0, top + 1, theme.ribbon, { ...style, fontSize: '12px', color: theme.subtitle }).setOrigin(0.5) : null;
 
-    const parts: Phaser.GameObjects.GameObject[] = [g, glow, ...(shine ? [shine] : []), icon, keyLabel, title, subtitle, effect, progress, footer, ...(ribbonText ? [ribbonText] : [])];
+    const parts: Phaser.GameObjects.GameObject[] = [g, glow, icon, keyLabel, title, subtitle, effect, progress, footer, ...(ribbonText ? [ribbonText] : [])];
     const box = this.add.container(x, y + intro.risePx, parts).setAlpha(0);
-    const view: CardView = { box, baseY: y, theme, draw, glow, shine, hovered: false, shining: false };
+    const view: CardView = { box, baseY: y, theme, draw, glow, hovered: false };
     this.cards.push(view);
 
     // Wjazd: karta unosi się z dołu i pojawia się przygaszona; rozjaśni ją dopiero uaktywnienie.
