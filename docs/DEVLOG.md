@@ -7440,3 +7440,13 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 - **Użycie w cysternie:** po wynurzeniu wyrwą bohaterowie lądują w osuszonej Zalewanej komnacie, a pod jej północnym murem stoi rząd piedestałów (pula = suma przedmiotów przydatnych obu bohaterom). Test `?flooded=1` (bez komnaty próby) stawia rząd nad miejscem startu piętra.
 - Testy: `tests/systems/choiceVault.test.ts`; przeglądarka: solo (jeden przedmiot, koniec), z botem (P1 i bot po jednym, drugi raz nie da się wziąć, koniec), 0 błędów. Zrzuty: `screens/krok219-komnata-wyboru/`.
 - **Czeka na ocenę** `#ocena`: czy 5 przedmiotów za samo przetrwanie cysterny to nie za dużo względem budżetu przedmiotów (krok 212), czy HP z cysterny ma w ogóle wracać (teraz tak, bez leczenia).
+
+## Krok 220 (laboratorium, gałąź `lab`): POLEGŁEŚ na tle cysterny `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** uwaga Wicia (21.12.2026): „jak się topimy, niech napis POLEGŁEŚ pojawia się na biomie, na którym się utopiliśmy, a nie cofa nas do poprzedniego”.
+
+- Utonięcie wszystkich nie zaciemnia już sceny podwodnej ani nie zatrzymuje jej po powrocie na piętro: `UnderwaterScene` zostaje na ekranie (bąbelki, kaustyki, pasek tlenu) jako tło zwykłego ekranu POLEGŁEŚ, a scena piętra budzi się pod nią (zasłonięta nieprzezroczystą kamerą cysterny) tylko po to, by przeprowadzić normalny koniec runu: wynik, tablica, R/C/M, pad, dotyk. Ekran śmierci HUD czyta przez scenę podwodną (`baseHud` niesie pole `death`).
+- Bez zaciemnienia, bez fadeIn piętra, bez dźwięku wynurzenia i bez komnaty wyboru. Przed POLEGŁEŚ ekipa zostaje w kadrze 1,1 s (`UNDERWATER_CONFIG.defeat.holdMs`).
+- R / C / M zatrzymują scenę podwodną (`awaitNewRun`); nowy run po śmierci w cysternie przełącza HUD z powrotem na `GameScene`.
+- Ten sam wzorzec ma biom pułapek (PR #158, `climbFromVault`): scena biomu zamrożona i widoczna, piętro budzone pod spodem.
+- Weryfikacja: `?flooded=1` i ręczne `diveUnderwater()` → zabicie → POLEGŁEŚ na tle cysterny → R → nowa wspinaczka z HUD piętra, 0 błędów.

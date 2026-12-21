@@ -671,6 +671,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (!this.scene.isActive(SceneKey.Hud)) {
       const hudData: HudSceneData = { source: this };
       this.scene.launch(SceneKey.Hud, hudData);
+    } else {
+      // Nowy run po śmierci w cysternie: HUD wciąż czytał ze sceny podwodnej.
+      (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
     }
 
     if (this.bossRush) {
@@ -2214,6 +2217,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       if (chosen) return;
       chosen = true;
       this.deathPad = null;
+      this.scene.stop(SceneKey.Underwater); // tło POLEGŁEŚ po utonięciu (krok 220)
       action();
     };
     const restart = once(() => {
@@ -2350,16 +2354,19 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Powrót z cysterny: scena piętra się budzi dokładnie taka, jaką ją zostawiono; zmieniają się tylko HP, złoto i miejsce ekipy. */
   private surfaceFromDive(result: DiveResult): void {
     if (!this.diving) return;
-    this.scene.stop(SceneKey.Underwater);
+    const defeat = result.outcome === 'defeat';
+    // Porażka: scena podwodna zostaje na ekranie jako tło POLEGŁEŚ (krok 220) — piętro budzi się pod nią tylko po to,
+    // by przeprowadzić zwykły koniec runu (wynik, tablica, R/C/M). Ekran śmierci HUD czyta przez scenę podwodną.
+    if (!defeat) this.scene.stop(SceneKey.Underwater);
     (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
     this.scene.wake();
-    (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
+    if (!defeat) (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
     this.input.keyboard?.resetKeys();
     this.diving = false;
     const now = this.time.now;
     const cam = this.cameras.main;
     cam.resetFX();
-    cam.fadeIn(600, 0, 20, 30);
+    if (!defeat) cam.fadeIn(600, 0, 20, 30);
     // HP z cysterny (utonięcie zabiera, leczenia pod wodą nie ma); poległy pod wodą wraca jako powalony.
     this.party.members.forEach((hero, i) => {
       const hp = result.hp[i];
@@ -2369,6 +2376,11 @@ export class GameScene extends Phaser.Scene implements HudSource {
       hero.setVelocity(0, 0);
     });
     this.run.addGold(result.gold);
+    if (defeat) {
+      diag.note('dive-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
+      this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
+      return;
+    }
     // Wynurzenie: w środku osuszonej komnaty (albo przy starcie piętra, gdy zeszliśmy testem `?flooded=1`).
     const at = this.flood?.rescue() ?? DungeonView.tileToWorldCenter(this.dungeon.playerSpawn);
     if (!this.flood) {
@@ -2376,9 +2388,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     }
     this.leashFrom = null;
     sound.play(SoundCue.Splash, at);
-    if (result.outcome === 'surfaced') this.openChoiceVault();
+    this.openChoiceVault();
     diag.note('dive-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
-    if (result.outcome === 'defeat' && !this.party.isDown) this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
   }
 
   /**

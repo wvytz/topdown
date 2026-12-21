@@ -395,9 +395,9 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private beginLost(time: number): void {
     this.phase = DivePhase.Lost;
     this.phaseAt = time;
-    this.cameras.main.fadeOut(900, 0, 20, 30);
+    // Bez zaciemnienia: scena zostaje na ekranie jako tło POLEGŁEŚ (krok 220, uwaga Wicia) — napis pojawia się tu, gdzie się utopiliśmy.
     diag.note('dive-lost', { floor: this.dive.floorNumber });
-    this.time.delayedCall(950, () => this.finish('defeat'));
+    this.time.delayedCall(C.defeat.holdMs, () => this.finish('defeat'));
   }
 
   private finish(outcome: 'surfaced' | 'defeat'): void {

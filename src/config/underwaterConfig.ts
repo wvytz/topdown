@@ -29,6 +29,8 @@ export const UNDERWATER_CONFIG: UnderwaterConfig = {
   },
   caches: { count: 2, radiusPx: 22, gold: { base: 35, perFloor: 10 } },
   breach: { radiusPx: 40, surfaceMs: 900, beaconTiles: 14 },
+  /** Utonięcie: ile ekipa zostaje w kadrze cysterny, zanim ruszy ekran POLEGŁEŚ (napis pojawia się na tle cysterny). */
+  defeat: { holdMs: 1100 },
 };
 
 /** Wygląd i napisy (czysto wizualne). */

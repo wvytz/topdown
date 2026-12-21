@@ -15,6 +15,7 @@ export interface IntSpan {
 }
 
 export interface UnderwaterConfig {
+  readonly defeat: { readonly holdMs: number };
   readonly enabled: boolean;
   /** Piętro, wg którego generator układa mapę cysterny (rozmiar i liczba pokojów). */
   readonly generatorFloor: number;
