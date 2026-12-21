@@ -7360,3 +7360,7 @@ Wir to teraz 5–7 użyć na walkę, a bot trafiony zostaje średnio 1,3–1,75 
 
 **Testy:** logika bez zmian; `npm run build` zielony; w przeglądarce (Chromium) piętra 1–3 z `?boss=1`: wejście, aura, wściekłość, śmierć — 0 błędów w konsoli.
 **Uwaga zastana:** `deathBurst` (płaska tarcza) przy śmierci w locie ląduje na starej pozycji, zwłoki i nowa oprawa — na miejscu lądowania; nie ruszane.
+
+## Krok 215 (laboratorium, gałąź `lab`): upgrade wizualny bossów, paczka 2 — Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma `#bossowie` `#ocena`
+
+Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `config/bossFxConfig.ts`: **Palacz** (iskry z pieca, rozgrzana poświata), **Baron Dymu** (kłęby szarego dymu, nie świecą nad mrokiem), **sprzątaczki** (bańki mydlin u blondynki, chłodniejsze bańki z chloru u brunetki), **Brudna Wiedźma** (opadające liście i pióra, pomarańczowe iskry, fioletowa poświata). Dodatkowo motywy Kata Otchłani i Strażnika Bram (poza wspinaczką). Bez zmian mechaniki, hitboxów i arkuszy. Zrzuty: `screens/krok214-bossowie/paczka2-przed-po.png`. `?bossFx=0` wyłącza. **Weryfikacja:** `npm run build`; Chromium, piętra 4–7 z `?boss=1`, 0 błędów. **Czeka na ocenę** `#ocena`: siła aur (czy mocniej/subtelniej), czy poświata ma być widoczniejsza.
