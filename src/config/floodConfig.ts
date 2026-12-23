@@ -57,12 +57,14 @@ export const FLOOD_VISUAL = {
   raise: { height: 14, sinkMs: 520 },
   shake: { windup: { ms: 900, intensity: 0.0028 }, fail: { ms: 500, intensity: 0.007 } },
   prompt: '[E] Uruchom próbę',
+  /** Ile ms po „TONIESZ!” ekipa spada do Zatopionej cysterny (krok 222). */
+  sinkDelayMs: 900,
   text: {
     rise: 'WODA PRZYBIERA!',
     sink: 'PŁYTY TONĄ!',
     win: 'ZALICZONE!',
     lost: 'TONIESZ!',
-    shock: 'Porażenie!',
+    shock: 'Toniesz!',
   },
   colors: { rise: '#9bf06a', sink: '#ffe27a', win: '#7dffb0', fail: '#ff7a6a' },
 } as const;

@@ -26,6 +26,7 @@ import { heroIconTexture } from '@/effects/heroIcon';
 import { fadingAlpha, floorModifierNote, goldNote, objectiveHint, type ObjectiveTone } from '@/systems/hudText';
 import { UiText, uiText } from '@/ui/UiText';
 import { drawBar, drawFrame, rampOf } from '@/ui/UiFrame';
+import { UNDERWATER_VISUAL } from '@/config/underwaterConfig';
 import { ItemSlotView } from '@/ui/ItemSlotView';
 
 /**
@@ -69,6 +70,9 @@ const RAMPS = {
   boss: rampOf(0xc0392b),
   bossEnraged: rampOf(0xff5a36),
   revive: rampOf(0x8affa0),
+  oxygen: rampOf(0x6ee7ff),
+  oxygenLow: rampOf(0xffb347),
+  oxygenOut: rampOf(0xe0484a),
   beam: { active: rampOf(SORCERY_COLORS.core), ready: rampOf(SORCERY_COLORS.base), loading: rampOf(SORCERY_COLORS.deep) },
 } as const;
 
@@ -105,6 +109,7 @@ export class HudScene extends Phaser.Scene {
   /** Dash: od kiedy gotowy (drganie cięciwy łucznika po napięciu). */
   private dashReadyAt: number | null = null;
   private hpText!: UiText;
+  private oxygenText!: UiText;
   private ultimateText!: UiText;
   private helpText!: UiText;
   private hintText!: UiText;
@@ -151,6 +156,11 @@ export class HudScene extends Phaser.Scene {
     super(SceneKey.Hud);
   }
 
+  /** Zatopiona cysterna (krok 222): HUD czyta stan z innej sceny (podwodnej, potem z powrotem z piętra). */
+  useSource(source: HudSource): void {
+    this.source = source;
+  }
+
   create(data: HudSceneData): void {
     this.source = data.source;
     this.createdAt = this.time.now;
@@ -163,6 +173,7 @@ export class HudScene extends Phaser.Scene {
     this.bars = this.add.graphics();
     this.hpText = uiText(this, BAR_X + L.hp.width - 3, geo.hpY - 1, '', { color: C.bright, align: 'right' }).setOrigin(1, 0);
     // Na telefonie ultimate ma własny przycisk — kwadrat bez litery klawisza.
+    this.oxygenText = uiText(this, 0, 0, '', { color: '#9be8ff', align: 'center' }).setOrigin(0.5, 0).setVisible(false);
     this.ultimateText = uiText(this, ULT_X + L.ultimate.size / 2, geo.ultY + L.ultimate.size / 2, currentPlatform() === 'mobile' ? '' : 'R', { color: C.bright }).setOrigin(0.5);
     this.playerLabelText = uiText(this, ULT_X + L.ultimate.size + 6, geo.hpY, '', { size: t, color: '#3ddc84' });
 
@@ -225,6 +236,7 @@ export class HudScene extends Phaser.Scene {
     const hpRatio = hud.maxHp > 0 ? hud.hp / hud.maxHp : 0;
     drawBar(this.bars, BAR_X, this.geo.hpY, L.hp.width, L.hp.height, hpRatio, hpRatio > 0.3 ? RAMPS.hp : RAMPS.hpLow);
     this.drawClassGauges(hud.hero, hud.dashReadiness, hud.beam, time);
+    this.drawOxygen(hud.oxygen ?? []);
     this.drawUltimate(hud.ultimate, time);
 
     const help = helpLine(hud.beam !== null);
@@ -277,6 +289,20 @@ export class HudScene extends Phaser.Scene {
     const calm = display.settings.reduceFlashes;
     drawDashGauge(this.bars, theme, BAR_X, this.geo.dashY, L.hp.width, { readiness: dashReadiness, time, sinceReadyMs: this.dashReadyAt === null ? null : time - this.dashReadyAt, calm });
     if (beam) drawBeamGauge(this.bars, BAR_X, this.geo.beamY, L.hp.width, beam, time);
+  }
+
+  /** Tlen pod wodą (krok 222): pasek u góry pośrodku (P1), w co-opie drugi, cieńszy pod nim. */
+  private drawOxygen(bars: NonNullable<HudData['oxygen']>): void {
+    this.oxygenText.setVisible(bars.length > 0);
+    if (bars.length === 0) return;
+    const width = 180;
+    const x = Math.round(this.scale.width / 2 - width / 2);
+    this.oxygenText.setPosition(this.scale.width / 2, 8).setText(UNDERWATER_VISUAL.text.oxygenLabel);
+    bars.forEach((bar, i) => {
+      const y = 22 + i * 10;
+      const ramp = bar.drowning ? RAMPS.oxygenOut : bar.low ? RAMPS.oxygenLow : RAMPS.oxygen;
+      drawBar(this.bars, x, y, width, i === 0 ? 8 : 5, bar.fraction, ramp, 0x0a1c26);
+    });
   }
 
   /** Panel P2: portret, imię, HP (albo „POWALONY” z paskiem wskrzeszania), dash, ultimate i przedmioty. */

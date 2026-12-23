@@ -21,7 +21,6 @@ import { screenFx } from '@/effects/ScreenFx';
 import type { Party } from '@/entities/Party';
 import type { Player } from '@/entities/Player';
 import type { BotRefuge } from '@/ai/PartnerBotBrain';
-import { trialPenalty } from '@/systems/DeadlyTrials';
 import type { FloodBody, FloodConfig, FloodEvent, FloodLayout } from '@/systems/Flood';
 import { FloodPhase, FloodState, assistDashDirection, planFloodHop, planFloodLayout, plateCenter, replanFloodRounds } from '@/systems/Flood';
 import { eventGold } from '@/systems/RoomEvents';
@@ -50,6 +49,8 @@ export interface FloodSiteDeps {
   readonly onPlayerHit: (player: Player) => void;
   /** Bohater sterowany przez AI (bot-partner): jego dasha asysta nie dotyczy. */
   readonly isBot: (hero: Player) => boolean;
+  /** Porażka w wodzie (krok 222): ekipa tonie i spada do Zatopionej cysterny (scena piętra zasypia). */
+  readonly onSink: () => void;
 }
 
 /**
@@ -77,6 +78,8 @@ export class FloodSite {
   /** Zjazd ocalałej płyty trwa (po wygranej); przy końcu zjazdu ekran ciemnieje. */
   private descending = false;
   private faded = false;
+  /** Kiedy ekipa spada pod wodę po porażce (po krótkim „TONIESZ!”); null — nie dotyczy. */
+  private sinkAt: number | null = null;
 
   constructor(private readonly deps: FloodSiteDeps) {
     const { room, config, rng, scene } = deps;
@@ -154,7 +157,13 @@ export class FloodSite {
       if (near && interactPressed(hero)) this.activate(hero, now);
       return;
     }
+    if (this.opened) return;
     this.aura.update(now);
+    if (this.sinkAt !== null && now >= this.sinkAt) {
+      this.sinkAt = null;
+      this.deps.onSink();
+      return;
+    }
 
     const events: FloodEvent[] = this.state.update(now);
     const bodies: FloodBody[] = party.living.map((hero) => ({
@@ -267,19 +276,42 @@ export class FloodSite {
         const named = party.members[event.slot];
         const victim = named && party.living.includes(named) ? named : this.activator && party.living.includes(this.activator) ? this.activator : party.leader;
         this.say(T.lost, FLOOD_VISUAL.colors.fail);
-        const damage = trialPenalty(victim.health.value, this.deps.trial);
-        if (victim.applyTrialPenalty(damage, now)) this.deps.onPlayerHit(victim);
+        // Krok 223 (decyzja właściciela): porażka w wodzie nie zostawia 25 HP — kara to sam spadek do Zatopionej cysterny,
+        // a życie bohaterowie tracą dopiero tam (tlen, meduzy).
         effects.floatingText(victim.x, victim.y - 14, T.shock, FLOOD_VISUAL.colors.fail);
         effects.impact(victim.x, victim.y, 16);
         screenFx.shake(scene.cameras.main, FLOOD_VISUAL.shake.fail.ms, FLOOD_VISUAL.shake.fail.intensity, { force: true });
         sound.play(SoundCue.Explosion, victim);
-        diag.note('flood-fail', { floor: this.deps.floorNumber, damage });
+        diag.note('flood-fail', { floor: this.deps.floorNumber });
+        this.sinkAt = now + FLOOD_VISUAL.sinkDelayMs;
         break;
       }
       case 'done':
         this.finish(event.won);
         break;
     }
+  }
+
+  /**
+   * Powrót z Zatopionej cysterny (krok 222): komnata jest już osuszona i otwarta, a bohaterowie wynurzają się w jej
+   * środku, w otworze po zalaniu. Zwraca punkt wynurzenia (świat).
+   */
+  rescue(): Vector2 {
+    this.sinkAt = null;
+    this.finish(false);
+    const room = this.deps.room;
+    const center = { x: (room.x + room.width / 2) * TILE_SIZE, y: (room.y + room.height / 2) * TILE_SIZE };
+    this.deps.party.members.forEach((hero, i) => {
+      (hero.body as Phaser.Physics.Arcade.Body).reset(center.x + (i === 0 ? -12 : 12), center.y);
+    });
+    this.deps.effects.impact(center.x, center.y, TILE_SIZE * 0.8);
+    return center;
+  }
+
+  /** Rząd komnaty wyboru po wynurzeniu (krok 223): pod północnym murem pokoju, tak szeroki, jak pokój pozwala. */
+  vaultRow(): { readonly center: Vector2; readonly maxWidthPx: number } {
+    const room = this.deps.room;
+    return { center: { x: (room.x + room.width / 2) * TILE_SIZE, y: (room.y + 2) * TILE_SIZE }, maxWidthPx: Math.max(0, room.width * TILE_SIZE - 3 * TILE_SIZE) };
   }
 
   /** Koniec próby: woda opada, kraty w górę; po wygranej nagroda z ołtarza. */

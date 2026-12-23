@@ -7473,3 +7473,56 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Weryfikacja:** `npm run build` zielony; Chromium: karty (`12-…`) i klatki animacji (`13-…`) w `screens/krok214-ekran-nagrody/`, wybór przemiany wywołuje `onPick` z właściwym przedmiotem po animacji, 0 błędów w konsoli; smoke przed wdrożeniem.
 
+
+## Krok 222 (laboratorium, gałąź `lab`): Zatopiona cysterna — podwodny biom po porażce w próbie wody, etap 1 `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** Wicio dał pełną swobodę: po NIEUDANEJ próbie Zalewanej komnaty (wpadnięcie do wody) ekipa trafia do podwodnego biomu; motyw — przetrwać na zalanym piętrze i znaleźć wyrwę w suficie, która prowadzi z powrotem na piętro, **zostawione w takim stanie, w jakim było**. Projekt (1 strona, pytania do Wicia, kolejne etapy): `/mnt/project-files/projekty/podwodny-biom/podwodny-biom.md`.
+
+**Pętla (etap 1, grywalny szkielet):**
+- Porażka w wodzie → kara jak dotąd (zostaje 25 HP), po 0,9 s „TONIESZ!” ekran ciemnieje i ekipa spada do cysterny (`FloodSite` woła `onSink`; wynik porażki bez nagrody zostaje bez zmian).
+- **Cysterna** to osobna scena `UnderwaterScene` na planie z generatora piętra (rozmiar jak piętro 2; blok schodów jest wyrwą w stropie, start jak start piętra, więc wyrwa jest zawsze daleko). Oprawa tymczasowa: kafle ruin, turkusowy filtr (mnożenie), dwie warstwy kaustyk, światło wokół bohaterów, bąbelki — własny arkusz kafli to etap 3.
+- **Tlen** (16 s płynięcia): opada w wodzie, w **bańce powietrza** rośnie 5× szybciej; pusty = utonięcie (4 HP co 0,9 s, z pominięciem tarcz). Bańki stoją co ok. 38 kafli drogi do wyrwy, jedna tuż przed wyrwą, jedna w sali startowej, część w salach bocznych — test pilnuje, by najdłuższy odcinek bez powietrza mieścił się w 60% zapasu tlenu.
+- **Prądy** (3 strefy na drodze; smugi miętowe z prądem, pomarańczowe pod prąd, 75 px/s), **meduzy** (po torach, sinusoida, 5 HP i odrzut; poza salą startową, do 8), **skrzynie z wraków** (2 największe sale boczne, złoto 35 + 10/piętro).
+- **Wyrwa:** jasny dysk z promieniami; na minimapie pojawia się dopiero po odkryciu. Dotknięta przez kogokolwiek z żywych → wszyscy wypływają (0,9 s).
+- Pod wodą **nie walczysz** (atak, strzał, R i E wyłączone — zostaje płynięcie i dash); wrogowie wodni i obrona to etap 2. Brak pauzy w tej scenie (do dopisania).
+- **Stan piętra zostaje:** scena piętra jest tylko uśpiona (`scene.sleep`), po powrocie `wake`; `PauseClock.mark/skipSince` wycina czas nurkowania z osi czasu gry (nic nie „wygasa”: odnowienia, zamachy). Test w przeglądarce: liczba wrogów, złoto i przedmioty przed i po są identyczne; bohaterowie wynurzają się w środku osuszonej komnaty (w otworze), komnata jest otwarta. HP z cysterny wraca na piętro, złoto ze skrzyń dolicza się do runu; poległy pod wodą wraca jako powalony (partner wskrzesza), a gdy polegną wszyscy — normalny ekran śmierci piętra.
+- **Co-op:** obaj lecą razem (urządzenia jak na piętrze), każdy ma własny pasek tlenu (P2 cieńszy pod P1), smycz i wspólna kamera; bot-partner płynie za graczem (`BotPartnerInput`).
+- HUD czyta stan z aktualnej sceny (`HudScene.useSource`), pole `oxygen` w `HudData` rysuje pasek „TLEN” u góry pośrodku.
+
+**Pliki:** `systems/Underwater.ts` (czysta logika: plan, tlen, prąd, meduzy), `config/underwaterConfig.ts` (liczby i wygląd), `core/underwaterTypes.ts`, `scenes/UnderwaterScene.ts`, hak w `GameScene.diveUnderwater/surfaceFromDive`, `FloodSite.onSink/rescue`, `PauseClock.mark/skipSince`, `?flooded=1` (`startOverrides`, run testowy). Wpis w `public/lab.html`.
+
+**Testy:** `tests/systems/underwater.test.ts` (plan deterministyczny, droga start → wyrwa na 40 seedach, bańki dają tlen na całej drodze na 60 seedach, meduzy i skrzynie na podłodze i z dala od lądowania, tlen: opadanie/napełnianie/utonięcie, prąd, bańki); `npm run build` zielony.
+**Weryfikacja w przeglądarce (Chromium):** `?flooded=1` (solo i z botem), prawdziwa droga `?flood=1` (ołtarz → woda → zejście z płyt → cysterna → wyrwa → powrót), utonięcie wszystkich → ekran śmierci; 0 błędów w konsoli. Zrzuty: `screens/krok218-podwodny-biom/`.
+
+**Czeka na ocenę** `#ocena`: czy tlen 16 s i odstęp baniek jest trafiony, czy bez broni pod wodą to dobry kierunek (pytanie do Wicia w dokumencie), wygląd (kaustyki, kolory), czy kara 25 HP także na dnie ma zostać. Backlog: pauza w cysternie, wrogowie wodni, własny arkusz kafli, dźwięk pod wodą, ciśnienie, wersja dla Aktu II.
+
+
+## Krok 223 (laboratorium, gałąź `lab`): cysterna po uwagach Wicia — kara to sam spadek, komnata wyboru z pięcioma przedmiotami `#zatopiona-cysterna` `#decyzja`
+
+**Skąd:** uwaga właściciela (21.12.2026): „kara za nieudaną próbę będzie spadek na to piętro i dopiero tam niech postacie zaczną tracić życie. A na koniec z obu tych biomów będzie komnata z pięcioma przedmiotami, każdy z graczy bierze jeden”.
+
+- **Kara zmieniona (tylko Zalewana komnata):** porażka w wodzie nie zostawia już 25 HP, kara to sam spadek do cysterny. Życie bohaterowie tracą dopiero tam: meduza 12 HP (było 5), duszenie 8 HP co 0,9 s (było 4). Pozostałe zabójcze próby bez zmian (reguła 4 kategorii: 25 HP). Bohaterowie schodzą z pełnym HP, w cysternie HP nie wraca.
+- **Komnata wyboru (współdzielony składnik, nazwa `ChoiceVaultSite`):** `world/ChoiceVaultSite.ts` (rysunek, zasięg, [E]), `systems/ChoiceVault.ts` (czysta logika: `pickVaultItems` — 5 różnych przedmiotów ważonych `weight`, `ChoiceVaultState` — kto wziął który piedestał, każdy bohater dokładnie jeden), `config/choiceVaultConfig.ts` (liczby i napisy). Pięć piedestałów z ikonami w rzędzie; [E] przy piedestale pokazuje nazwę i efekt, wzięty piedestał gaśnie (w co-opie z podpisem „wziął: P1”); gdy wszyscy żywi wzięli (solo: jeden), reszta przedmiotów rozwiewa się. Bot-partner sam bierze losowy wolny po 2,5 s. API: `new ChoiceVaultSite({ scene, center, party, pool, rng, grantItem, onDone?, isBot?, maxWidthPx? })`, `update(now, interactOf)`, `canTake` (flaga „można interakcję” w HUD).
+- **Użycie w cysternie:** po wynurzeniu wyrwą bohaterowie lądują w osuszonej Zalewanej komnacie, a pod jej północnym murem stoi rząd piedestałów (pula = suma przedmiotów przydatnych obu bohaterom). Test `?flooded=1` (bez komnaty próby) stawia rząd nad miejscem startu piętra.
+- Testy: `tests/systems/choiceVault.test.ts`; przeglądarka: solo (jeden przedmiot, koniec), z botem (P1 i bot po jednym, drugi raz nie da się wziąć, koniec), 0 błędów. Zrzuty: `screens/krok219-komnata-wyboru/`.
+- **Czeka na ocenę** `#ocena`: czy 5 przedmiotów za samo przetrwanie cysterny to nie za dużo względem budżetu przedmiotów (krok 212), czy HP z cysterny ma w ogóle wracać (teraz tak, bez leczenia).
+
+## Krok 224 (laboratorium, gałąź `lab`): POLEGŁEŚ na tle cysterny `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** uwaga Wicia (21.12.2026): „jak się topimy, niech napis POLEGŁEŚ pojawia się na biomie, na którym się utopiliśmy, a nie cofa nas do poprzedniego”.
+
+- Utonięcie wszystkich nie zaciemnia już sceny podwodnej ani nie zatrzymuje jej po powrocie na piętro: `UnderwaterScene` zostaje na ekranie (bąbelki, kaustyki, pasek tlenu) jako tło zwykłego ekranu POLEGŁEŚ, a scena piętra budzi się pod nią (zasłonięta nieprzezroczystą kamerą cysterny) tylko po to, by przeprowadzić normalny koniec runu: wynik, tablica, R/C/M, pad, dotyk. Ekran śmierci HUD czyta przez scenę podwodną (`baseHud` niesie pole `death`).
+- Bez zaciemnienia, bez fadeIn piętra, bez dźwięku wynurzenia i bez komnaty wyboru. Przed POLEGŁEŚ ekipa zostaje w kadrze 1,1 s (`UNDERWATER_CONFIG.defeat.holdMs`).
+- R / C / M zatrzymują scenę podwodną (`awaitNewRun`); nowy run po śmierci w cysternie przełącza HUD z powrotem na `GameScene`.
+- Ten sam wzorzec ma biom pułapek (PR #158, `climbFromVault`): scena biomu zamrożona i widoczna, piętro budzone pod spodem.
+- Weryfikacja: `?flooded=1` i ręczne `diveUnderwater()` → zabicie → POLEGŁEŚ na tle cysterny → R → nowa wspinaczka z HUD piętra, 0 błędów.
+
+## Krok 225 (laboratorium, gałąź `lab`): cysterna — radioaktywne ośmiornice i detale dna `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** uwaga Wicia (21.12.2026): „podwodny świat ok, dodaj większą szczegółowość i może jakieś macki czy radioaktywne ośmiornice łapiące nas i próbujące przyciągnąć do siebie”.
+
+- **Ośmiornica** (`systems/Octopus.ts`, czysty automat `OctopusBrain`; liczby w `UNDERWATER_CONFIG.octopi`): w salach poza startową, nie bliżej niż 10 kafli od lądowiska i 5 od wyrwy, 1–3 na poziom. Fazy: spoczynek → **telegraf** 0,85 s (jedna macka wyciąga się ku ofierze, pulsujący czerwony znak na bohaterze i „!”; da się odpłynąć poza zasięg 150 px albo zrobić dash) → **chwyt** (przyciąga ku ciału coraz mocniej: 85 → 200 px/s w 1,3 s, więc samym płynięciem się nie ucieknie) → odpoczynek. **Dash zrywa uścisk** i ogłusza ją na 1,8 s; dociągnięty do ciała dostaje 14 obrażeń z odrzutem (bez krwi); po 3,2 s macka sama się męczy. Co-op: celuje w najbliższego, trzyma jednego bohatera naraz.
+- **Detale dna** (`systems/UnderwaterDecor.ts` — czyste rozmieszczenie z seeda, `effects/UnderwaterArt.ts` — pikselowe tekstury z kodu): zmarszczki piasku, kamyki, koralowce (3 barwy), wachlarze, kołyszące się wodorosty, kości, zardzewiałe rury i beczki, muszle, glony i pąkle na licach murów. Duże rekwizyty stoją przy murach i omijają drogę do wyrwy, bańki, lądowisko, skrzynie i ośmiornice. Własny arkusz kafli cysterny wciąż do zrobienia (etap 3).
+- Pułapka: dekoracje to osobne obrazy (nie Graphics), bo Graphics w WebGL przerysowuje wszystkie komendy co klatkę.
+- Testy: `tests/systems/octopus.test.ts` (telegraf → chwyt, ucieczka w telegrafie, dash unika i zrywa, zmiażdżenie, zmęczenie, poległy, co-op, rozmieszczenie na 50 seedach, detale omijają drogę). Przeglądarka: telegraf, chwyt, zmiażdżenie, zerwanie dashem, 0 błędów.
+- **Czeka na ocenę** `#ocena`: siła przyciągania i czas telegrafu, 14 obrażeń; bot-partner nie robi dasha z uścisku (dostaje zmiażdżenie).

@@ -24,6 +24,8 @@ export interface StartOverrides {
    * kierunek), `?crusher=h` (ściany z boków), `?crusher=v` (z góry i z dołu), `?memory=1` (Memory), `?torches=1` (Pochodnie), `?flood=1` (Zalewana komnata), `?pendulums=1` (Wahadła), `?trial=1` (dowolna).
    */
   readonly trial?: TrialForce;
+  /** `?flooded=1` (krok 222): po chwili na piętrze bohaterowie spadają od razu do Zatopionej cysterny (test bez próby wody). */
+  readonly flooded?: boolean;
   /** true, gdy adres zmienił piętro, seed albo zasady (np. `?wagi=`) — wynik runu nie jest zapisywany. */
   readonly practice: boolean;
 }
@@ -53,6 +55,7 @@ export function parseStartOverrides(search: string): StartOverrides {
   const roomEvent = Object.values(RoomEventKind).find((v) => v === params.get('event'));
   const cursedChest = params.get('chest') === '1';
   const trial = parseTrial(params);
+  const flooded = params.get('flooded') === '1';
   // Krok 188: `?wagi=0|1` przełącza system wag (krok U11a) — taki run zmienia zasady walki, więc jest testowy.
   const weightsOverride = params.has('wagi');
   return {
@@ -64,6 +67,7 @@ export function parseStartOverrides(search: string): StartOverrides {
     ...(roomEvent ? { roomEvent } : {}),
     ...(cursedChest ? { cursedChest } : {}),
     ...(trial ? { trial } : {}),
-    practice: atBoss || atVault || weightsOverride || ambush !== undefined || roomEvent !== undefined || cursedChest || trial !== undefined || runSeed !== undefined || (startFloor !== undefined && startFloor > 1),
+    ...(flooded ? { flooded } : {}),
+    practice: flooded || atBoss || atVault || weightsOverride || ambush !== undefined || roomEvent !== undefined || cursedChest || trial !== undefined || runSeed !== undefined || (startFloor !== undefined && startFloor > 1),
   };
 }
