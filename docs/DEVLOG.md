@@ -7441,6 +7441,8 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Czeka na ocenę** `#ocena`: czy sylwetki są teraz rozpoznawalne w HUD (32 px) i na kartach; kandydaci do dalszej poprawy: Elektryczna strzała, Wampirzy kieł, Fajka Barona, Mokry mop. Ikony 32×32 są możliwe, ale slot HUD musiałby urosnąć do ok. 40 px.
 
+**Scalenie z ekranem nagrody (23.12, właściciel: „zostajemy przy obecnym ikonie, scalaj i wdrażamy”):** `lab` dostał równolegle animację przemiany (`ItemEvolveSequence`), która woła `itemIconFrame(id, bool)`; po zmianie podpisu na tier 1–3 animacja używa tieru 2 (przed) i 3 (po). `npm run build` zielony.
+
 ## Krok 220 (laboratorium, gałąź `lab`): forma przedmiotu rośnie z tierem; nowe serce, miecz i strzała `#ocena` `#interfejs` `#przedmioty`
 
 **Skąd:** ocena właściciela (21.12.2026, 18:53) po kroku 219: „już jest lepiej; zapomniałem zaproponować, żeby formy przedmiotów ulepszały się z każdym tierem; niebieska otoczka na trzecim jest fajna; serce jest zdeformowane — powinno emanować świętością albo twardością; ten dzyndzel na końcu miecza jest dziwny”.

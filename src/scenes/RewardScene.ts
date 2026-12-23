@@ -358,10 +358,10 @@ export class RewardScene extends Phaser.Scene {
     if (info.kind === 'evolution') {
       // Przemiana: karta gaśnie, a ikona przechodzi animację ewolucji (stara → nowa) z poświatą dookoła.
       this.cards.forEach((card) => this.tweens.add({ targets: card.box, alpha: 0, duration: 200 }));
-      const cleanKey = ensureCleanIcon(this, LOOT_ATLAS.key, itemIconFrame(itemId, true));
+      const cleanKey = ensureCleanIcon(this, LOOT_ATLAS.key, itemIconFrame(itemId, 3));
       new ItemEvolveSequence(this, {
-        before: { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, false) },
-        after: cleanKey ? { texture: cleanKey } : { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, true) },
+        before: { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, 2) },
+        after: cleanKey ? { texture: cleanKey } : { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, 3) },
         beforeName: item.name,
         afterName: info.title,
         effect: info.effect,
