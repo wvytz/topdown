@@ -12,9 +12,11 @@ import { LOOT_ATLAS } from '@/config/spriteConfig';
 import { MenuCommand } from '@/systems/gamepadInput';
 import { bindPadMenu } from '@/input/PadMenuInput';
 import { drawFrame } from '@/ui/UiFrame';
+import { ItemEvolveSequence } from '@/effects/ItemEvolveSequence';
+import { screenFx } from '@/effects/ScreenFx';
 import { REWARD_CARD, UI_PALETTE } from '@/config/uiConfig';
 import { REWARD_SCREEN, REWARD_THEMES, type RewardTheme } from '@/config/rewardScreenConfig';
-import { REWARD_TEXTURES, drawCardFrame, drawDivider, drawPlate, drawRibbon, drawRule, ensureCleanIcon, ensureRewardTextures } from '@/ui/RewardDecor';
+import { REWARD_TEXTURES, drawCardFrame, drawDivider, drawRule, ensureCleanIcon, ensureRewardTextures } from '@/ui/RewardDecor';
 import { FONT_LINE_HEIGHT } from '@/core/pixelFont';
 
 /** Romb kropki postępu (7×7 pikseli). */
@@ -60,13 +62,6 @@ const CARD_GAP = REWARD_CARD.gap;
 const KEY_NAMES = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'] as const;
 const LAYOUT = REWARD_SCREEN.layout;
 const CARD = REWARD_SCREEN.card;
-
-/** Ziarno tła karty z identyfikatora przedmiotu (to samo przy każdym odświeżeniu). */
-function seedOf(id: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
 
 /** Wysokość widocznego napisu: wiersze × odstęp wierszy, mierzone z tekstu po łamaniu. */
 function lineCount(text: UiText, size: number): number {
@@ -168,7 +163,7 @@ export class RewardScene extends Phaser.Scene {
 
   /** Tło: przyciemnienie i winieta — nic się nie rusza. */
   private buildBackdrop(width: number, height: number): void {
-    const dim = this.add.rectangle(width / 2, height / 2, width, height, 0x05050a, 0.8).setAlpha(0);
+    const dim = this.add.rectangle(width / 2, height / 2, width, height, 0x030305, 0.94).setAlpha(0);
     const vignette = this.add.image(width / 2, height / 2, REWARD_TEXTURES.vignette).setScale(width / 480).setAlpha(0);
     this.tweens.add({ targets: [dim, vignette], alpha: 1, duration: REWARD_SCREEN.intro.backdropMs, ease: 'Quad.easeOut' });
   }
@@ -248,7 +243,7 @@ export class RewardScene extends Phaser.Scene {
     }
     const titleLines = lineCount(title, titleSize);
     const titleInk = inkHeight(titleLines, titleSize);
-    // Napis ma 3 piksele fontu luzu nad wersalikami — tabliczka obejmuje tylko widoczne litery.
+    // Napis ma 3 piksele fontu luzu nad wersalikami — układ liczymy od widocznych liter.
     const plateTop = top + CARD.titleTop + 3 * titleSize - 5;
     const plateHeight = titleInk + 10;
     let cursor = plateTop + plateHeight + CARD.gap + 1;
@@ -269,17 +264,15 @@ export class RewardScene extends Phaser.Scene {
     const g = this.add.graphics();
     const draw = (hover: boolean): void => {
       g.clear();
-      drawCardFrame(g, left, top, CARD_WIDTH, CARD_HEIGHT, theme, { hover, seed: seedOf(itemId) });
+      drawCardFrame(g, left, top, CARD_WIDTH, CARD_HEIGHT, theme, { hover });
       // Klawisz wyboru w ramce w lewym górnym rogu.
-      drawFrame(g, left + 9, top + 11, 19, 19, { fill: 0x0b0a12, fillAlpha: 1, edge: hover ? theme.light : theme.dark, bevel: null });
+      drawFrame(g, left + 9, top + 11, 19, 19, { fill: 0x0b0a12, fillAlpha: 1, edge: hover ? theme.accent : UI_PALETTE.edge, bevel: null, rivets: null });
       // Cokół pod ikoną.
       const half = CARD.iconFrameSize / 2;
-      drawFrame(g, -half, top + CARD.iconFrameTop, CARD.iconFrameSize, CARD.iconFrameSize, { fill: UI_PALETTE.void, fillAlpha: 0.7, edge: hover ? theme.light : theme.dark, bevel: null });
-      drawPlate(g, 0, plateTop, CARD_WIDTH - 22, plateHeight, theme);
+      drawFrame(g, -half, top + CARD.iconFrameTop, CARD.iconFrameSize, CARD.iconFrameSize, { fill: UI_PALETTE.void, fillAlpha: 0.7, edge: hover ? theme.accent : UI_PALETTE.edge, bevel: null, rivets: null });
       if (info.pips.total > 0) drawPips(g, 0, pipsY, info.pips, evolution);
-      else drawDivider(g, 0, pipsY, 56, theme.accent, 0.55);
-      drawDivider(g, 0, dividerY, 78, theme.dark, 0.9);
-      if (theme.ribbon) drawRibbon(g, 0, top, 136, theme);
+      else drawDivider(g, 0, pipsY, 48, UI_PALETTE.edge, 0.8);
+      drawDivider(g, 0, dividerY, 78, UI_PALETTE.edge, 0.8);
     };
     draw(false);
 
@@ -293,7 +286,7 @@ export class RewardScene extends Phaser.Scene {
     const icon = (cleanKey ? this.add.image(0, iconY, cleanKey) : this.add.image(0, iconY, LOOT_ATLAS.key, iconFrame)).setScale(REWARD_CARD.iconScale);
     const keyLabel = uiTextFromStyle(this, left + 18, top + 20, `${index + 1}`, textStyle(13, theme.subtitle)).setOrigin(0.5);
     const footer = uiTextFromStyle(this, 0, footerTop + 5, theme.footerText, textStyle(11, theme.footer)).setOrigin(0.5, 0);
-    const ribbonText = theme.ribbon ? uiTextFromStyle(this, 0, top + 1, theme.ribbon, { ...style, fontSize: '12px', color: theme.subtitle }).setOrigin(0.5) : null;
+    const ribbonText = theme.ribbon ? uiTextFromStyle(this, 0, top + 9, theme.ribbon, { ...style, fontSize: '12px', color: theme.subtitle }).setOrigin(0.5, 0) : null;
 
     const parts: Phaser.GameObjects.GameObject[] = [g, icon, keyLabel, title, subtitle, effect, progress, footer, ...(ribbonText ? [ribbonText] : [])];
     const box = this.add.container(x, y + intro.risePx, parts).setAlpha(0);
@@ -353,20 +346,37 @@ export class RewardScene extends Phaser.Scene {
   private pick(itemId: ItemId, data: RewardSceneData): void {
     if (this.picked || !this.armed) return;
     this.picked = true;
-    sound.play(SoundCue.ItemPickup);
     const index = data.choices.indexOf(itemId);
     const chosen = this.cards[index];
     const finish = (): void => {
       this.scene.stop();
       data.onPick(itemId);
     };
+    const item = ITEM_DEFINITIONS[itemId];
+    const info = describeRewardCard(item, data.owned[itemId] ?? 0, ITEM_EFFECTS.evolution);
+    this.tweens.killTweensOf(this.cards.map((c) => c.box));
+    if (info.kind === 'evolution') {
+      // Przemiana: karta gaśnie, a ikona przechodzi animację ewolucji (stara → nowa) z poświatą dookoła.
+      this.cards.forEach((card) => this.tweens.add({ targets: card.box, alpha: 0, duration: 200 }));
+      const cleanKey = ensureCleanIcon(this, LOOT_ATLAS.key, itemIconFrame(itemId, true));
+      new ItemEvolveSequence(this, {
+        before: { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, false) },
+        after: cleanKey ? { texture: cleanKey } : { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, true) },
+        beforeName: item.name,
+        afterName: info.title,
+        effect: info.effect,
+        calm: !screenFx.profile.screenFlash,
+        onDone: finish,
+      }).start();
+      return;
+    }
+    sound.play(SoundCue.ItemPickup);
     if (!chosen) {
       finish();
       return;
     }
-    // Krótko: wybrana karta zostaje, reszta gaśnie; potem gra rusza.
+    // Zwykła karta: wybrana zostaje, reszta gaśnie; potem gra rusza.
     const pick = REWARD_SCREEN.pick;
-    this.tweens.killTweensOf(this.cards.map((c) => c.box));
     this.cards.forEach((card, i) => {
       this.tweens.add({ targets: card.box, alpha: i === index ? 1 : pick.othersAlpha, duration: 120 });
     });

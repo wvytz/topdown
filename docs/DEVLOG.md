@@ -7425,7 +7425,7 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Krok 218b (uwaga właściciela: iskierki na ikonie przemiany to kasynowy wygląd):** na karcie nagrody ikona przemiany jest teraz rysowana z kopii klatki bez dwóch iskier w rogach, z zostawioną matową błękitną obwódką (`ui/RewardDecor.ts` `ensureCleanIcon`, czysta funkcja `systems/SparkleErase.ts`, barwa iskry i rozmiar narożnika w `EVOLVED_SPARKLE`). Atlas i generator `tools/loot_sprites.py` bez zmian (ikony przerabia osobny krok); HUD i łupy na ziemi dalej mają iskry. Iskry rozpoznawane po barwie wyłącznie w narożnikach, więc zmiana sprite'ów niczego nie psuje. Test `tests/systems/sparkleErase.test.ts`; zrzut `screens/krok214-ekran-nagrody/11-…`.
 
 
-## Krok 219 (laboratorium, gałąź `lab`): ikony przedmiotów 24×24 — czytelne sylwetki i detale `#ocena` `#interfejs` `#przedmioty`
+## Krok 219a (laboratorium, gałąź `lab`): ikony przedmiotów 24×24 (numer 219 zajął równolegle ekran nagrody) — czytelne sylwetki i detale `#ocena` `#interfejs` `#przedmioty`
 
 **Skąd:** ocena właściciela (21.12.2026) po kroku 217: „zwiększ szczegółowość tych spriteów, bo ciężko jest się domyślić, że to akurat pięść albo but”. Ikony 16×16 były za małe na HUD i karty, więc dostały drugą, większą wersję; mała zostaje dla przedmiotów leżących na ziemi (żeby łup nie urósł względem monet i postaci).
 
@@ -7460,3 +7460,14 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Czeka na ocenę** `#ocena`: czy każdy kolejny tier wyraźnie „rośnie” (najmniejsza różnica: Szuriken, Ognista pięść i Lodowy odłamek na tierze 2), i czy serce oraz miecz są już dobre.
 
 **Dopisek (21.12, wieczór): Ognista pięść jako rękawica bokserska** `#ocena`: właściciel (szkic na kartce): klasyczna skórzana rękawica bokserska (zaokrąglony kciuk, szwy, mankiet ze sznurówką), a wokół niej ząbkowany płomień — żółty, pomarańczowy i czerwony — rosnący z tierem. `fire_fist(tier)` w `tools/loot_icons24.py`: 5 języków na kopii 1, 7 na kopii 2, 11 na przemianie (z jasnymi czubkami i błękitną obwódką); ciemny kontur odcina rękawicę od płomieni (litera `z` = kolor obrysu w `BIG_COLORS`). Zrzut przed/po: `screens/krok220-tiery/ognista-piesc-rekawica.png`. `npm run build` zielony (3551 testów).
+
+## Krok 219 (laboratorium, gałąź `lab`): ekran nagrody ascetyczny + animacja przemiany jak ewolucja w Pokémonach `#ocena` `#interfejs`
+
+**Skąd:** ocena właściciela (23.12.2026): „grafika mega na plus; nie podoba mi się tylko ten świecący wybór nagrody po pokonaniu bossa. Tło powinno być ascetyczno-minimalne, w mroczniejszej wersji naszego motywu, ale za to z animacją osiągnięcia ulepszenia przedmiotu, jakby animacja ewolucji w Pokémonach z poświatą dookoła.”
+
+**Ekran wyboru (ascetycznie):** tło prawie czarne (dim 94%), płaskie ciemne karty bez tła-pyłu, narożników i wewnętrznych linii; kamienna ramka (`UI_PALETTE.edge`), barwa rzadkości tylko w 3-pikselowym pasku u góry karty, w napisach (etykieta, podtytuł, stopka, kropki) i w ramce pod myszą / padem; bez tabliczki pod nazwą i płytki wstążki, rozdzielacze to cienkie linie. Nagłówek, legenda i układ bez zmian (krok 218).
+
+**Animacja przemiany (`effects/ItemEvolveSequence.ts`, `REWARD_SCREEN.evolve`):** po wybraniu karty **przemiany** (3. kopia) karty gasną, ekran robi się czarny, a stara ikona (×8) staje się białą sylwetką z jasnobłękitną poświatą (koncentryczne dyski ADD, barwa jak obwódka przemiany w HUD-zie). Sylwetka zmienia się ze starej w nową coraz szybciej (420 → 85 ms, 9 zmian, z tykaniem), potem biały błysk, nowa ikona w barwach (bez iskier, krok 218b), dwa pierścienie rozchodzące się od ikony, napisy „PRZEMIANA”, nowa nazwa i opis efektu. Trwa ok. 4 s; kliknięcie albo klawisz po 0,7 s pomija resztę. „Mniej błysków” zastępuje migotanie i błysk powolnym przenikaniem ikon (1,1 s). Pozostałe karty (nowy przedmiot, rozwój, relikwia) dalej tylko gasną na 0,18 s — animacja jest wyłącznie dla przemiany; na życzenie można dodać lżejszą wersję dla kolejnej kopii.
+
+**Weryfikacja:** `npm run build` zielony; Chromium: karty (`12-…`) i klatki animacji (`13-…`) w `screens/krok214-ekran-nagrody/`, wybór przemiany wywołuje `onPick` z właściwym przedmiotem po animacji, 0 błędów w konsoli; smoke przed wdrożeniem.
+

@@ -132,7 +132,26 @@ export const REWARD_SCREEN = {
     /** Przygaszenie kart do chwili uaktywnienia (jak dawniej — sygnał „jeszcze nie klikaj”). */
     dimmedAlpha: 0.45,
   },
-  /** Po wyborze: wybrana karta zostaje, reszta gaśnie, potem gra rusza. */
+  /**
+   * Animacja przemiany po wybraniu karty przemiany (21.12 → 23.12, prośba właściciela: „jak ewolucja w Pokémonach,
+   * z poświatą dookoła”): ekran gaśnie, ikona staje się białą sylwetką i coraz szybciej zmienia się ze starej w nową,
+   * błysk, odsłonięcie nowej ikony z pierścieniami. Kliknięcie lub klawisz po `introMs` pomija resztę.
+   */
+  evolve: {
+    veilMs: 320,
+    introMs: 700,
+    /** Odstępy kolejnych zmian sylwetki (ms) — coraz krótsze. */
+    flickerMs: [420, 360, 300, 250, 200, 160, 130, 105, 85] as readonly number[],
+    flashMs: 90,
+    flashFadeMs: 480,
+    revealMs: 500,
+    holdMs: 1500,
+    iconScale: 8,
+    halo: 0x9fe8ff,
+    haloRadii: [100, 82, 64, 46] as readonly number[],
+    ringMs: 900,
+  },
+  /** Po wyborze zwykłej karty: wybrana karta zostaje, reszta gaśnie, potem gra rusza. */
   pick: { holdMs: 180, othersAlpha: 0.12 },
   /** Nagłówek: kostna barwa napisu i linia pod nim. */
   heading: { text: '#d8ccb0', rule: 0x6a6458 },
