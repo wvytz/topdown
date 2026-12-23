@@ -136,7 +136,10 @@ export const TOUCH_ARCADE = {
 /** Złoty pierścień wokół celu (krok 227): promień = promień celu + `padding`. */
 export const TOUCH_FOCUS_RING = { color: 0xf0c848, alpha: 0.9, width: 2, padding: 6 } as const;
 
-/** Napisy na przyciskach; przyciski ataku zależą od broni bohatera. */
+/**
+ * Nazwy akcji: podpis pauzy i słowa w podpowiedziach tekstowych (`systems/inputHints.ts`). Same przyciski walki od
+ * kroku 228 pokazują ikony (`TOUCH_ICONS`), nie napisy.
+ */
 export const TOUCH_LABELS = {
   attack: { melee: 'ATAK', sorcery: 'KULA', archery: 'ŁUK' },
   shoot: { melee: 'STRZAŁ', sorcery: 'WYRWA', archery: 'SALWA' },
@@ -144,9 +147,67 @@ export const TOUCH_LABELS = {
   interact: 'E',
   ultimate: { melee: 'SZAŁ', sorcery: 'NOVA', archery: 'TOTEM' },
   pause: 'PAUZA',
-  /** Łucznik z włączonym ostrzałem automatycznym. */
-  attackLocked: 'ŁUK\nAUTO',
 } as const;
+
+/**
+ * Ikony na przyciskach (krok 228, prośba właściciela: „same napisy są słabe”). Arkusz `public/assets/ui/touch_icons.png`
+ * robi `tools/touch_icons.py` — kolejność tutaj i tam musi być ta sama (pilnuje test).
+ */
+export const TOUCH_ICON_SHEET = {
+  url: 'assets/ui/touch_icons.png',
+  /** Bok jednej ikony w arkuszu (px). */
+  cell: 24,
+  order: ['sword', 'orb', 'bow', 'bow-auto', 'bolt', 'rift', 'salvo', 'dash', 'rage', 'nova', 'totem', 'hand'],
+} as const;
+
+export type TouchIconId = (typeof TOUCH_ICON_SHEET.order)[number];
+
+/** Która ikona na którym przycisku; przyciski ataku i ultimate zależą od broni bohatera. */
+export const TOUCH_ICONS = {
+  attack: { melee: 'sword', sorcery: 'orb', archery: 'bow' },
+  shoot: { melee: 'bolt', sorcery: 'rift', archery: 'salvo' },
+  dash: 'dash',
+  interact: 'hand',
+  ultimate: { melee: 'rage', sorcery: 'nova', archery: 'totem' },
+  /** Łucznik z włączonym ostrzałem automatycznym. */
+  attackLocked: 'bow-auto',
+} as const;
+
+/** Barwy guzika w stylu automatu z lat 80: czasza (baza, światło, cień). */
+export interface ArcadeTone {
+  readonly base: string;
+  readonly light: string;
+  readonly dark: string;
+}
+
+/**
+ * Wygląd guzików (krok 228): pikselowa czasza w metalowym pierścieniu. Ataki w barwie klasy, zryw niebieski,
+ * „użyj” szary, ultimate czerwony (ładuje się) i złoty, gdy gotowy.
+ */
+export const TOUCH_ARCADE_STYLE = {
+  tones: {
+    melee: { base: '#b0682a', light: '#e59a44', dark: '#6e3a1a' },
+    sorcery: { base: '#5c309e', light: '#8a55d0', dark: '#371c66' },
+    archery: { base: '#23785a', light: '#3fae84', dark: '#134a36' },
+    dash: { base: '#1f6f9c', light: '#3fa6d0', dark: '#11445f' },
+    use: { base: '#55556c', light: '#80809a', dark: '#353546' },
+    ultimate: { base: '#8c2430', light: '#c23c48', dark: '#54121c' },
+    ready: { base: '#d0941f', light: '#ffd052', dark: '#8a5a12' },
+    /** Gałka ruchu i celowania: czerwona kulka joysticka. */
+    stick: { base: '#b02c34', light: '#e4545a', dark: '#6c151c' },
+  },
+  /** Bok piksela guzika w px CSS (przed skalą sterowania). */
+  pixel: 2,
+  /** Krycie czaszy i pierścienia: walka pod guzikiem (przy ekranie 16:9) zostaje widoczna. */
+  domeAlpha: 0.72,
+  rimAlpha: 0.88,
+  /** Ikona na ładującym się guziku jest przygaszona. */
+  chargingIconAlpha: 0.45,
+  /** Gotowe ultimate mruga co tyle ms. */
+  readyBlinkMs: 420,
+} as const;
+
+export type ArcadeToneId = keyof typeof TOUCH_ARCADE_STYLE.tones;
 
 /** Przyciski ekranu śmierci na dotyku: pod napisem „R — nowa wspinaczka”. */
 export const TOUCH_DEATH_BUTTONS = {

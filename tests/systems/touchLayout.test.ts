@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TOUCH_BUTTONS, TOUCH_BUTTONS_ARCADE, TOUCH_LABELS, TOUCH_STICK, TOUCH_UI_SCALE } from '@/config/touchConfig';
-import { measureLine } from '@/core/pixelFont';
-import { buttonAt, fitLabelUnit, followStickOrigin, placeButton, touchUiScale } from '@/systems/touchLayout';
+import { TOUCH_BUTTONS, TOUCH_BUTTONS_ARCADE, TOUCH_STICK, TOUCH_UI_SCALE } from '@/config/touchConfig';
+import { buttonAt, followStickOrigin, placeButton, touchUiScale } from '@/systems/touchLayout';
 
 describe('placeButton — przycisk od prawego dolnego rogu ekranu', () => {
   it('liczy środek od krawędzi ekranu, nie płótna', () => {
@@ -112,25 +111,6 @@ describe('touchUiScale — sterowanie rośnie z ekranem (krok U12b)', () => {
       const p = placeButton(TOUCH_BUTTONS[a], screen, TOUCH_UI_SCALE.max);
       const q = placeButton(TOUCH_BUTTONS[b], screen, TOUCH_UI_SCALE.max);
       expect(Math.hypot(p.x - q.x, p.y - q.y), `${a} / ${b}`).toBeGreaterThanOrEqual(p.radius + q.radius + 12);
-    }
-  });
-});
-
-describe('fitLabelUnit — napis mieści się w kółku', () => {
-  it('krótki napis dostaje największy rozmiar, długi — mniejszy, nie mniej niż 1', () => {
-    expect(fitLabelUnit([10], 46, 3)).toBe(3);
-    expect(fitLabelUnit([60], 30, 3)).toBe(1);
-    expect(fitLabelUnit([], 30, 3)).toBe(3);
-  });
-
-  it('wszystkie napisy przycisków walki mieszczą się w swoich kółkach (rozmiar ≥ 2 poza najdłuższymi)', () => {
-    const kinds = ['melee', 'sorcery', 'archery'] as const;
-    for (const kind of kinds) {
-      for (const id of ['attack', 'shoot', 'ultimate'] as const) {
-        const label = TOUCH_LABELS[id][kind];
-        const unit = fitLabelUnit(label.split('\n').map((line) => measureLine(line)), TOUCH_BUTTONS[id].radius, id === 'attack' ? 3 : 2);
-        expect(unit, `${id}/${kind}`).toBeGreaterThanOrEqual(2);
-      }
     }
   });
 });
