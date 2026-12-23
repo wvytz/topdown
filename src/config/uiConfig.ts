@@ -74,7 +74,7 @@ export const HUD_LAYOUT = {
   ultimate: { size: 22 },
   /** Złoto i cel pod paskami. */
   goldGap: 6,
-  itemSlot: { size: 24, gap: 3 },
+  itemSlot: { size: 32, gap: 3 },
   /**
    * Ile ms po zmianie celu widać pełną podpowiedź („znajdź komnatę bossa…”), potem zostaje skrót.
    * Krok U7b: 0 — sam skrót („WROGOWIE: 6”, „SCHODY OTWARTE”), bo pełna podpowiedź to „zbędna informacja”.
@@ -103,7 +103,7 @@ export const REWARD_CARD = {
   width: 210,
   height: 312,
   gap: 28,
-  /** Ikona przedmiotu w całkowitej skali (§6c). */
+  /** Ikona przedmiotu 28×28 w całkowitej skali (§6c). */
   iconScale: 3,
 } as const;
 

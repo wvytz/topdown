@@ -156,7 +156,7 @@ export class HudScene extends Phaser.Scene {
     super(SceneKey.Hud);
   }
 
-  /** Zatopiona cysterna (krok 218): HUD czyta stan z innej sceny (podwodnej, potem z powrotem z piętra). */
+  /** Zatopiona cysterna (krok 222): HUD czyta stan z innej sceny (podwodnej, potem z powrotem z piętra). */
   useSource(source: HudSource): void {
     this.source = source;
   }
@@ -208,7 +208,7 @@ export class HudScene extends Phaser.Scene {
     this.partnerPortrait = this.add.image(px - 22, py + 6, '__DEFAULT').setVisible(false);
     this.partnerLabel = uiText(this, px, py - 13, '', { color: '#6ec6ff' });
     this.partnerHpText = uiText(this, px + L.partner.width, py - 13, '', { color: C.text }).setOrigin(1, 0);
-    this.partnerItems = new ItemSlotView(this, { x: px, y: py + L.partner.hpHeight + 10, size: L.partner.itemSize, gap: L.partner.itemGap, iconScale: 0.75, capacity: ALL_ITEMS.length });
+    this.partnerItems = new ItemSlotView(this, { x: px, y: py + L.partner.hpHeight + 10, size: L.partner.itemSize, gap: L.partner.itemGap, iconScale: 0.5, capacity: ALL_ITEMS.length });
 
     // Ekran śmierci na samej górze: jego przyciemnienie przykrywa też resztę HUD (krok 35).
     this.deathScreen = new DeathScreen(this);
@@ -291,7 +291,7 @@ export class HudScene extends Phaser.Scene {
     if (beam) drawBeamGauge(this.bars, BAR_X, this.geo.beamY, L.hp.width, beam, time);
   }
 
-  /** Tlen pod wodą (krok 218): pasek u góry pośrodku (P1), w co-opie drugi, cieńszy pod nim. */
+  /** Tlen pod wodą (krok 222): pasek u góry pośrodku (P1), w co-opie drugi, cieńszy pod nim. */
   private drawOxygen(bars: NonNullable<HudData['oxygen']>): void {
     this.oxygenText.setVisible(bars.length > 0);
     if (bars.length === 0) return;

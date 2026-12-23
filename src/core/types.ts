@@ -40,7 +40,7 @@ export enum SceneKey {
   CoopSelect = 'CoopSelectScene',
   /** Test dasha `?dashtest=1` (krok 210). */
   DashTest = 'DashTestScene',
-  /** Zatopiona cysterna (krok 218): podwodny poziom po porażce w Zalewanej komnacie. */
+  /** Zatopiona cysterna (krok 222): podwodny poziom po porażce w Zalewanej komnacie. */
   Underwater = 'UnderwaterScene',
 }
 
@@ -166,7 +166,7 @@ export interface HudData {
   readonly playerLabel: string;
   /** Co-op (etap C5): panel drugiego gracza; null w grze solo. */
   readonly partner: HudPartnerData | null;
-  /** Zatopiona cysterna (krok 218): paski tlenu P1 (i P2); brak — poza wodą. */
+  /** Zatopiona cysterna (krok 222): paski tlenu P1 (i P2); brak — poza wodą. */
   readonly oxygen?: readonly import('@/core/underwaterTypes').OxygenHud[];
 }
 

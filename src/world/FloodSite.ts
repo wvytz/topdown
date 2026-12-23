@@ -49,7 +49,7 @@ export interface FloodSiteDeps {
   readonly onPlayerHit: (player: Player) => void;
   /** Bohater sterowany przez AI (bot-partner): jego dasha asysta nie dotyczy. */
   readonly isBot: (hero: Player) => boolean;
-  /** Porażka w wodzie (krok 218): ekipa tonie i spada do Zatopionej cysterny (scena piętra zasypia). */
+  /** Porażka w wodzie (krok 222): ekipa tonie i spada do Zatopionej cysterny (scena piętra zasypia). */
   readonly onSink: () => void;
 }
 
@@ -276,7 +276,7 @@ export class FloodSite {
         const named = party.members[event.slot];
         const victim = named && party.living.includes(named) ? named : this.activator && party.living.includes(this.activator) ? this.activator : party.leader;
         this.say(T.lost, FLOOD_VISUAL.colors.fail);
-        // Krok 219 (decyzja właściciela): porażka w wodzie nie zostawia 25 HP — kara to sam spadek do Zatopionej cysterny,
+        // Krok 223 (decyzja właściciela): porażka w wodzie nie zostawia 25 HP — kara to sam spadek do Zatopionej cysterny,
         // a życie bohaterowie tracą dopiero tam (tlen, meduzy).
         effects.floatingText(victim.x, victim.y - 14, T.shock, FLOOD_VISUAL.colors.fail);
         effects.impact(victim.x, victim.y, 16);
@@ -293,7 +293,7 @@ export class FloodSite {
   }
 
   /**
-   * Powrót z Zatopionej cysterny (krok 218): komnata jest już osuszona i otwarta, a bohaterowie wynurzają się w jej
+   * Powrót z Zatopionej cysterny (krok 222): komnata jest już osuszona i otwarta, a bohaterowie wynurzają się w jej
    * środku, w otworze po zalaniu. Zwraca punkt wynurzenia (świat).
    */
   rescue(): Vector2 {
@@ -308,7 +308,7 @@ export class FloodSite {
     return center;
   }
 
-  /** Rząd komnaty wyboru po wynurzeniu (krok 219): pod północnym murem pokoju, tak szeroki, jak pokój pozwala. */
+  /** Rząd komnaty wyboru po wynurzeniu (krok 223): pod północnym murem pokoju, tak szeroki, jak pokój pozwala. */
   vaultRow(): { readonly center: Vector2; readonly maxWidthPx: number } {
     const room = this.deps.room;
     return { center: { x: (room.x + room.width / 2) * TILE_SIZE, y: (room.y + 2) * TILE_SIZE }, maxWidthPx: Math.max(0, room.width * TILE_SIZE - 3 * TILE_SIZE) };

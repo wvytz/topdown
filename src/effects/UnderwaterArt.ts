@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { DecorKind } from '@/systems/UnderwaterDecor';
 
 /**
- * Pikselowe detale dna Zatopionej cysterny (krok 221) rysowane raz z kodu na płótnach (bez plików).
+ * Pikselowe detale dna Zatopionej cysterny (krok 225) rysowane raz z kodu na płótnach (bez plików).
  * Kolory są jaskrawsze, niż wyglądają w grze: turkusowa nakładka sceny je przyciemnia i ochładza.
  */
 

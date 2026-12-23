@@ -4,7 +4,7 @@ import type { Rng } from '@/core/random';
 import type { Vector2 } from '@/core/types';
 
 /**
- * Detale dna Zatopionej cysterny (krok 221, uwaga Wicia: „większa szczegółowość”): zmarszczki piasku, kamyki, koralowce,
+ * Detale dna Zatopionej cysterny (krok 225, uwaga Wicia: „większa szczegółowość”): zmarszczki piasku, kamyki, koralowce,
  * wodorosty, kości, zardzewiałe rury i beczki, muszle i glony na licach murów. Czyste rozmieszczenie z seeda;
  * rysunek (tekstury z kodu) robi `scenes/UnderwaterScene.ts`. Dekoracje nie mają kolizji i omijają drogę do wyrwy.
  */

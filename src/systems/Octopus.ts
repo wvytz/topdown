@@ -1,7 +1,7 @@
 import type { Vector2 } from '@/core/types';
 
 /**
- * Radioaktywna ośmiornica Zatopionej cysterny (krok 221, uwaga Wicia: „macki, co łapią nas i przyciągają do siebie”).
+ * Radioaktywna ośmiornica Zatopionej cysterny (krok 225, uwaga Wicia: „macki, co łapią nas i przyciągają do siebie”).
  * Czysty automat: spoczynek → telegraf (macka celuje, można uciec) → chwyt (ciągnie ku ciału) → odpoczynek.
  * Z chwytu wyrywa dash; zbyt długi chwyt macka sama puszcza; dociągnięty bohater dostaje cios i zostaje odrzucony.
  * Bez krwi: ośmiornica świeci zielenią, a obrażenia to „zmiażdżenie” z odrzutem. Phaser tylko rysuje i przesuwa bohaterów.

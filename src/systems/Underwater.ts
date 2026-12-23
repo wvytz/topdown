@@ -8,7 +8,7 @@ import { planDecor } from '@/systems/UnderwaterDecor';
 import type { DecorConfig, DecorItem } from '@/systems/UnderwaterDecor';
 
 /**
- * Zatopiona cysterna (krok 218): podwodny poziom, do którego spada bohater po porażce w Zalewanej komnacie.
+ * Zatopiona cysterna (krok 222): podwodny poziom, do którego spada bohater po porażce w Zalewanej komnacie.
  * Czysta logika: plan poziomu (bańki powietrza, prądy, meduzy, skrzynie, wyrwa w stropie), tlen i ruch meduz.
  * Phaser (`scenes/UnderwaterScene.ts`) tylko rysuje i przesuwa bohaterów.
  */
@@ -129,9 +129,9 @@ export interface UnderwaterPlan {
   readonly currents: readonly CurrentZone[];
   readonly jellies: readonly Jellyfish[];
   readonly caches: readonly GoldCache[];
-  /** Radioaktywne ośmiornice (krok 221). */
+  /** Radioaktywne ośmiornice (krok 225). */
   readonly octopi: readonly OctopusSpot[];
-  /** Detale dna (krok 221). */
+  /** Detale dna (krok 225). */
   readonly decor: readonly DecorItem[];
   /** Droga najkrótsza od startu do wyrwy (kafle) — do testów i podpowiedzi bąbli. */
   readonly route: readonly TilePoint[];
@@ -282,7 +282,7 @@ export function planUnderwater(source: DungeonFloor, tilePx: number, config: Und
     caches.push({ x: at.x + tilePx, y: at.y, radius: config.caches.radiusPx, gold });
   }
 
-  // Ośmiornice (krok 221): w salach poza startową, nie na lądowisku i nie na samej wyrwie; zawsze co najmniej jedna, jeśli jest gdzie.
+  // Ośmiornice (krok 225): w salach poza startową, nie na lądowisku i nie na samej wyrwie; zawsze co najmniej jedna, jeśli jest gdzie.
   const octopi: OctopusSpot[] = [];
   const oc = config.octopi.placement;
   const farEnough = (room: Room): boolean => {

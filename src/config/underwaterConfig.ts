@@ -1,7 +1,7 @@
 import type { UnderwaterConfig } from '@/systems/Underwater';
 
 /**
- * Zatopiona cysterna (krok 218): liczby podwodnego poziomu, do którego spada bohater po porażce w Zalewanej komnacie.
+ * Zatopiona cysterna (krok 222): liczby podwodnego poziomu, do którego spada bohater po porażce w Zalewanej komnacie.
  * Chód w wodzie ok. 80% normalnego (175–215 → ok. 140–170 px/s), więc 16 s tlenu to ok. 2300–2700 px (70–80 kafli),
  * a bańki stoją co ok. 38 kafli drogi do wyrwy — tlen wystarcza z zapasem na objazd, ale nie na błądzenie.
  */

@@ -104,7 +104,7 @@ interface Bubble {
 }
 
 /**
- * Zatopiona cysterna (krok 218): podwodny poziom, do którego spada ekipa po porażce w Zalewanej komnacie.
+ * Zatopiona cysterna (krok 222): podwodny poziom, do którego spada ekipa po porażce w Zalewanej komnacie.
  * Scena piętra jest tylko uśpiona (`scene.sleep`) — po wynurzeniu wyrwą wraca dokładnie taka, jaką ją zostawiono.
  * Pod wodą nie ma walki (broń zbyt ciężka): zostaje płynięcie i dash. Tlen, prądy, meduzy i skrzynie: `systems/Underwater.ts`.
  */
@@ -235,7 +235,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     });
   }
 
-  /** Detale dna (krok 221): zmarszczki, kamyki, koralowce, wodorosty, rekwizyty i glony na licach murów. */
+  /** Detale dna (krok 225): zmarszczki, kamyki, koralowce, wodorosty, rekwizyty i glony na licach murów. */
   private buildDecor(): void {
     ensureDecorTextures(this, C.decor.variants);
     for (const item of this.plan.decor) {
@@ -361,7 +361,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private updateDiving(time: number, dt: number): void {
     const { plan } = this;
     let surfaced = false;
-    // Ośmiornice (krok 221): telegraf, chwyt i przyciąganie; wynik to dodatkowy „prąd” dla trzymanego bohatera.
+    // Ośmiornice (krok 225): telegraf, chwyt i przyciąganie; wynik to dodatkowy „prąd” dla trzymanego bohatera.
     const pulls = this.players.map(() => ({ x: 0, y: 0 }));
     if (this.brains.length > 0) {
       const octoHeroes = this.players.map((p) => ({ x: p.x, y: p.y, alive: !p.isDead, dashing: p.isDashing(time) }));
@@ -480,7 +480,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private beginLost(time: number): void {
     this.phase = DivePhase.Lost;
     this.phaseAt = time;
-    // Bez zaciemnienia: scena zostaje na ekranie jako tło POLEGŁEŚ (krok 220, uwaga Wicia) — napis pojawia się tu, gdzie się utopiliśmy.
+    // Bez zaciemnienia: scena zostaje na ekranie jako tło POLEGŁEŚ (krok 224, uwaga Wicia) — napis pojawia się tu, gdzie się utopiliśmy.
     diag.note('dive-lost', { floor: this.dive.floorNumber });
     this.time.delayedCall(C.defeat.holdMs, () => this.finish('defeat'));
   }
@@ -595,7 +595,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   }
 
   /**
-   * Radioaktywna ośmiornica (krok 221): zielona poświata, plamy na płaszczu, osiem macek. W spoczynku macki zwijają się
+   * Radioaktywna ośmiornica (krok 225): zielona poświata, plamy na płaszczu, osiem macek. W spoczynku macki zwijają się
    * leniwie; w telegrafie jedna wyciąga się ku ofierze (pulsujący znak ostrzegawczy), w chwycie sięga do bohatera.
    */
   private drawOctopus(g: Phaser.GameObjects.Graphics, brain: OctopusBrain, time: number, near: (x: number, y: number, r: number) => boolean): void {

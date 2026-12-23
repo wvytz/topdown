@@ -3,7 +3,7 @@ import type { ItemId } from '@/core/lootTypes';
 import type { Rng } from '@/core/random';
 
 /**
- * Komnata wyboru (krok 219): rząd piedestałów z różnymi przedmiotami, z których każdy bohater bierze dokładnie jeden
+ * Komnata wyboru (krok 223): rząd piedestałów z różnymi przedmiotami, z których każdy bohater bierze dokładnie jeden
  * (solo — jeden, co-op — po jednym, nikt nie bierze dwóch). Współdzielony składnik: używa go Zatopiona cysterna i
  * biom pułapek. Czysta logika; Phaser (`world/ChoiceVaultSite.ts`) rysuje piedestały i woła `claim`.
  */

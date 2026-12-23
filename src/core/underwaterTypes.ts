@@ -3,7 +3,7 @@ import type { ItemId } from '@/core/lootTypes';
 import type { HudData } from '@/core/types';
 import type { PlayerDevices } from '@/systems/coopDevices';
 
-/** Bohater schodzący pod wodę (krok 218): kto to, co ma przy sobie i ile ma HP. */
+/** Bohater schodzący pod wodę (krok 222): kto to, co ma przy sobie i ile ma HP. */
 export interface DiveHero {
   readonly hero: HeroId;
   readonly items: readonly ItemId[];

@@ -7407,8 +7407,74 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Czeka na ocenę** `#ocena`: czy ikony są rozpoznawalne w HUD (24 px) — najwięcej wątpliwości: Elektryczna strzała, Wampirzy kieł (zostały bliskie dawnym sylwetkom), Fajka Barona. Osobne ikony „na kartę” (większe niż HUD) są możliwe, ale wymagałyby nowego rozmiaru atlasu.
 
+## Krok 218 (laboratorium, gałąź `lab`): ekran nagrody bez „świętowania” — surowo i ponuro `#ocena` `#interfejs`
 
-## Krok 218 (laboratorium, gałąź `lab`): Zatopiona cysterna — podwodny biom po porażce w próbie wody, etap 1 `#zatopiona-cysterna` `#ocena`
+**Skąd:** uwaga właściciela (21.12.2026): „ten ekran wygląda jak z jakiegoś SLOTS — jednorękiego bandyty; my tu nie świętujemy jackpotów, tylko przemy na przód byle przeżyć. Nie chodzi o to, by karty były ciemniejsze; zwiększ szczegółowość spriteów, bo trudno się domyślić, że to pięść albo but.”
+
+**Zrobione (tło i kolory kart zostają jak po kroku 216b — karty nie ciemnieją):**
+- **Usunięte wszystko, co świętuje:** obracające się promienie, kolorowe iskry i cząstki, migoczące gwiazdki wokół kart i przy nagłówku, pulsująca poświata i runiczny pierścień za ikoną, poświata wokół karty pod myszą, wybuch iskier po wyborze, klejnoty i druga ramka na przemianie/relikwii, odbicie `Back.easeOut` przy wejściu.
+- **Nagłówek:** zwykły kostny napis (`#d8ccb0`) i cienka linia z krzyżem pod nim — ten sam język co ekran „POLEGŁEŚ”; bez złotej tabliczki i zawijasów.
+- **Barwy rzadkości stłumione** (matowe złoto, wyblakła zieleń i czerwień, `REWARD_THEMES`), nadal tylko na obwódkach, wstążce, tabliczce nazwy, kropkach i stopce; romby legendy zastąpiły małe kwadraciki.
+- **Ruch:** krótkie wyblaknięcie i podjazd o 14 px (`Quad`), unoszenie karty pod myszą o 3 px, po wyborze reszta kart gaśnie (180 ms); ikony stoją w miejscu.
+- Kod ekranu jest krótszy: z `ui/RewardDecor.ts` zniknęły promienie, gwiazdki, tabliczka nagłówka, zawijasy i dyski poświaty; „Mniej błysków” nie ma już czego wyłączać na tym ekranie.
+
+**Sprite'y:** nowe, bardziej szczegółowe ikony przedmiotów (16×16, rzadkości, relikwie, przemiany) wprowadził osobny krok 217 — ekran nagrody używa ich (przemiana ma ikonę przemiany); iskierki na ikonie przemiany są częścią tego sprite'a (zasada z HUD-u), nie ozdobą ekranu.
+
+**Weryfikacja:** `npm run build` zielony (3536 testów); Chromium, trzy zestawy kart (przemiana + rozwój + relikwia; 2 relikwie + przemiana; baza + efekt + relikwia z nagłówkiem „SPRZĄTACZKA UCIEKŁA!”), kliknięcie wybiera właściwy przedmiot, 0 błędów w konsoli. Zrzuty: `screens/krok214-ekran-nagrody/8-…10-`.
+
+**Krok 218b (uwaga właściciela: iskierki na ikonie przemiany to kasynowy wygląd):** na karcie nagrody ikona przemiany jest teraz rysowana z kopii klatki bez dwóch iskier w rogach, z zostawioną matową błękitną obwódką (`ui/RewardDecor.ts` `ensureCleanIcon`, czysta funkcja `systems/SparkleErase.ts`, barwa iskry i rozmiar narożnika w `EVOLVED_SPARKLE`). Atlas i generator `tools/loot_sprites.py` bez zmian (ikony przerabia osobny krok); HUD i łupy na ziemi dalej mają iskry. Iskry rozpoznawane po barwie wyłącznie w narożnikach, więc zmiana sprite'ów niczego nie psuje. Test `tests/systems/sparkleErase.test.ts`; zrzut `screens/krok214-ekran-nagrody/11-…`.
+
+
+## Krok 219a (laboratorium, gałąź `lab`): ikony przedmiotów 24×24 (numer 219 zajął równolegle ekran nagrody) — czytelne sylwetki i detale `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** ocena właściciela (21.12.2026) po kroku 217: „zwiększ szczegółowość tych spriteów, bo ciężko jest się domyślić, że to akurat pięść albo but”. Ikony 16×16 były za małe na HUD i karty, więc dostały drugą, większą wersję; mała zostaje dla przedmiotów leżących na ziemi (żeby łup nie urósł względem monet i postaci).
+
+**Co powstało:**
+- **Ikony 24×24** (`tools/loot_icons24.py`, nowy plik): wszystkie 12 przedmiotów i 7 relikwii narysowane z kształtów (wielokąty, elipsy, linie wzdłuż osi) z automatycznym cieniowaniem (światło z lewej góry: jasna krawędź u góry i z lewej, cień u dołu i z prawej) i ręcznie dodanymi detalami. Charakterystyczne elementy: **but** z futrzanym mankietem, sznurówkami, klamrą, noskiem, podeszwą z bieżnikiem i obcasem; **pięść** z czterema kostkami, szparami między palcami, kciukiem i stalowym mankietem z nitami; Ognista pięść to ta sama bryła w pomarańczu z płomieniami; **klepsydra** z drewnianą ramą, strumieniem i kopcem piasku; **miecz** z rowkiem, jelcem z gałkami i owiniętą rękojęścią; Szuriken z dwutonowymi ramionami i złotą piastą; Kołczan z piórami strzał, obręczami i pasem; Burzowy pęd jako chmura z piorunem; kieł wygięty, z krwią; relikwie: korona ze szlamem, kokon z pajączkiem, ząb z zielonym śluzem, rozżarzony Pogrzebacz, Fajka Barona z dymem, mop z mokrymi pasmami, pióro bociana.
+- **Atlas:** nowe klatki `icon_<id>` (19) i `icon_<id>_evo` (12 — przemiany, jaśniejsza rampa, błękitna obwódka i dwie iskry; relikwie bez wariantu) w komórce 28×28 (ciało 24 + obrys 1 px + obwódka rzadkości 1 px). Małe klatki `item_*` (20×20) bez zmian, wariant przemiany 20×20 z kroku 217 usunięty (nieużywany). `itemIconName(id, kind, evolved)` w `config/spriteConfig.ts`; `itemIconFrame` (karty, pauza) i HUD używają dużych ikon, przynęta zasadzki (`itemWorldFrame`) — małej.
+- **Rozmiary w interfejsie** (`config/uiConfig.ts`, `rewardScreenConfig.ts`, `pauseConfig.ts`, `deathScreenConfig.ts`): slot HUD 24 → 32 px (ikona 1:1), panel partnera ikona 0,5×, karta nagrody ikona 3× (84 px) w ramce 90 px (wnętrze karty przesunięte o 22 px w dół; cztery wiersze opisu mieszczą się), pauza „Moje przedmioty”: ikona 28 px i wcięcie 34 px, ekran śmierci: slot 30 px (pas za napisem skrócił się o 6 px fade, żeby objął rząd).
+- Iskry ikon przemian na karcie nagrody zamazuje istniejąca kopia czysta (`ensureCleanIcon`, krok 218) — działa bez zmian, bo iskry mają tę samą barwę i leżą w narożnikach.
+
+**Testy:** `tests/assets/loot.test.ts` — rozmiary małych (20×20) i dużych (28×28) ikon, błękitna obwódka przemian i brak wariantu relikwii, obwódki rzadkości dużych ikon, różność i większa liczba pikseli niż w małych; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev): HUD ze wszystkimi 19 ikonami (`?items=...`), karty nagrody (bazowa, efekt, relikwia, przemiana), strona „Moje przedmioty” z 19 pozycjami (cała lista się zmniejsza, jak dawniej przy tylu wpisach), ekran śmierci; zrzuty i arkusze przed/po w `screens/krok218-ikony/`.
+
+**Czeka na ocenę** `#ocena`: czy sylwetki są teraz rozpoznawalne w HUD (32 px) i na kartach; kandydaci do dalszej poprawy: Elektryczna strzała, Wampirzy kieł, Fajka Barona, Mokry mop. Ikony 32×32 są możliwe, ale slot HUD musiałby urosnąć do ok. 40 px.
+
+**Scalenie z ekranem nagrody (23.12, właściciel: „zostajemy przy obecnym ikonie, scalaj i wdrażamy”):** `lab` dostał równolegle animację przemiany (`ItemEvolveSequence`), która woła `itemIconFrame(id, bool)`; po zmianie podpisu na tier 1–3 animacja używa tieru 2 (przed) i 3 (po). `npm run build` zielony.
+
+## Krok 220 (laboratorium, gałąź `lab`): forma przedmiotu rośnie z tierem; nowe serce, miecz i strzała `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** ocena właściciela (21.12.2026, 18:53) po kroku 219: „już jest lepiej; zapomniałem zaproponować, żeby formy przedmiotów ulepszały się z każdym tierem; niebieska otoczka na trzecim jest fajna; serce jest zdeformowane — powinno emanować świętością albo twardością; ten dzyndzel na końcu miecza jest dziwny”.
+
+**Co powstało:**
+- **Trzy formy ikony** (`tools/loot_icons24.py`, `tier_icon(id, tier)`): tier 1 = kopia 1, tier 2 = kopia 2 (dodatkowe detale: złota inkrustacja i rubin w mieczu, złota zbroja i krzyż na sercu, stalowy nosek i ćwieki butów, złote nity rękawic, złote ramy klepsydry, pierścień szurikena, drugi piorun strzały, boczne języki ognia, pięć strzał w kołczanie, oprawa z rubinem na kle, drugi piorun burzy, pływające kryształki lodu), tier 3 = przemiana (największa forma: skrzydlaty jelec, aureola nad sercem z jasnym krzyżem, skrzydełko i kolce w butach, kolce na kostkach, żarząca się klepsydra, ośmioramienny szuriken, kula błyskawic za grotem, żar biało-niebieski w płomieniach, wypełniony kołczan, krwawa tarcza przy kle, trzy pioruny burzy, więcej kryształów) + jaśniejsza rampa, błękitna obwódka i iskry (jak w kroku 219). Relikwie są pojedyncze, więc mają jedną formę.
+- **Serce** przerysowane symetrycznie (dwa płaty i trójkąt, bez wybrzuszenia z prawej strony); tier 2 to „twardość” (złota zbroja), tier 3 — „świętość” (aureola, krzyż).
+- **Miecz** narysowany wierszami po stałej przekątnej: prosty jelec z ukośnie ściętymi końcami (bez kulek), rękojeść z rzemieniem i okrągła głowica na końcu — nie wystaje już poza ikonę.
+- **Elektryczna strzała** przerysowana (45°, stalowy grot z zadziorami, drewniany promień, lotki, błyskawica obok) — dawna była rozrzucona i trudna do odczytania.
+- **Atlas:** `icon_<id>` (kopia 1), nowe `icon_<id>_t2` (12 sztuk) i `icon_<id>_evo` (12) — razem 139 klatek, 320×256. `itemIconName(id, kind, tier)` (`config/spriteConfig.ts`), czysta funkcja `itemIconTier` (`systems/ItemIconTier.ts`, typ `ItemIconTier` w `core/lootTypes.ts`): 1 kopia → 1, 2 → 2, przemiana → 3; relikwia zawsze 1, przedmiot bez przemiany najwyżej 2.
+- **Gdzie widać tier:** HUD i „Moje przedmioty” (`BuildRow.tier`) pokazują formę zależną od liczby kopii; karta nagrody pokazuje formę, jaką przedmiot dostanie po wzięciu karty (kopie = `owned + 1`), a iskry ikony tieru 3 zamazuje `ensureCleanIcon` (też na kartach „po przemianie”).
+
+**Testy:** `tests/systems/itemIconTier.test.ts` (progi tierów, relikwia, przedmiot bez przemiany), `tests/assets/loot.test.ts` (trzy różne formy każdego przedmiotu poza relikwią, błękitna obwódka tieru 3, relikwia jedna), `BuildSummary` z polem `tier`; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev, bez błędów strony): HUD z mieszanką kopii (`?items=heart*2,boots*3,…`), karty nagrody z tierami 1/2/3 i dla przedmiotów z efektem, „Moje przedmioty”; arkusze „tiery” (wcześniej / kopia 1 / 2 / 3) w `screens/krok220-tiery/`.
+
+**Czeka na ocenę** `#ocena`: czy każdy kolejny tier wyraźnie „rośnie” (najmniejsza różnica: Szuriken, Ognista pięść i Lodowy odłamek na tierze 2), i czy serce oraz miecz są już dobre.
+
+**Dopisek (21.12, wieczór): Ognista pięść jako rękawica bokserska** `#ocena`: właściciel (szkic na kartce): klasyczna skórzana rękawica bokserska (zaokrąglony kciuk, szwy, mankiet ze sznurówką), a wokół niej ząbkowany płomień — żółty, pomarańczowy i czerwony — rosnący z tierem. `fire_fist(tier)` w `tools/loot_icons24.py`: 5 języków na kopii 1, 7 na kopii 2, 11 na przemianie (z jasnymi czubkami i błękitną obwódką); ciemny kontur odcina rękawicę od płomieni (litera `z` = kolor obrysu w `BIG_COLORS`). Zrzut przed/po: `screens/krok220-tiery/ognista-piesc-rekawica.png`. `npm run build` zielony (3551 testów).
+
+## Krok 219 (laboratorium, gałąź `lab`): ekran nagrody ascetyczny + animacja przemiany jak ewolucja w Pokémonach `#ocena` `#interfejs`
+
+**Skąd:** ocena właściciela (23.12.2026): „grafika mega na plus; nie podoba mi się tylko ten świecący wybór nagrody po pokonaniu bossa. Tło powinno być ascetyczno-minimalne, w mroczniejszej wersji naszego motywu, ale za to z animacją osiągnięcia ulepszenia przedmiotu, jakby animacja ewolucji w Pokémonach z poświatą dookoła.”
+
+**Ekran wyboru (ascetycznie):** tło prawie czarne (dim 94%), płaskie ciemne karty bez tła-pyłu, narożników i wewnętrznych linii; kamienna ramka (`UI_PALETTE.edge`), barwa rzadkości tylko w 3-pikselowym pasku u góry karty, w napisach (etykieta, podtytuł, stopka, kropki) i w ramce pod myszą / padem; bez tabliczki pod nazwą i płytki wstążki, rozdzielacze to cienkie linie. Nagłówek, legenda i układ bez zmian (krok 218).
+
+**Animacja przemiany (`effects/ItemEvolveSequence.ts`, `REWARD_SCREEN.evolve`):** po wybraniu karty **przemiany** (3. kopia) karty gasną, ekran robi się czarny, a stara ikona (×8) staje się białą sylwetką z jasnobłękitną poświatą (koncentryczne dyski ADD, barwa jak obwódka przemiany w HUD-zie). Sylwetka zmienia się ze starej w nową coraz szybciej (420 → 85 ms, 9 zmian, z tykaniem), potem biały błysk, nowa ikona w barwach (bez iskier, krok 218b), dwa pierścienie rozchodzące się od ikony, napisy „PRZEMIANA”, nowa nazwa i opis efektu. Trwa ok. 4 s; kliknięcie albo klawisz po 0,7 s pomija resztę. „Mniej błysków” zastępuje migotanie i błysk powolnym przenikaniem ikon (1,1 s). Pozostałe karty (nowy przedmiot, rozwój, relikwia) dalej tylko gasną na 0,18 s — animacja jest wyłącznie dla przemiany; na życzenie można dodać lżejszą wersję dla kolejnej kopii.
+
+**Weryfikacja:** `npm run build` zielony; Chromium: karty (`12-…`) i klatki animacji (`13-…`) w `screens/krok214-ekran-nagrody/`, wybór przemiany wywołuje `onPick` z właściwym przedmiotem po animacji, 0 błędów w konsoli; smoke przed wdrożeniem.
+
+
+## Krok 222 (laboratorium, gałąź `lab`): Zatopiona cysterna — podwodny biom po porażce w próbie wody, etap 1 `#zatopiona-cysterna` `#ocena`
 
 **Skąd:** Wicio dał pełną swobodę: po NIEUDANEJ próbie Zalewanej komnaty (wpadnięcie do wody) ekipa trafia do podwodnego biomu; motyw — przetrwać na zalanym piętrze i znaleźć wyrwę w suficie, która prowadzi z powrotem na piętro, **zostawione w takim stanie, w jakim było**. Projekt (1 strona, pytania do Wicia, kolejne etapy): `/mnt/project-files/projekty/podwodny-biom/podwodny-biom.md`.
 
@@ -7431,7 +7497,7 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Czeka na ocenę** `#ocena`: czy tlen 16 s i odstęp baniek jest trafiony, czy bez broni pod wodą to dobry kierunek (pytanie do Wicia w dokumencie), wygląd (kaustyki, kolory), czy kara 25 HP także na dnie ma zostać. Backlog: pauza w cysternie, wrogowie wodni, własny arkusz kafli, dźwięk pod wodą, ciśnienie, wersja dla Aktu II.
 
 
-## Krok 219 (laboratorium, gałąź `lab`): cysterna po uwagach Wicia — kara to sam spadek, komnata wyboru z pięcioma przedmiotami `#zatopiona-cysterna` `#decyzja`
+## Krok 223 (laboratorium, gałąź `lab`): cysterna po uwagach Wicia — kara to sam spadek, komnata wyboru z pięcioma przedmiotami `#zatopiona-cysterna` `#decyzja`
 
 **Skąd:** uwaga właściciela (21.12.2026): „kara za nieudaną próbę będzie spadek na to piętro i dopiero tam niech postacie zaczną tracić życie. A na koniec z obu tych biomów będzie komnata z pięcioma przedmiotami, każdy z graczy bierze jeden”.
 
@@ -7441,7 +7507,7 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 - Testy: `tests/systems/choiceVault.test.ts`; przeglądarka: solo (jeden przedmiot, koniec), z botem (P1 i bot po jednym, drugi raz nie da się wziąć, koniec), 0 błędów. Zrzuty: `screens/krok219-komnata-wyboru/`.
 - **Czeka na ocenę** `#ocena`: czy 5 przedmiotów za samo przetrwanie cysterny to nie za dużo względem budżetu przedmiotów (krok 212), czy HP z cysterny ma w ogóle wracać (teraz tak, bez leczenia).
 
-## Krok 220 (laboratorium, gałąź `lab`): POLEGŁEŚ na tle cysterny `#zatopiona-cysterna` `#ocena`
+## Krok 224 (laboratorium, gałąź `lab`): POLEGŁEŚ na tle cysterny `#zatopiona-cysterna` `#ocena`
 
 **Skąd:** uwaga Wicia (21.12.2026): „jak się topimy, niech napis POLEGŁEŚ pojawia się na biomie, na którym się utopiliśmy, a nie cofa nas do poprzedniego”.
 
@@ -7451,7 +7517,7 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 - Ten sam wzorzec ma biom pułapek (PR #158, `climbFromVault`): scena biomu zamrożona i widoczna, piętro budzone pod spodem.
 - Weryfikacja: `?flooded=1` i ręczne `diveUnderwater()` → zabicie → POLEGŁEŚ na tle cysterny → R → nowa wspinaczka z HUD piętra, 0 błędów.
 
-## Krok 221 (laboratorium, gałąź `lab`): cysterna — radioaktywne ośmiornice i detale dna `#zatopiona-cysterna` `#ocena`
+## Krok 225 (laboratorium, gałąź `lab`): cysterna — radioaktywne ośmiornice i detale dna `#zatopiona-cysterna` `#ocena`
 
 **Skąd:** uwaga Wicia (21.12.2026): „podwodny świat ok, dodaj większą szczegółowość i może jakieś macki czy radioaktywne ośmiornice łapiące nas i próbujące przyciągnąć do siebie”.
 
