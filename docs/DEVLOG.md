@@ -7160,3 +7160,15 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Testy:** `tests/systems/arcadeAttack.test.ts` oraz nowe przypadki w `touchAim`, `touchLayout`, `pauseMenu`, `inputHints`, `TouchState`; `npm run build` zielony (3649 testów przed ostatnią poprawką napisów). **Weryfikacja:** Chromium z emulacją dotyku 915×412: bez dotykania ataku wszyscy trzej bohaterowie zabijają wrogów w pokoju, dotyk obok środka STRZAŁU/ATAKU z drgnięciem nie celuje ręcznie, łucznik w trybie ręcznym włącza ostrzał mimo drgnięcia, obrót zatrzymuje piętro i sceny prób, przełącznik w pauzie działa. Nie sprawdzono na prawdziwym telefonie.
 
 **Czeka na ocenę** `#ocena`: wygoda pod kciukami, czy tryb arcade nie jest za łatwy, czy łucznik (chód ×0,8 przy ostrzale) nie jest za wolny, gdy strzela sam, zasięgi automatycznego ataku. Dalej z planu: czytelność menu i kart (etap 2), porządki co-opu (etap 3).
+
+## Krok 228 (laboratorium, gałąź `lab`): telefon — guziki z ikonami `#sterowanie` `#grafika` `#ocena`
+
+**Skąd (23.12.2026):** właściciel po kroku 227: „jest bomba możesz zaprojektować guziki do wersji mobilnej? same napisy są słabe.” (Krój pisma zmienia osobny wątek.)
+
+**Co powstało:** guziki w stylu automatu z lat 80 — pikselowa czasza z odblaskiem w metalowym pierścieniu, przy wciśnięciu „wpada” o piksel. Na nich ikony 24×24 z generatora `tools/touch_icons.py` (arkusz `public/assets/ui/touch_icons.png`): miecz / kule / łuk, pocisk / Wyrwa / trzy strzały, szewrony zrywu, płomień / gwiazda / totem, dłoń „użyj” (zamiast „E”). Ataki w barwie klasy, zryw niebieski, ultimate czerwony z łukiem ładowania na pierścieniu, gotowy — złoty i mruga. Łucznik z włączonym ostrzałem ma łuk ze strzałką w kółku. Gałka ruchu to teraz czerwona kulka joysticka w metalowym gnieździe. Przycisk „PAUZA” bez zmian (decyzja z kroku 140).
+
+**Technicznie:** `mobile/arcadeSprites.ts` rysuje guziki piksel po pikselu do małych płócien (w pamięci), `TouchOverlay` powiększa je bez wygładzania w pikselach urządzenia; barwy i rozmiar piksela w `TOUCH_ARCADE_STYLE`, przypisanie ikon w `TOUCH_ICONS`. Układ i strefy dotyku bez zmian. Usunięte: napisy na guzikach i `fitLabelUnit`. Nazwy (`TOUCH_LABELS`) zostają w podpowiedziach tekstowych.
+
+**Testy i weryfikacja:** `npm run build` zielony (3650 testów, w tym nowy `tests/config/touchIcons.test.ts`); Chromium z emulacją telefonu 915×412: trzej bohaterowie, brak błędów na stronie. Nie sprawdzono na prawdziwym telefonie.
+
+**Czeka na ocenę** `#ocena`: czy ikony są czytelne pod kciukiem, barwy, wielkość ikony w guziku.

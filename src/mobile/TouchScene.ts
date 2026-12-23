@@ -8,6 +8,7 @@ import {
   TOUCH_BUTTONS_ARCADE,
   TOUCH_DEATH_BUTTONS,
   TOUCH_FEEDBACK,
+  TOUCH_ICONS,
   TOUCH_LABELS,
   TOUCH_SHOT_HOLD_MS,
   TOUCH_STICK,
@@ -466,13 +467,14 @@ export class TouchScene extends Phaser.Scene {
       const active = (id === 'attack' && (touchState.attack || touchState.fireLock)) || (id === 'shoot' && touchState.shoot) || flashing;
       const ready = id === 'ultimate' && this.ultimateReady;
       const progress = id === 'dash' ? this.dashReadiness : id === 'ultimate' ? this.ultimateCharge : undefined;
-      const label =
+      const icon =
         id === 'attack' && touchState.fireLock
-          ? TOUCH_LABELS.attackLocked
+          ? TOUCH_ICONS.attackLocked
           : id === 'attack' || id === 'shoot' || id === 'ultimate'
-            ? TOUCH_LABELS[id][this.kit]
-            : TOUCH_LABELS[id];
-      buttons.push({ ...screen[id], label, state: active ? 'active' : ready ? 'ready' : 'idle', primary: id === (this.arcade ? 'dash' : 'attack'), progress });
+            ? TOUCH_ICONS[id][this.kit]
+            : TOUCH_ICONS[id];
+      const tone = id === 'attack' || id === 'shoot' ? this.kit : id === 'interact' ? 'use' : id;
+      buttons.push({ ...screen[id], icon, tone, state: active ? 'active' : ready ? 'ready' : 'idle', primary: id === (this.arcade ? 'dash' : 'attack'), progress });
     }
     const sticks: OverlayStick[] = [];
     if (this.moveStick) sticks.push({ ...this.moveStick, radius: TOUCH_STICK.radius * this.uiScale() });

@@ -36,15 +36,6 @@ export function touchUiScale(screenHeight: number, config: { readonly referenceH
   return Math.min(config.max, Math.max(config.min, screenHeight / config.referenceHeight));
 }
 
-/** Najwyższy rozmiar piksela fontu (1..`maxUnit`), przy którym napis mieści się w kółku o danym promieniu. */
-export function fitLabelUnit(lineWidthsInFontPixels: readonly number[], radius: number, maxUnit: number): number {
-  const widest = Math.max(0, ...lineWidthsInFontPixels);
-  for (let unit = Math.max(1, Math.floor(maxUnit)); unit > 1; unit--) {
-    if (widest * unit <= radius * 1.9) return unit;
-  }
-  return 1;
-}
-
 /**
  * Przycisk pod kciukiem: strefa dotyku to promień × `hitSlop`; przy nakładających się strefach wygrywa
  * najbliższy środek. Pomijane są przyciski, których `enabled` nie przepuszcza (np. E, gdy nic nie zrobi).
