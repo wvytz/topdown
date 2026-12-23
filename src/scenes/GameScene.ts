@@ -34,7 +34,7 @@ import { TileType } from '@/core/dungeonTypes';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import type { ItemDefinition, ItemId, LootDrop, LootTable } from '@/core/lootTypes';
 import { ItemKind, PickupKind } from '@/core/lootTypes';
-import { itemFrames } from '@/config/spriteConfig';
+import { itemIconName } from '@/config/spriteConfig';
 import { EnemyType } from '@/core/combatTypes';
 import type { Rng } from '@/core/random';
 import { createRng, deriveSeed } from '@/core/random';
@@ -167,6 +167,7 @@ import { RELIC_CONFIG } from '@/config/relicConfig';
 import type { PlayerActions } from '@/entities/Player';
 import { rollLoot } from '@/systems/Loot';
 import { countItems, isItemEvolved, rollRewardChoices } from '@/systems/ItemEvolution';
+import { itemIconTier } from '@/systems/ItemIconTier';
 import { practiceRestart, withBotPracticeItems } from '@/scenes/practiceStart';
 import { usefulItemPool } from '@/systems/ItemUsefulness';
 import type { RewardSceneData } from '@/scenes/RewardScene';
@@ -266,7 +267,7 @@ function hudItems(counts: readonly { readonly id: ItemId; readonly count: number
       name: evolved && evolution ? evolution.name : ITEM_DEFINITIONS[id].name,
       count,
       color: ITEM_DEFINITIONS[id].color,
-      frame: itemFrames(id, ITEM_DEFINITIONS[id].kind, evolved)[0] ?? '',
+      frame: itemIconName(id, ITEM_DEFINITIONS[id].kind, itemIconTier(id, ITEM_DEFINITIONS[id].kind, count, ITEM_EFFECTS.evolution)),
       rare: ITEM_DEFINITIONS[id].kind === ItemKind.Effect,
       relic: ITEM_DEFINITIONS[id].kind === ItemKind.Relic,
       evolved,

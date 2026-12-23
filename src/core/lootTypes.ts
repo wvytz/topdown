@@ -33,6 +33,9 @@ export enum ItemId {
   StorkFeather = 'stork-feather',
 }
 
+/** Forma ikony przedmiotu (krok 220): 1 = pierwsza kopia, 2 = druga (więcej detali), 3 = przemiana. */
+export type ItemIconTier = 1 | 2 | 3;
+
 export enum ItemKind {
   /** Zmienia liczby (HP, obrażenia, cooldowny). */
   Stat = 'stat',

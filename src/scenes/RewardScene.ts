@@ -7,6 +7,7 @@ import { BOSS_REWARD, ITEM_DEFINITIONS, ITEM_EFFECTS } from '@/config/lootConfig
 import { describeRewardCard } from '@/systems/ItemEvolution';
 import { rewardRarity } from '@/systems/RewardRarity';
 import { itemIconFrame } from '@/entities/Pickup';
+import { itemIconTier } from '@/systems/ItemIconTier';
 import { LOOT_ATLAS } from '@/config/spriteConfig';
 import { MenuCommand } from '@/systems/gamepadInput';
 import { bindPadMenu } from '@/input/PadMenuInput';
@@ -277,9 +278,11 @@ export class RewardScene extends Phaser.Scene {
 
     const iconY = top + CARD.iconCenterY;
 
-    const iconFrame = itemIconFrame(itemId, evolution);
+    // Krok 220: ikona pokazuje formę, jaką przedmiot dostanie po wzięciu karty (kopie po wyborze = owned + 1).
+    const iconTier = itemIconTier(itemId, item.kind, owned + 1, ITEM_EFFECTS.evolution);
+    const iconFrame = itemIconFrame(itemId, iconTier);
     // Ikona przemiany bez iskier (kasynowy wygląd) — kopia klatki, atlas bez zmian.
-    const cleanKey = evolution ? ensureCleanIcon(this, LOOT_ATLAS.key, iconFrame) : null;
+    const cleanKey = iconTier === 3 ? ensureCleanIcon(this, LOOT_ATLAS.key, iconFrame) : null;
     const icon = (cleanKey ? this.add.image(0, iconY, cleanKey) : this.add.image(0, iconY, LOOT_ATLAS.key, iconFrame)).setScale(REWARD_CARD.iconScale);
     const keyLabel = uiTextFromStyle(this, left + 18, top + 20, `${index + 1}`, textStyle(13, theme.subtitle)).setOrigin(0.5);
     const footer = uiTextFromStyle(this, 0, footerTop + 5, theme.footerText, textStyle(11, theme.footer)).setOrigin(0.5, 0);
@@ -355,10 +358,10 @@ export class RewardScene extends Phaser.Scene {
     if (info.kind === 'evolution') {
       // Przemiana: karta gaśnie, a ikona przechodzi animację ewolucji (stara → nowa) z poświatą dookoła.
       this.cards.forEach((card) => this.tweens.add({ targets: card.box, alpha: 0, duration: 200 }));
-      const cleanKey = ensureCleanIcon(this, LOOT_ATLAS.key, itemIconFrame(itemId, true));
+      const cleanKey = ensureCleanIcon(this, LOOT_ATLAS.key, itemIconFrame(itemId, 3));
       new ItemEvolveSequence(this, {
-        before: { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, false) },
-        after: cleanKey ? { texture: cleanKey } : { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, true) },
+        before: { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, 2) },
+        after: cleanKey ? { texture: cleanKey } : { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, 3) },
         beforeName: item.name,
         afterName: info.title,
         effect: info.effect,

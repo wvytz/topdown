@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ItemKind } from '@/core/lootTypes';
 import { ITEM_DEFINITIONS, ITEM_POOL } from '@/config/lootConfig';
-import { LOOT_ANIMATIONS, LOOT_ATLAS, LOOT_FRAMES, itemFrames } from '@/config/spriteConfig';
+import { LOOT_ANIMATIONS, LOOT_ATLAS, LOOT_FRAMES, itemFrames, itemIconName } from '@/config/spriteConfig';
 import type { Rgba } from '../helpers/png';
 import { pixel, readPng } from '../helpers/png';
 import { evaluateReadability, floorReference, hex, spriteColors } from '../helpers/readability';
@@ -37,7 +37,7 @@ const framePixels = (name: string): Rgba[] => {
 /** Wszystkie klatki, których używa gra. */
 const USED_FRAMES = [
   ...Object.values(LOOT_FRAMES).flat(),
-  ...ITEM_POOL.flatMap((item) => [...itemFrames(item.id, item.kind), ...itemFrames(item.id, item.kind, true)]),
+  ...ITEM_POOL.flatMap((item) => [...itemFrames(item.id, item.kind), itemIconName(item.id, item.kind), itemIconName(item.id, item.kind, 2), itemIconName(item.id, item.kind, 3)]),
 ];
 
 describe('atlas łupów: zgodność z PNG', () => {
@@ -88,19 +88,48 @@ describe('ikony przedmiotów', () => {
     }
   });
 
-  it('ikony przedmiotów mają komórkę 20×20 (krok 217), a każdy przedmiot poza relikwiami ma statyczną ikonę przemiany z błękitną obwódką', () => {
+  it('małe ikony (świat) mają komórkę 20×20, duże (HUD, karty, pauza; krok 219) 28×28', () => {
     for (const item of ITEM_POOL) {
-      const r = rectOf(itemFrames(item.id, item.kind)[0]!);
-      expect({ w: r.w, h: r.h }, item.id).toEqual({ w: 20, h: 20 });
+      const small = rectOf(itemFrames(item.id, item.kind)[0]!);
+      expect({ w: small.w, h: small.h }, item.id).toEqual({ w: 20, h: 20 });
+      const big = rectOf(itemIconName(item.id, item.kind));
+      expect({ w: big.w, h: big.h }, item.id).toEqual({ w: 28, h: 28 });
+    }
+  });
+
+  it('każdy przedmiot poza relikwiami ma trzy formy: tier 2 i przemianę (błękitna obwódka), relikwie tylko jedną', () => {
+    for (const item of ITEM_POOL) {
+      const base = framePixels(itemIconName(item.id, item.kind)).map(hex).join('');
+      const tier2 = itemIconName(item.id, item.kind, 2);
+      const evolved = itemIconName(item.id, item.kind, 3);
       if (item.kind === ItemKind.Relic) {
-        expect(itemFrames(item.id, item.kind, true), item.id).toEqual(itemFrames(item.id, item.kind));
+        expect(tier2, item.id).toBe(itemIconName(item.id, item.kind));
+        expect(evolved, item.id).toBe(itemIconName(item.id, item.kind));
         continue;
       }
-      const evolved = itemFrames(item.id, item.kind, true);
-      expect(evolved, item.id).toHaveLength(1);
-      expect(atlas.frames, item.id).toHaveProperty(evolved[0]!);
-      expect(hex(spriteColors(image, rectOf(evolved[0]!)).outline), item.id).toBe('#9fe8ff');
-      expect(framePixels(evolved[0]!).map(hex).join(''), item.id).not.toBe(framePixels(itemFrames(item.id, item.kind)[0]!).map(hex).join(''));
+      expect(atlas.frames, item.id).toHaveProperty(tier2);
+      expect(atlas.frames, item.id).toHaveProperty(evolved);
+      expect(hex(spriteColors(image, rectOf(evolved)).outline), item.id).toBe('#9fe8ff');
+      const t2 = framePixels(tier2).map(hex).join('');
+      const t3 = framePixels(evolved).map(hex).join('');
+      expect(new Set([base, t2, t3]).size, item.id).toBe(3);
+    }
+  });
+
+  it('duże ikony mają obwódkę rzadkości jak małe (złota — efekt, karmazynowa — relikwia, ciemny obrys — bazowe)', () => {
+    for (const item of ITEM_POOL) {
+      const { outline } = spriteColors(image, rectOf(itemIconName(item.id, item.kind)));
+      const expected = item.kind === ItemKind.Effect ? '#d4a83a' : item.kind === ItemKind.Relic ? '#c8304a' : '#1b1a22';
+      expect(hex(outline), item.id).toBe(expected);
+    }
+  });
+
+  it('duże ikony są różne i bogatsze od małych (więcej pikseli ciała)', () => {
+    const signatures = ITEM_POOL.map((item) => framePixels(itemIconName(item.id, item.kind)).map(hex).join(''));
+    expect(new Set(signatures).size).toBe(ITEM_POOL.length);
+    for (const item of ITEM_POOL) {
+      const opaque = (name: string) => framePixels(name).filter((p) => p[3] > 0).length;
+      expect(opaque(itemIconName(item.id, item.kind)), item.id).toBeGreaterThan(opaque(itemFrames(item.id, item.kind)[0]!));
     }
   });
 

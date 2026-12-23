@@ -7424,6 +7424,45 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Krok 218b (uwaga właściciela: iskierki na ikonie przemiany to kasynowy wygląd):** na karcie nagrody ikona przemiany jest teraz rysowana z kopii klatki bez dwóch iskier w rogach, z zostawioną matową błękitną obwódką (`ui/RewardDecor.ts` `ensureCleanIcon`, czysta funkcja `systems/SparkleErase.ts`, barwa iskry i rozmiar narożnika w `EVOLVED_SPARKLE`). Atlas i generator `tools/loot_sprites.py` bez zmian (ikony przerabia osobny krok); HUD i łupy na ziemi dalej mają iskry. Iskry rozpoznawane po barwie wyłącznie w narożnikach, więc zmiana sprite'ów niczego nie psuje. Test `tests/systems/sparkleErase.test.ts`; zrzut `screens/krok214-ekran-nagrody/11-…`.
 
+
+## Krok 219a (laboratorium, gałąź `lab`): ikony przedmiotów 24×24 (numer 219 zajął równolegle ekran nagrody) — czytelne sylwetki i detale `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** ocena właściciela (21.12.2026) po kroku 217: „zwiększ szczegółowość tych spriteów, bo ciężko jest się domyślić, że to akurat pięść albo but”. Ikony 16×16 były za małe na HUD i karty, więc dostały drugą, większą wersję; mała zostaje dla przedmiotów leżących na ziemi (żeby łup nie urósł względem monet i postaci).
+
+**Co powstało:**
+- **Ikony 24×24** (`tools/loot_icons24.py`, nowy plik): wszystkie 12 przedmiotów i 7 relikwii narysowane z kształtów (wielokąty, elipsy, linie wzdłuż osi) z automatycznym cieniowaniem (światło z lewej góry: jasna krawędź u góry i z lewej, cień u dołu i z prawej) i ręcznie dodanymi detalami. Charakterystyczne elementy: **but** z futrzanym mankietem, sznurówkami, klamrą, noskiem, podeszwą z bieżnikiem i obcasem; **pięść** z czterema kostkami, szparami między palcami, kciukiem i stalowym mankietem z nitami; Ognista pięść to ta sama bryła w pomarańczu z płomieniami; **klepsydra** z drewnianą ramą, strumieniem i kopcem piasku; **miecz** z rowkiem, jelcem z gałkami i owiniętą rękojęścią; Szuriken z dwutonowymi ramionami i złotą piastą; Kołczan z piórami strzał, obręczami i pasem; Burzowy pęd jako chmura z piorunem; kieł wygięty, z krwią; relikwie: korona ze szlamem, kokon z pajączkiem, ząb z zielonym śluzem, rozżarzony Pogrzebacz, Fajka Barona z dymem, mop z mokrymi pasmami, pióro bociana.
+- **Atlas:** nowe klatki `icon_<id>` (19) i `icon_<id>_evo` (12 — przemiany, jaśniejsza rampa, błękitna obwódka i dwie iskry; relikwie bez wariantu) w komórce 28×28 (ciało 24 + obrys 1 px + obwódka rzadkości 1 px). Małe klatki `item_*` (20×20) bez zmian, wariant przemiany 20×20 z kroku 217 usunięty (nieużywany). `itemIconName(id, kind, evolved)` w `config/spriteConfig.ts`; `itemIconFrame` (karty, pauza) i HUD używają dużych ikon, przynęta zasadzki (`itemWorldFrame`) — małej.
+- **Rozmiary w interfejsie** (`config/uiConfig.ts`, `rewardScreenConfig.ts`, `pauseConfig.ts`, `deathScreenConfig.ts`): slot HUD 24 → 32 px (ikona 1:1), panel partnera ikona 0,5×, karta nagrody ikona 3× (84 px) w ramce 90 px (wnętrze karty przesunięte o 22 px w dół; cztery wiersze opisu mieszczą się), pauza „Moje przedmioty”: ikona 28 px i wcięcie 34 px, ekran śmierci: slot 30 px (pas za napisem skrócił się o 6 px fade, żeby objął rząd).
+- Iskry ikon przemian na karcie nagrody zamazuje istniejąca kopia czysta (`ensureCleanIcon`, krok 218) — działa bez zmian, bo iskry mają tę samą barwę i leżą w narożnikach.
+
+**Testy:** `tests/assets/loot.test.ts` — rozmiary małych (20×20) i dużych (28×28) ikon, błękitna obwódka przemian i brak wariantu relikwii, obwódki rzadkości dużych ikon, różność i większa liczba pikseli niż w małych; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev): HUD ze wszystkimi 19 ikonami (`?items=...`), karty nagrody (bazowa, efekt, relikwia, przemiana), strona „Moje przedmioty” z 19 pozycjami (cała lista się zmniejsza, jak dawniej przy tylu wpisach), ekran śmierci; zrzuty i arkusze przed/po w `screens/krok218-ikony/`.
+
+**Czeka na ocenę** `#ocena`: czy sylwetki są teraz rozpoznawalne w HUD (32 px) i na kartach; kandydaci do dalszej poprawy: Elektryczna strzała, Wampirzy kieł, Fajka Barona, Mokry mop. Ikony 32×32 są możliwe, ale slot HUD musiałby urosnąć do ok. 40 px.
+
+**Scalenie z ekranem nagrody (23.12, właściciel: „zostajemy przy obecnym ikonie, scalaj i wdrażamy”):** `lab` dostał równolegle animację przemiany (`ItemEvolveSequence`), która woła `itemIconFrame(id, bool)`; po zmianie podpisu na tier 1–3 animacja używa tieru 2 (przed) i 3 (po). `npm run build` zielony.
+
+## Krok 220 (laboratorium, gałąź `lab`): forma przedmiotu rośnie z tierem; nowe serce, miecz i strzała `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** ocena właściciela (21.12.2026, 18:53) po kroku 219: „już jest lepiej; zapomniałem zaproponować, żeby formy przedmiotów ulepszały się z każdym tierem; niebieska otoczka na trzecim jest fajna; serce jest zdeformowane — powinno emanować świętością albo twardością; ten dzyndzel na końcu miecza jest dziwny”.
+
+**Co powstało:**
+- **Trzy formy ikony** (`tools/loot_icons24.py`, `tier_icon(id, tier)`): tier 1 = kopia 1, tier 2 = kopia 2 (dodatkowe detale: złota inkrustacja i rubin w mieczu, złota zbroja i krzyż na sercu, stalowy nosek i ćwieki butów, złote nity rękawic, złote ramy klepsydry, pierścień szurikena, drugi piorun strzały, boczne języki ognia, pięć strzał w kołczanie, oprawa z rubinem na kle, drugi piorun burzy, pływające kryształki lodu), tier 3 = przemiana (największa forma: skrzydlaty jelec, aureola nad sercem z jasnym krzyżem, skrzydełko i kolce w butach, kolce na kostkach, żarząca się klepsydra, ośmioramienny szuriken, kula błyskawic za grotem, żar biało-niebieski w płomieniach, wypełniony kołczan, krwawa tarcza przy kle, trzy pioruny burzy, więcej kryształów) + jaśniejsza rampa, błękitna obwódka i iskry (jak w kroku 219). Relikwie są pojedyncze, więc mają jedną formę.
+- **Serce** przerysowane symetrycznie (dwa płaty i trójkąt, bez wybrzuszenia z prawej strony); tier 2 to „twardość” (złota zbroja), tier 3 — „świętość” (aureola, krzyż).
+- **Miecz** narysowany wierszami po stałej przekątnej: prosty jelec z ukośnie ściętymi końcami (bez kulek), rękojeść z rzemieniem i okrągła głowica na końcu — nie wystaje już poza ikonę.
+- **Elektryczna strzała** przerysowana (45°, stalowy grot z zadziorami, drewniany promień, lotki, błyskawica obok) — dawna była rozrzucona i trudna do odczytania.
+- **Atlas:** `icon_<id>` (kopia 1), nowe `icon_<id>_t2` (12 sztuk) i `icon_<id>_evo` (12) — razem 139 klatek, 320×256. `itemIconName(id, kind, tier)` (`config/spriteConfig.ts`), czysta funkcja `itemIconTier` (`systems/ItemIconTier.ts`, typ `ItemIconTier` w `core/lootTypes.ts`): 1 kopia → 1, 2 → 2, przemiana → 3; relikwia zawsze 1, przedmiot bez przemiany najwyżej 2.
+- **Gdzie widać tier:** HUD i „Moje przedmioty” (`BuildRow.tier`) pokazują formę zależną od liczby kopii; karta nagrody pokazuje formę, jaką przedmiot dostanie po wzięciu karty (kopie = `owned + 1`), a iskry ikony tieru 3 zamazuje `ensureCleanIcon` (też na kartach „po przemianie”).
+
+**Testy:** `tests/systems/itemIconTier.test.ts` (progi tierów, relikwia, przedmiot bez przemiany), `tests/assets/loot.test.ts` (trzy różne formy każdego przedmiotu poza relikwią, błękitna obwódka tieru 3, relikwia jedna), `BuildSummary` z polem `tier`; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev, bez błędów strony): HUD z mieszanką kopii (`?items=heart*2,boots*3,…`), karty nagrody z tierami 1/2/3 i dla przedmiotów z efektem, „Moje przedmioty”; arkusze „tiery” (wcześniej / kopia 1 / 2 / 3) w `screens/krok220-tiery/`.
+
+**Czeka na ocenę** `#ocena`: czy każdy kolejny tier wyraźnie „rośnie” (najmniejsza różnica: Szuriken, Ognista pięść i Lodowy odłamek na tierze 2), i czy serce oraz miecz są już dobre.
+
+**Dopisek (21.12, wieczór): Ognista pięść jako rękawica bokserska** `#ocena`: właściciel (szkic na kartce): klasyczna skórzana rękawica bokserska (zaokrąglony kciuk, szwy, mankiet ze sznurówką), a wokół niej ząbkowany płomień — żółty, pomarańczowy i czerwony — rosnący z tierem. `fire_fist(tier)` w `tools/loot_icons24.py`: 5 języków na kopii 1, 7 na kopii 2, 11 na przemianie (z jasnymi czubkami i błękitną obwódką); ciemny kontur odcina rękawicę od płomieni (litera `z` = kolor obrysu w `BIG_COLORS`). Zrzut przed/po: `screens/krok220-tiery/ognista-piesc-rekawica.png`. `npm run build` zielony (3551 testów).
+
 ## Krok 219 (laboratorium, gałąź `lab`): ekran nagrody ascetyczny + animacja przemiany jak ewolucja w Pokémonach `#ocena` `#interfejs`
 
 **Skąd:** ocena właściciela (23.12.2026): „grafika mega na plus; nie podoba mi się tylko ten świecący wybór nagrody po pokonaniu bossa. Tło powinno być ascetyczno-minimalne, w mroczniejszej wersji naszego motywu, ale za to z animacją osiągnięcia ulepszenia przedmiotu, jakby animacja ewolucji w Pokémonach z poświatą dookoła.”

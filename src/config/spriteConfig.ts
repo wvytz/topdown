@@ -2,7 +2,7 @@ import { BossAttackKind, BossId } from '@/core/bossTypes';
 import type { CombatDecalKind } from '@/config/dressingConfig';
 import { EnemyVariant } from '@/core/combatTypes';
 import { HeroId } from '@/core/heroTypes';
-import type { ItemId } from '@/core/lootTypes';
+import type { ItemIconTier, ItemId } from '@/core/lootTypes';
 import { ItemKind } from '@/core/lootTypes';
 
 /** Animacja w arkuszu: kolumny (klatki) w obrębie wiersza kierunku. */
@@ -3012,12 +3012,20 @@ export function lootAnimationKey(name: LootAnimation | `item-${string}`): string
 }
 
 /**
- * Klatki ikony przedmiotu (20×20, krok 217): bazowy — 1 (statyczny), z efektem i relikwia (krok 170) — 4 (iskra).
- * Przemiana (krok 150) ma osobną, statyczną klatkę z błękitną obwódką; relikwie się nie przemieniają.
+ * Klatki małej ikony przedmiotu (świat: łup na ziemi, przynęta zasadzki; 20×20, krok 217): bazowy — 1 (statyczny),
+ * z efektem i relikwia (krok 170) — 4 (iskra).
  */
-export function itemFrames(id: ItemId, kind: ItemKind, evolved = false): readonly string[] {
-  if (evolved && kind !== ItemKind.Relic) return numbered(`item_${id}_evo`, 1);
+export function itemFrames(id: ItemId, kind: ItemKind): readonly string[] {
   return numbered(`item_${id}`, kind === ItemKind.Stat ? 1 : 4);
+}
+
+/**
+ * Duża ikona przedmiotu (28×28, krok 219): HUD, karty nagrody, pauza i ekran śmierci. Krok 220: forma rośnie z tierem —
+ * `icon_<id>` (kopia 1), `icon_<id>_t2` (kopia 2), `icon_<id>_evo` (przemiana, błękitna obwódka); relikwie mają jedną ikonę.
+ */
+export function itemIconName(id: ItemId, kind: ItemKind, tier: ItemIconTier = 1): string {
+  if (kind === ItemKind.Relic || tier <= 1) return `icon_${id}`;
+  return tier === 2 ? `icon_${id}_t2` : `icon_${id}_evo`;
 }
 
 /**
