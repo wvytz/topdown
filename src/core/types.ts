@@ -42,6 +42,8 @@ export enum SceneKey {
   DashTest = 'DashTestScene',
   /** Zatopiona cysterna (krok 222): podwodny poziom po porażce w Zalewanej komnacie. */
   Underwater = 'UnderwaterScene',
+  /** Komnaty Pułapek (krok 226): piętro niżej po zaliczeniu próby zgniatacza. */
+  TrapVault = 'TrapVaultScene',
 }
 
 export enum TextureKey {

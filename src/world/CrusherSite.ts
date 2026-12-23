@@ -59,6 +59,8 @@ export interface CrusherSiteDeps {
   readonly dropLoot: (at: Vector2, drops: readonly LootDrop[]) => void;
   /** Bohater zgnieciony i ranny (efekt trafienia w scenie). */
   readonly onPlayerHit: (player: Player) => void;
+  /** Próba zaliczona (ściany cofnięte, nagroda wypadła): pod bohaterami otwiera się klapa do Komnat Pułapek (krok 226). */
+  readonly onSurvived?: () => void;
 }
 
 /**
@@ -277,5 +279,17 @@ export class CrusherSite {
     this.deps.effects.impact(this.altarAt.x, this.altarAt.y, 18);
     sound.play(SoundCue.Shrine, this.altarAt);
     diag.note('crusher-survived', { floor: floorNumber });
+    this.deps.onSurvived?.();
+  }
+
+  /** Rząd komnaty wyboru po powrocie z Komnat Pułapek (krok 226): pod północnym murem pokoju, tak szeroki, jak pokój pozwala. */
+  vaultRow(): { readonly center: Vector2; readonly maxWidthPx: number } {
+    const room = this.deps.room;
+    return { center: { x: (room.x + room.width / 2) * TILE_SIZE, y: (room.y + 1.5) * TILE_SIZE }, maxWidthPx: Math.max(0, room.width * TILE_SIZE - TILE_SIZE) };
+  }
+
+  /** Miejsce wynurzenia z Komnat Pułapek (krok 226): tuż pod ołtarzem, obok nagrody. */
+  surfacePoint(): Vector2 {
+    return { x: this.altarAt.x, y: this.altarAt.y + 34 };
   }
 }

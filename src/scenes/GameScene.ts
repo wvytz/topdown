@@ -188,6 +188,10 @@ import { FLOOR_MODIFIER_CONFIG, FLOOR_MODIFIER_POOL } from '@/config/floorModifi
 import { ChoiceVaultSite } from '@/world/ChoiceVaultSite';
 import { UNDERWATER_CONFIG } from '@/config/underwaterConfig';
 import type { DiveResult, DiveSceneData } from '@/core/underwaterTypes';
+import { TRAP_VAULT_CONFIG } from '@/config/trapVaultConfig';
+import type { VaultResult, VaultSceneData } from '@/core/trapVaultTypes';
+import { TrapdoorDropView } from '@/effects/TrapdoorDropView';
+import { screenFx } from '@/effects/ScreenFx';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import { drawBurstRing } from '@/effects/EvolutionEffects';
 import { HeroCombat, heroLoadout } from '@/combat/HeroCombat';
@@ -693,6 +697,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.setupAudio();
     // `?flooded=1` (krok 222): test Zatopionej cysterny bez próby wody.
     if (parseStartOverrides(window.location.search).flooded && !this.bossRush) this.time.delayedCall(900, () => this.diveUnderwater());
+    // `?trapvault=1` (krok 226): od razu klapa i Komnaty Pułapek, bez próby zgniatacza.
+    if (parseStartOverrides(window.location.search).trapvault && !this.bossRush) this.time.delayedCall(900, () => this.beginTrapDrop());
     // Autozapis „Kontynuuj” (krok 91): stan z wejścia na piętro; po śmierci znika.
     // Arena bossów to od razu walka (krok 121) — stary autozapis z poprzedniej areny też znika.
     if (this.checkpoint) {
@@ -1515,6 +1521,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
       config: CRUSHER_CONFIG,
       axis: this.trialKind === DeadlyTrialKind.CrusherVertical ? 'y' : 'x',
       rng: createRng(deriveSeed(this.dungeon.seed, CRUSHER_SEED_SALT)),
+      // Krok 226: po zaliczeniu próby ściany pod ekipą otwiera się klapa do Komnat Pułapek.
+      onSurvived: () => this.beginTrapDrop(),
     });
   }
 
@@ -2394,13 +2402,103 @@ export class GameScene extends Phaser.Scene implements HudSource {
   }
 
   /**
+   * Komnaty Pułapek (krok 226): po zaliczeniu zgniatacza pod ekipą pęka posadzka i otwiera się klapa. Jak przy cysternie
+   * ta scena zasypia (stan piętra zostaje, czas gry wycinany po powrocie), a scena `TrapVaultScene` oddaje wynik w `climbFromVault`.
+   */
+  private beginTrapDrop(): void {
+    if (this.diving || this.isTransitioning || this.deathHandled || !TRAP_VAULT_CONFIG.enabled) return;
+    this.diving = true;
+    this.time.delayedCall(TRAP_VAULT_CONFIG.dropDelayMs, () => {
+      if (this.isTransitioning || this.deathHandled) {
+        this.diving = false;
+        return;
+      }
+      const hatch = new TrapdoorDropView(this, () => this.party.living.map((hero) => ({ x: hero.x, y: hero.y + 4 })));
+      sound.play(SoundCue.AmbRumble, this.player);
+      screenFx.shake(this.cameras.main, 650, 0.004, { force: true });
+      hatch.play(
+        () => {
+          sound.play(SoundCue.GatesSlam, this.player);
+          screenFx.shake(this.cameras.main, 420, 0.008, { force: true });
+          this.showToast('KLAPA!');
+        },
+        () => {
+          hatch.destroy();
+          this.dropToTrapVault();
+        },
+      );
+    });
+  }
+
+  private dropToTrapVault(): void {
+    const cam = this.cameras.main;
+    cam.fadeOut(350, 10, 5, 0);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      const clock = this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined;
+      this.diveMark = clock?.mark() ?? 0;
+      const living = this.party.members;
+      const data: VaultSceneData = {
+        runSeed: this.runSeed,
+        floorNumber: this.floorNumber,
+        heroes: living.map((hero) => ({ hero: this.heroIdOf(hero), items: this.itemsOf(hero), hp: Math.max(1, hero.health.value) })),
+        devices: this.coop ? this.coop.devices : null,
+        botPartner: this.botPartner,
+        baseHud: () => this.getHudData(),
+        onClimb: (result) => this.climbFromVault(result),
+      };
+      diag.note('vault-from-floor', { floor: this.floorNumber, heroes: living.length });
+      this.scene.sleep();
+      this.scene.launch(SceneKey.TrapVault, data);
+    });
+  }
+
+  /** Powrót drabiną: piętro budzi się dokładnie takie, jakie zostawiono; zmieniają się tylko HP, złoto i miejsce ekipy (przy ołtarzu). */
+  private climbFromVault(result: VaultResult): void {
+    if (!this.diving) return;
+    // Porażka w komnatach (decyzja właściciela 21.12): POLEGŁEŚ ma się pokazać na tle biomu, a nie na piętrze —
+    // scena komnat zostaje zamrożona i widoczna, piętro budzi się ukryte tylko po to, by poprowadzić ekran śmierci.
+    const lost = result.outcome === 'defeat';
+    if (!lost) this.scene.stop(SceneKey.TrapVault);
+    (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
+    this.scene.wake();
+    if (lost) {
+      this.scene.setVisible(false, SceneKey.Game);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.stop(SceneKey.TrapVault));
+    }
+    (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
+    this.input.keyboard?.resetKeys();
+    this.diving = false;
+    const now = this.time.now;
+    const cam = this.cameras.main;
+    cam.resetFX();
+    if (!lost) cam.fadeIn(600, 10, 5, 0);
+    // HP z komnat (pułapki ranią, leczenia tam nie ma); poległy w komnatach wraca jako powalony.
+    this.party.members.forEach((hero, i) => {
+      const hp = result.hp[i];
+      if (hp === undefined) return;
+      const lost = hero.health.value - hp;
+      if (lost > 0 || hp <= 0) hero.applyTrialPenalty(Math.max(lost, hp <= 0 ? hero.health.value : 0), now);
+      hero.setVelocity(0, 0);
+    });
+    this.run.addGold(result.gold);
+    const at = this.crusher?.surfacePoint() ?? DungeonView.tileToWorldCenter(this.dungeon.playerSpawn);
+    this.party.members.forEach((hero, i) => (hero.body as Phaser.Physics.Arcade.Body).reset(at.x + (i === 0 ? -14 : 14), at.y));
+    this.leashFrom = null;
+    if (!lost) sound.play(SoundCue.Elevator, at);
+    // Komnata wyboru z pięcioma przedmiotami (decyzja właściciela 21.12): każdy bohater bierze jeden, rząd pod północnym murem pokoju ołtarza.
+    if (result.outcome === 'climbed') this.openChoiceVault();
+    diag.note('vault-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
+    if (result.outcome === 'defeat' && !this.party.isDown) this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
+  }
+
+  /**
    * Komnata wyboru (krok 223, decyzja właściciela): po wynurzeniu z cysterny pięć przedmiotów, każdy bohater bierze jeden.
    * Pula to suma przydatnych obu bohaterom; rząd stoi pod północnym murem osuszonej komnaty.
    */
   private openChoiceVault(): void {
     const seen = new Map<ItemId, ItemDefinition>();
     for (const hero of this.party.members) for (const def of this.usefulPoolFor(hero)) seen.set(def.id, def);
-    const row = this.flood?.vaultRow() ?? { center: { x: DungeonView.tileToWorldCenter(this.dungeon.playerSpawn).x, y: DungeonView.tileToWorldCenter(this.dungeon.playerSpawn).y - 72 }, maxWidthPx: 200 };
+    const row = this.flood?.vaultRow() ?? this.crusher?.vaultRow() ?? { center: { x: DungeonView.tileToWorldCenter(this.dungeon.playerSpawn).x, y: DungeonView.tileToWorldCenter(this.dungeon.playerSpawn).y - 72 }, maxWidthPx: 200 };
     this.vault = new ChoiceVaultSite({
       scene: this,
       center: row.center,
