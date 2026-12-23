@@ -3,6 +3,8 @@ import { UiText, uiTextFromStyle } from '@/ui/UiText';
 import Phaser from 'phaser';
 import type { ItemId } from '@/core/lootTypes';
 import { SceneKey } from '@/core/types';
+import { INPUT_HINTS } from '@/config/inputHintConfig';
+import { lastDevice } from '@/input/lastDevice';
 import { BOSS_REWARD, ITEM_DEFINITIONS, ITEM_EFFECTS } from '@/config/lootConfig';
 import { describeRewardCard } from '@/systems/ItemEvolution';
 import { rewardRarity } from '@/systems/RewardRarity';
@@ -155,7 +157,7 @@ export class RewardScene extends Phaser.Scene {
 
   private arm(): void {
     this.armed = true;
-    this.hintText.setText('Wybierz nagrodę — kliknij kartę albo naciśnij 1–3 (pad: ← → i A)').setColor('#c8c8d8');
+    this.hintText.setText(INPUT_HINTS.reward[lastDevice.current]).setColor('#c8c8d8');
     for (const card of this.cards) {
       this.tweens.add({ targets: card.box, alpha: 1, duration: 200, ease: 'Quad.easeOut' });
     }

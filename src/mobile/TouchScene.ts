@@ -5,6 +5,7 @@ import { DEATH_TIMING } from '@/config/deathScreenConfig';
 import {
   TOUCH_ARCHER_FIRE_LOCK,
   TOUCH_BUTTONS,
+  TOUCH_BUTTONS_ARCADE,
   TOUCH_DEATH_BUTTONS,
   TOUCH_FEEDBACK,
   TOUCH_LABELS,
@@ -12,10 +13,13 @@ import {
   TOUCH_STICK,
   TOUCH_TAP_MAX_MS,
   TOUCH_UI_SCALE,
+  type TouchButtonSpec,
 } from '@/config/touchConfig';
+import { attackMode } from '@/input/attackMode';
 import type { GameScene } from '@/scenes/GameScene';
+import type { HudData } from '@/core/types';
 import { MenuCommand } from '@/systems/gamepadInput';
-import { stickState, stickToMovement } from '@/systems/touchAim';
+import { dragDirection, stickState, stickToMovement } from '@/systems/touchAim';
 import { buttonAt, followStickOrigin, placeButton, touchUiScale, type ScreenButton } from '@/systems/touchLayout';
 import { touchState } from '@/mobile/TouchState';
 import { TouchOverlay, type OverlayButton, type OverlayStick } from '@/mobile/TouchOverlay';
@@ -23,8 +27,12 @@ import { TouchOverlay, type OverlayButton, type OverlayStick } from '@/mobile/To
 export const TOUCH_SCENE_KEY = 'TouchScene';
 
 type ButtonId = 'attack' | 'shoot' | 'dash' | 'interact' | 'ultimate';
-/** Przyciski ataku działają jak gałki zakotwiczone w środku przycisku. */
+/** Przyciski ataku działają jak gałki zakotwiczone w miejscu dotknięcia. */
 type StickButton = 'attack' | 'shoot';
+/** Co teraz trwa: piętro (pełne sterowanie) albo scena próby pod nim (sam ruch i zryw). */
+type Playing = { readonly kind: 'floor'; readonly game: GameScene } | { readonly kind: 'trial'; readonly key: string };
+/** Sceny prób uruchamiane nad uśpionym piętrem (laboratorium): bez nich telefon zostawał bez sterowania. */
+const TRIAL_SCENES = [SceneKey.Underwater, SceneKey.TrapVault] as const;
 
 /** Palec na ekranie: identyfikator dotyku i pozycja w pikselach CSS strony (krok 141; wcześniej płótna). */
 interface TouchPoint {
@@ -59,6 +67,8 @@ const STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
   strokeThickness: 3,
 };
 const BUTTONS: readonly ButtonId[] = ['attack', 'shoot', 'dash', 'interact', 'ultimate'];
+/** Tryb arcade (krok 227): atak leci sam, więc przycisku ataku nie ma. */
+const ARCADE_BUTTONS: readonly ButtonId[] = ['shoot', 'dash', 'interact', 'ultimate'];
 
 /**
  * Sterowanie dotykowe wersji mobilnej (krok 96; przeniesione z gałęzi testowej, kroki „49–49d”).
@@ -66,6 +76,8 @@ const BUTTONS: readonly ButtonId[] = ['attack', 'shoot', 'dash', 'interact', 'ul
  * duże kółko ataku podstawowego (LPM), nad nim i w prawo atak PPM (strzał / promień / salwa), po lewej zryw,
  * nad zrywem E (tylko gdy coś zrobi); pauza pod minimapą. Duże kółko atakuje od razu przy dotknięciu i celuje
  * samo, przeciągnięcie przejmuje cel; PPM: przeciągnij — celujesz, stuknij — celuje samo.
+ * Krok 227, tryb arcade (domyślny): atak podstawowy leci sam, duże kółko pod kciukiem to ZRYW. Gałki ataku
+ * liczą przeciągnięcie od miejsca dotknięcia, obrót do pionu pauzuje grę, sceny prób mają ruch i zryw.
  * Krok 141 (tester: „ciężkie i niewygodne”): gałka i przyciski walki w pikselach CSS ekranu, przy jego
  * krawędziach — na szerokim telefonie w czarnych pasach obok płótna; rysuje je `TouchOverlay`.
  * Scena nad grą i HUD-em: tylko zapisuje `touchState`; pauza i przyciski ekranu śmierci (zamiast R / C / M)
@@ -103,6 +115,12 @@ export class TouchScene extends Phaser.Scene {
   private deathButtons: DeathButton[] = [];
   /** Od kiedy ekran śmierci czeka na gracza — przyciski wchodzą razem z napisem, nie pod kciukiem z walki. */
   private deathSince: number | null = null;
+  /** Tryb arcade (atak sam) — czytany co klatkę, zmienia się w pauzie. */
+  private arcade = true;
+  /** Telefon w pionie — wtedy gra stoi. */
+  private readonly portrait = window.matchMedia('(orientation: portrait)');
+  /** Scena próby zatrzymana obrotem do pionu (piętro pauzuje się zwykłym menu). */
+  private rotatePaused: string | null = null;
 
   constructor() {
     // Działa od startu gry: pierwszy dotyk (np. na ekranie startowym) włącza sterowanie dotykowe.
@@ -170,26 +188,32 @@ export class TouchScene extends Phaser.Scene {
     this.buzz(vibrate);
   }
 
+  /** Przyciski widoczne w bieżącym trybie sterowania. */
+  private buttonIds(): readonly ButtonId[] {
+    return this.arcade ? ARCADE_BUTTONS : BUTTONS;
+  }
+
   /** Przyciski walki na ekranie bieżącego rozmiaru, liczone od krawędzi bezpiecznego obszaru. */
-  private screenButtons(): Record<ButtonId, ScreenButton> {
+  private screenButtons(): Partial<Record<ButtonId, ScreenButton>> {
     const { width, height } = this.overlay.screen;
     const safe = this.overlay.safeArea;
     const screen = { width: width - safe.right, height: height - safe.bottom };
     const k = this.uiScale();
-    return {
-      attack: placeButton(TOUCH_BUTTONS.attack, screen, k),
-      shoot: placeButton(TOUCH_BUTTONS.shoot, screen, k),
-      dash: placeButton(TOUCH_BUTTONS.dash, screen, k),
-      interact: placeButton(TOUCH_BUTTONS.interact, screen, k),
-      ultimate: placeButton(TOUCH_BUTTONS.ultimate, screen, k),
-    };
+    const layout: Partial<Record<ButtonId, TouchButtonSpec>> = this.arcade ? TOUCH_BUTTONS_ARCADE : TOUCH_BUTTONS;
+    return Object.fromEntries(this.buttonIds().map((id) => [id, placeButton(layout[id]!, screen, k)])) as Partial<Record<ButtonId, ScreenButton>>;
   }
 
   override update(): void {
     this.scene.bringToTop();
     this.overlay.fit(this.page.clientWidth, this.page.clientHeight);
-    const game = this.playingScene();
-    if (!game) {
+    this.arcade = attackMode.auto;
+    let playing = this.playingScene();
+    if (this.portrait.matches) playing = this.holdForRotate(playing);
+    else if (this.rotatePaused !== null) {
+      this.scene.resume(this.rotatePaused);
+      this.rotatePaused = null;
+    }
+    if (!playing) {
       this.releaseAll();
     } else {
       // Przytrzymanie PPM bez przeciągania: po chwili strzał z celowaniem samym.
@@ -197,12 +221,31 @@ export class TouchScene extends Phaser.Scene {
       if (this.sticks.shoot && !touchState.shoot && now - this.sticks.shoot.downAt >= TOUCH_SHOT_HOLD_MS) touchState.shoot = true;
     }
     this.layoutDeathButtons();
-    this.draw(game !== null);
+    this.draw(playing);
   }
 
-  /** Scena gry, gdy trwa i przyjmuje sterowanie: nie pauza, nie nagroda, nie ekran śmierci. */
-  private playingScene(): GameScene | null {
-    if (!touchState.engaged || !this.scene.isActive(SceneKey.Game)) return null;
+  /** Obrót do pionu (krok 227): napis „Obróć telefon” zasłania grę, więc gra staje (piętro — pauza, próba — zatrzymanie). */
+  private holdForRotate(playing: Playing | null): null {
+    if (playing?.kind === 'floor') playing.game.requestPause();
+    else if (playing?.kind === 'trial') {
+      this.scene.pause(playing.key);
+      this.rotatePaused = playing.key;
+    }
+    return null;
+  }
+
+  /** Piętro albo scena próby, gdy trwa i przyjmuje sterowanie: nie pauza, nie nagroda, nie ekran śmierci. */
+  private playingScene(): Playing | null {
+    if (!touchState.engaged) return null;
+    for (const key of TRIAL_SCENES) {
+      if (!this.scene.isActive(key)) continue;
+      const hud = (this.scene.get(key) as unknown as { getHudData(): HudData }).getHudData();
+      if (hud.isPlayerDead || hud.death) return null;
+      this.canInteract = false;
+      this.dashReadiness = hud.dashReadiness;
+      return { kind: 'trial', key };
+    }
+    if (!this.scene.isActive(SceneKey.Game)) return null;
     const game = this.scene.get(SceneKey.Game) as GameScene;
     const hud = game.getHudData();
     if (hud.isPlayerDead || hud.death) return null;
@@ -214,7 +257,7 @@ export class TouchScene extends Phaser.Scene {
     // Pasek mocy właśnie się napełnił: krótka wibracja zamiast wpatrywania się w przycisk.
     if (ready && !this.ultimateReady) this.buzz(TOUCH_FEEDBACK.vibrate.ultimateReady);
     this.ultimateReady = ready;
-    return game;
+    return { kind: 'floor', game };
   }
 
   private onDown(pointer: TouchPoint): void {
@@ -226,13 +269,17 @@ export class TouchScene extends Phaser.Scene {
       deathButton.action();
       return;
     }
-    if (!this.playingScene()) return;
+    const playing = this.playingScene();
+    if (!playing) return;
 
-    if (this.onPauseButton(onCanvas)) {
+    if (playing.kind === 'floor' && this.onPauseButton(onCanvas)) {
       this.pausePointer = pointer.id;
       return;
     }
-    const button = buttonAt(this.screenButtons(), pointer, TOUCH_BUTTONS.hitSlop, (id) => id !== 'interact' || this.canInteract);
+    const buttons = this.screenButtons() as Record<ButtonId, ScreenButton>;
+    const button = buttonAt(buttons, pointer, TOUCH_BUTTONS.hitSlop, (id) =>
+      playing.kind === 'trial' ? id === 'dash' : id !== 'interact' || this.canInteract,
+    );
     if (button === 'dash') {
       touchState.queueDash();
       if (this.dashReadiness >= 1) this.flash('dash', TOUCH_FEEDBACK.vibrate.dash);
@@ -244,9 +291,8 @@ export class TouchScene extends Phaser.Scene {
       if (this.ultimateReady) this.flash('ultimate', TOUCH_FEEDBACK.vibrate.ultimate);
     } else if (button === 'attack' || button === 'shoot') {
       if (this.sticks[button]) return;
-      // Środek gałki w środku przycisku: kierunek to strona, w którą kciuk zjedzie z przycisku.
-      const c = this.screenButtons()[button];
-      this.sticks[button] = { pointerId: pointer.id, originX: c.x, originY: c.y, knobX: c.x, knobY: c.y, downAt: performance.now() };
+      // Krok 227: środek gałki w miejscu dotknięcia — kierunek to strona, w którą kciuk przeciągnie.
+      this.sticks[button] = { pointerId: pointer.id, originX: pointer.x, originY: pointer.y, knobX: pointer.x, knobY: pointer.y, downAt: performance.now() };
       if (button === 'attack') {
         // Krok 141 (gra zręcznościowa): cios od razu przy dotknięciu, z celowaniem samym w najbliższego wroga;
         // przeciągnięcie przejmuje cel. Kolejka — żeby stuknięcie krótsze od klatki też dało cios.
@@ -258,7 +304,7 @@ export class TouchScene extends Phaser.Scene {
         touchState.shoot = false;
         touchState.shotAim = null;
       }
-    } else if (pointer.x < this.scale.width * TOUCH_STICK.moveZoneWidth && !this.moveStick) {
+    } else if (pointer.x < this.overlay.screen.width * TOUCH_STICK.moveZoneWidth && !this.moveStick) {
       this.moveStick = { pointerId: pointer.id, originX: pointer.x, originY: pointer.y, knobX: pointer.x, knobY: pointer.y, downAt: performance.now() };
     }
   }
@@ -271,26 +317,29 @@ export class TouchScene extends Phaser.Scene {
       this.moveStick.originY = origin.y;
       touchState.move = stickToMovement(this.updateStick(this.moveStick, pointer, TOUCH_STICK.radius * this.uiScale()));
     } else if (this.sticks.attack?.pointerId === pointer.id) {
-      const stick = this.updateStick(this.sticks.attack, pointer, TOUCH_STICK.aimRadius * this.uiScale());
-      touchState.aim = stick.strength > 0 ? stick.direction : null;
-      if (touchState.aim) {
-        touchState.attack = true;
-        this.sticks.attack.dragged = true;
-      }
+      touchState.aim = this.drag(this.sticks.attack, pointer);
+      if (touchState.aim) touchState.attack = true;
     } else if (this.sticks.shoot?.pointerId === pointer.id) {
-      const stick = this.updateStick(this.sticks.shoot, pointer, TOUCH_STICK.aimRadius * this.uiScale());
-      touchState.shotAim = stick.strength > 0 ? stick.direction : null;
+      touchState.shotAim = this.drag(this.sticks.shoot, pointer);
       if (touchState.shotAim) touchState.shoot = true;
     }
+  }
+
+  /** Przeciągnięcie przycisku ataku: rysuje gałkę i podaje kierunek dopiero za progiem (drgnięcie to nie celowanie). */
+  private drag(stick: Stick, pointer: TouchPoint): { x: number; y: number } | null {
+    this.updateStick(stick, pointer, TOUCH_STICK.aimRadius * this.uiScale());
+    const direction = dragDirection(pointer.x - stick.originX, pointer.y - stick.originY, TOUCH_STICK.dragThreshold * this.uiScale());
+    if (direction) stick.dragged = true;
+    return direction;
   }
 
   private onUp(pointer: TouchPoint): void {
     if (this.pausePointer === pointer.id) {
       this.pausePointer = null;
-      const game = this.playingScene();
-      if (game && this.onPauseButton(this.toCanvas(pointer))) {
+      const playing = this.playingScene();
+      if (playing?.kind === 'floor' && this.onPauseButton(this.toCanvas(pointer))) {
         this.releaseAll();
-        game.requestPause();
+        playing.game.requestPause();
       }
     }
     if (this.moveStick?.pointerId === pointer.id) {
@@ -310,7 +359,10 @@ export class TouchScene extends Phaser.Scene {
     const shoot = this.sticks.shoot;
     if (shoot?.pointerId === pointer.id) {
       // Krótkie stuknięcie bez przeciągnięcia (jak w Brawl Stars): jeden strzał w najbliższego wroga.
-      if (!touchState.shoot && performance.now() - shoot.downAt <= TOUCH_TAP_MAX_MS) touchState.queueShot();
+      // Szybkie machnięcie (krok 227): strzał w jego stronę, nawet gdy gra nie zdążyła go odczytać.
+      const quick = performance.now() - shoot.downAt <= TOUCH_TAP_MAX_MS;
+      if (quick && !shoot.dragged && !touchState.shoot) touchState.queueShot();
+      else if (quick && touchState.shotAim) touchState.queueShot(touchState.shotAim);
       this.sticks.shoot = null;
       touchState.shoot = false;
       touchState.shotAim = null;
@@ -391,24 +443,25 @@ export class TouchScene extends Phaser.Scene {
     return Math.abs(pointer.x - button.x) <= width / 2 && Math.abs(pointer.y - y) <= height / 2;
   }
 
-  private draw(playing: boolean): void {
+  private draw(playing: Playing | null): void {
     const g = this.gfx.clear();
     for (const button of this.deathButtons) {
       const { y, width, height } = TOUCH_DEATH_BUTTONS;
       g.fillStyle(0x1a1a24, 0.85).fillRect(button.x - width / 2, y - height / 2, width, height);
       g.lineStyle(2, 0xf1e2a9, 0.9).strokeRect(button.x - width / 2, y - height / 2, width, height);
     }
-    this.pauseLabel.setVisible(playing);
+    this.pauseLabel.setVisible(playing?.kind === 'floor');
     if (!playing) {
       this.overlay.draw(null);
       return;
     }
-    this.drawPauseButton(g, this.pauseLabel);
+    if (playing.kind === 'floor') this.drawPauseButton(g, this.pauseLabel);
 
-    const screen = this.screenButtons();
+    const screen = this.screenButtons() as Record<ButtonId, ScreenButton>;
     const buttons: OverlayButton[] = [];
-    for (const id of BUTTONS) {
+    for (const id of this.buttonIds()) {
       if (id === 'interact' && !this.canInteract) continue;
+      if (playing.kind === 'trial' && id !== 'dash') continue;
       const flashing = performance.now() < (this.flashUntil[id] ?? 0);
       const active = (id === 'attack' && (touchState.attack || touchState.fireLock)) || (id === 'shoot' && touchState.shoot) || flashing;
       const ready = id === 'ultimate' && this.ultimateReady;
@@ -419,7 +472,7 @@ export class TouchScene extends Phaser.Scene {
           : id === 'attack' || id === 'shoot' || id === 'ultimate'
             ? TOUCH_LABELS[id][this.kit]
             : TOUCH_LABELS[id];
-      buttons.push({ ...screen[id], label, state: active ? 'active' : ready ? 'ready' : 'idle', primary: id === 'attack', progress });
+      buttons.push({ ...screen[id], label, state: active ? 'active' : ready ? 'ready' : 'idle', primary: id === (this.arcade ? 'dash' : 'attack'), progress });
     }
     const sticks: OverlayStick[] = [];
     if (this.moveStick) sticks.push({ ...this.moveStick, radius: TOUCH_STICK.radius * this.uiScale() });

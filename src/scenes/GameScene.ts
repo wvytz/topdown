@@ -146,6 +146,9 @@ import type { DressedFloor } from '@/dungeon/FloorDressing';
 import { CombatEffects } from '@/effects/CombatEffects';
 import type { PlayerInput } from '@/input/playerInput';
 import { createPlayerInput } from '@/input/playerInput';
+import { FocusRing } from '@/effects/FocusRing';
+import { arcadeReach } from '@/systems/arcadeAttack';
+import { hasLineOfSight } from '@/dungeon/lineOfSight';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
 import { botRewardPick, isBotCoop, parseBotParam, withPartnerBot } from '@/systems/PartnerBot';
 import { PARTNER_BOT_CONFIG } from '@/config/partnerBotConfig';
@@ -366,6 +369,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private minimapRoute: MinimapRoute | null = null;
   private gamePaused = false;
   private secretRoom: SecretRoomManager | null = null;
+  private focusRing: FocusRing | null = null;
   private ambushRoomId: number | null = null;
   private ambush: AmbushManager | null = null;
   /** Nawała (krok 175): fale stworków w pokojach i tłum świty bossa. */
@@ -544,6 +548,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.traps = null;
     this.breakables = null;
     this.arenaConditions = null;
+    this.focusRing = null;
   }
 
   create(): void {
@@ -812,7 +817,14 @@ export class GameScene extends Phaser.Scene implements HudSource {
       }
       return actions;
     }
-    const actions = this.inputController.getActions({ origin: { x: this.player.x, y: this.player.y }, targets: () => this.aimTargets() });
+    const actions = this.inputController.getActions({
+      origin: { x: this.player.x, y: this.player.y },
+      targets: () => this.aimTargets(),
+      // Krok 227, telefon: bez celowania przez ściany; tryb arcade rozbija urny i atakuje sam w zasięgu broni.
+      canSee: (point) => hasLineOfSight(this.dungeon, this.player, point, TILE_SIZE),
+      breakables: () => [...(this.breakables?.targets() ?? []), ...(this.secretRoom?.targets() ?? [])],
+      attackRange: arcadeReach(this.heroKit, this.player.combatConfig.meleeRange),
+    });
     diag.recordInput(actions, time);
     return actions;
   }
@@ -826,6 +838,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     const actions = this.nextActions(time);
     this.moveHeld = actions.move.x !== 0 || actions.move.y !== 0;
     this.heroes[0]?.tick(actions, time);
+    // Krok 227: pierścień wokół celu, który bohater ma na oku (telefon).
+    if (this.inputController.focus) (this.focusRing ??= new FocusRing(this)).draw(this.player.isDead ? null : this.inputController.focus());
     // Co-op (etap C2): partner ze swojego urządzenia.
     const partnerHero = this.heroes[1];
     if (partnerHero && this.partnerInput) {

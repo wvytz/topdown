@@ -6,13 +6,15 @@ export interface TouchTaps {
   readonly interact: boolean;
   /** Stuknięcie przycisku strzału — jeden strzał. */
   readonly shot: boolean;
+  /** Krok 227: szybkie machnięcie przyciskiem strzału — strzał w tę stronę; null — celuje sam. */
+  readonly flickAim: Vector2 | null;
   /** Stuknięcie przycisku ataku — jeden cios (u Czarodziejki kula, u łucznika krótki strzał). */
   readonly attack: boolean;
   /** Przycisk ultimate (krok 98). */
   readonly ultimate: boolean;
 }
 
-const NO_TAPS: TouchTaps = { dash: false, interact: false, shot: false, attack: false, ultimate: false };
+const NO_TAPS: TouchTaps = { dash: false, interact: false, shot: false, flickAim: null, attack: false, ultimate: false };
 
 /**
  * Stan sterowania dotykowego (krok 96): TouchScene go zapisuje, TouchInput czyta raz na klatkę.
@@ -46,9 +48,9 @@ export class TouchState {
     this.queued = { ...this.queued, ultimate: true };
   }
 
-  /** Stuknięcie przycisku strzału: jeden strzał w najbliższego wroga. */
-  queueShot(): void {
-    this.queued = { ...this.queued, shot: true };
+  /** Stuknięcie przycisku strzału: jeden strzał w najbliższego wroga (albo w stronę machnięcia `aim`). */
+  queueShot(aim: Vector2 | null = null): void {
+    this.queued = { ...this.queued, shot: true, flickAim: aim };
   }
 
   /** Stuknięcie przycisku ataku: jeden cios w najbliższego wroga. */

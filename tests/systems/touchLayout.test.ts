@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOUCH_BUTTONS, TOUCH_LABELS, TOUCH_UI_SCALE } from '@/config/touchConfig';
+import { TOUCH_BUTTONS, TOUCH_BUTTONS_ARCADE, TOUCH_LABELS, TOUCH_STICK, TOUCH_UI_SCALE } from '@/config/touchConfig';
 import { measureLine } from '@/core/pixelFont';
 import { buttonAt, fitLabelUnit, followStickOrigin, placeButton, touchUiScale } from '@/systems/touchLayout';
 
@@ -24,6 +24,29 @@ describe('placeButton — przycisk od prawego dolnego rogu ekranu', () => {
         const q = placeButton(TOUCH_BUTTONS[b], screen);
         expect(Math.hypot(p.x - q.x, p.y - q.y), `${a} / ${b}`).toBeGreaterThanOrEqual(p.radius + q.radius + 12);
       }
+    }
+  });
+});
+
+describe('układ trybu arcade (krok 227)', () => {
+  const ids = ['dash', 'shoot', 'interact', 'ultimate'] as const;
+
+  it('przyciski mają przerwę 12 px, także na dużym ekranie', () => {
+    for (const scale of [1, TOUCH_UI_SCALE.max]) {
+      for (const a of ids) for (const b of ids) {
+        if (a >= b) continue;
+        const p = placeButton(TOUCH_BUTTONS_ARCADE[a], { width: 1280, height: 720 }, scale);
+        const q = placeButton(TOUCH_BUTTONS_ARCADE[b], { width: 1280, height: 720 }, scale);
+        expect(Math.hypot(p.x - q.x, p.y - q.y), `${a} / ${b}`).toBeGreaterThanOrEqual(p.radius + q.radius + 12 * scale);
+      }
+    }
+  });
+
+  it('na małym telefonie żaden przycisk nie wchodzi w strefę gałki ruchu', () => {
+    const screen = { width: 640, height: 360 };
+    for (const id of ids) {
+      const button = placeButton(TOUCH_BUTTONS_ARCADE[id], screen);
+      expect(button.x - button.radius, id).toBeGreaterThan(screen.width * TOUCH_STICK.moveZoneWidth);
     }
   });
 });
