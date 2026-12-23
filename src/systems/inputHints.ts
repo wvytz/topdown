@@ -1,4 +1,6 @@
 import type { DeviceText, HintDevice } from '@/config/inputHintConfig';
+import { TOUCH_LABELS } from '@/config/touchConfig';
+import type { HeroKit } from '@/core/heroTypes';
 import type { PadSnapshot } from '@/systems/gamepadInput';
 
 /**
@@ -18,3 +20,20 @@ export function hintDevice(mobile: boolean, lastUsed: Exclude<HintDevice, 'touch
 }
 
 export const hintFor = (text: DeviceText, device: HintDevice): string => text[device];
+
+/**
+ * Napis przed opisem ataku bohatera (krok 227): PC — „LPM”, „PPM”, „R”; telefon — nazwa przycisku na ekranie,
+ * a przy ataku lecącym samym „AUTO”.
+ */
+export function attackInputLabel(input: string, kit: HeroKit['kind'], device: HintDevice, autoAttack: boolean): string {
+  if (device !== 'touch') return input;
+  if (input === 'LPM') return autoAttack ? 'AUTO' : TOUCH_LABELS.attack[kit];
+  if (input === 'PPM') return TOUCH_LABELS.shoot[kit];
+  return input === 'R' ? TOUCH_LABELS.ultimate[kit] : input;
+}
+
+/** Wiersz ataku na karcie bohatera; gdy opis zaczyna się od nazwy przycisku („Totem: …”), nie powtarzamy jej. */
+export function attackLine(input: string, text: string, kit: HeroKit['kind'], device: HintDevice, autoAttack: boolean): string {
+  const label = attackInputLabel(input, kit, device, autoAttack);
+  return text.toUpperCase().startsWith(`${label}:`) ? text : `${label} — ${text}`;
+}

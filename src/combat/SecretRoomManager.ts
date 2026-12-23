@@ -124,6 +124,11 @@ export class SecretRoomManager {
     return this.vault?.lights ?? [];
   }
 
+  /** Całe kokony skarbu — tryb arcade na telefonie rozbija je sam (krok 227). */
+  targets(): readonly { readonly x: number; readonly y: number; readonly radius: number }[] {
+    return this.cocoons.filter((cocoon) => !cocoon.isCracked);
+  }
+
   resolvePlayerMelee(swing: MeleeSwing): void {
     resolveMeleeSwing(swing, this.cocoons);
   }
