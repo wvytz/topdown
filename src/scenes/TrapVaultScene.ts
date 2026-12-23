@@ -182,7 +182,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     for (const band of this.plan.trapdoors) for (const t of band.tiles) this.unsafe.add(tileKey(t));
 
     // Kafle biomu piętra, z którego spadli; ciepły mrok lochu robi nakładka (własny arkusz — etap 2, docs).
-    // Własny arkusz piaszczystej krypty (krok 220); wystrój ścian i podłogi z ruin, bo arkusz ma ten sam układ kafli.
+    // Własny arkusz piaszczystej krypty (krok 226); wystrój ścian i podłogi z ruin, bo arkusz ma ten sam układ kafli.
     const biome = biomeForFloor(1);
     const asset = SAND_VAULT_TILESET_ASSET;
     const tileset = this.cache.json.get(asset.jsonKey) as TilesetMeta;
