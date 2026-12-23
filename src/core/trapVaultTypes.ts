@@ -2,7 +2,7 @@ import type { DiveHero } from '@/core/underwaterTypes';
 import type { HudData } from '@/core/types';
 import type { PlayerDevices } from '@/systems/coopDevices';
 
-/** Dane sceny Komnat Pułapek (krok 220): piętro nad nią, ekipa i wyjście z powrotem na (uśpione) piętro. */
+/** Dane sceny Komnat Pułapek (krok 226): piętro nad nią, ekipa i wyjście z powrotem na (uśpione) piętro. */
 export interface VaultSceneData {
   readonly runSeed: number;
   readonly floorNumber: number;

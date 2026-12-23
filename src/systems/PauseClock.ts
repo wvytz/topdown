@@ -25,7 +25,7 @@ export class PauseClock {
   }
 
   /**
-   * Wycina z osi czasu gry wszystko, co działo się od `mark` (krok 218: scena piętra śpi, gdy bohaterowie są pod wodą —
+   * Wycina z osi czasu gry wszystko, co działo się od `mark` (krok 222: scena piętra śpi, gdy bohaterowie są pod wodą —
    * po wybudzeniu żaden czas odnowienia ani zamach nie powinien „wygasnąć”). Scena podwodna biegnie w tym czasie normalnie.
    */
   skipSince(mark: number): void {

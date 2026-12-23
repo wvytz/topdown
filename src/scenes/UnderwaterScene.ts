@@ -21,6 +21,9 @@ import { Player } from '@/entities/Player';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
 import { createPlayerInput } from '@/input/playerInput';
 import type { PlayerInput } from '@/input/playerInput';
+import { decorTextureKey, ensureDecorTextures } from '@/effects/UnderwaterArt';
+import { OctopusBrain } from '@/systems/Octopus';
+import type { OctopusEvent } from '@/systems/Octopus';
 import { floorEffectsOf } from '@/systems/FloorModifiers';
 import { MinimapExplorer } from '@/systems/Minimap';
 import { leashPair, leashSpan, partyFocus } from '@/systems/CoopCamera';
@@ -101,7 +104,7 @@ interface Bubble {
 }
 
 /**
- * Zatopiona cysterna (krok 218): podwodny poziom, do którego spada ekipa po porażce w Zalewanej komnacie.
+ * Zatopiona cysterna (krok 222): podwodny poziom, do którego spada ekipa po porażce w Zalewanej komnacie.
  * Scena piętra jest tylko uśpiona (`scene.sleep`) — po wynurzeniu wyrwą wraca dokładnie taka, jaką ją zostawiono.
  * Pod wodą nie ma walki (broń zbyt ciężka): zostaje płynięcie i dash. Tlen, prądy, meduzy i skrzynie: `systems/Underwater.ts`.
  */
@@ -128,6 +131,9 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private takenCaches = new Set<number>();
   private goldFound = 0;
   private lastLowWarn = -Infinity;
+  private brains: OctopusBrain[] = [];
+  private kelp: Phaser.GameObjects.Image[] = [];
+  private lastOctoWarn = -Infinity;
 
   constructor() {
     super(SceneKey.Underwater);
@@ -150,6 +156,9 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     this.takenCaches = new Set();
     this.goldFound = 0;
     this.lastLowWarn = -Infinity;
+    this.brains = [];
+    this.kelp = [];
+    this.lastOctoWarn = -Infinity;
   }
 
   create(): void {
@@ -171,6 +180,8 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     installSmoothPhysics(this);
 
     this.spawnHeroes();
+    this.buildDecor();
+    this.brains = this.plan.octopi.map((spot) => new OctopusBrain(spot, C.octopi));
     this.buildAtmosphere();
     this.gfx = this.add.graphics().setDepth(RENDER_DEPTH.overhead + 0.85);
     this.status = uiText(this, 0, 0, '', { color: V.colors.arrive, align: 'center' }).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.worldText).setVisible(false);
@@ -222,6 +233,30 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
         );
       } else this.inputs.push(createPlayerInput(this, devices?.[1]));
     });
+  }
+
+  /** Detale dna (krok 225): zmarszczki, kamyki, koralowce, wodorosty, rekwizyty i glony na licach murów. */
+  private buildDecor(): void {
+    ensureDecorTextures(this, C.decor.variants);
+    for (const item of this.plan.decor) {
+      const image = this.add.image(item.x, item.y, decorTextureKey(item.kind, item.variant)).setFlipX(item.flip);
+      switch (item.kind) {
+        case 'ripple':
+        case 'pebbles':
+        case 'shell':
+          image.setDepth(RENDER_DEPTH.floorDecal + 0.1);
+          break;
+        case 'algae':
+          image.setOrigin(0.5, 0).setDepth(RENDER_DEPTH.wallDecor - 0.05);
+          break;
+        case 'kelp':
+          image.setOrigin(0.5, 0.95).setDepth(RENDER_DEPTH.ambientProp);
+          this.kelp.push(image);
+          break;
+        default:
+          image.setDepth(RENDER_DEPTH.ambientProp);
+      }
+    }
   }
 
   /** Nakładka koloru, kaustyki, światło wokół bohaterów i bąbelki w powietrzu (wodzie). */
@@ -326,6 +361,19 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private updateDiving(time: number, dt: number): void {
     const { plan } = this;
     let surfaced = false;
+    // Ośmiornice (krok 225): telegraf, chwyt i przyciąganie; wynik to dodatkowy „prąd” dla trzymanego bohatera.
+    const pulls = this.players.map(() => ({ x: 0, y: 0 }));
+    if (this.brains.length > 0) {
+      const octoHeroes = this.players.map((p) => ({ x: p.x, y: p.y, alive: !p.isDead, dashing: p.isDashing(time) }));
+      for (const brain of this.brains) {
+        const tick = brain.update(dt, octoHeroes);
+        if (tick.pull) {
+          pulls[tick.pull.hero]!.x += tick.pull.x;
+          pulls[tick.pull.hero]!.y += tick.pull.y;
+        }
+        for (const event of tick.events) this.onOctopusEvent(brain, event, time);
+      }
+    }
     this.players.forEach((player, i) => {
       if (player.isDead) {
         this.drowning[i] = false;
@@ -334,7 +382,8 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
       const actions = this.inputs[i]!.getActions({ origin: { x: player.x, y: player.y }, targets: () => [] });
       // Broń jest zbyt ciężka w wodzie: zostaje płynięcie i dash.
       player.applyTerrainSlow({ pct: C.swim.slowPct, durationMs: C.swim.durationMs }, time);
-      player.setWindPush(currentPushAt(plan.currents, player));
+      const current = currentPushAt(plan.currents, player);
+      player.setWindPush({ x: current.x + pulls[i]!.x, y: current.y + pulls[i]!.y });
       player.tick({ ...actions, attack: false, shoot: false, interact: false, ultimate: false }, time);
 
       const step = this.oxygen[i]!.update(dt, inPocket(plan.pockets, player));
@@ -369,6 +418,42 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     else if (surfaced) this.beginSurfacing(time);
   }
 
+  private onOctopusEvent(brain: OctopusBrain, event: OctopusEvent, time: number): void {
+    const hero = this.players[event.hero];
+    if (!hero) return;
+    const spot = brain.spot;
+    switch (event.kind) {
+      case 'telegraph':
+        sound.play(SoundCue.LurkWake, spot);
+        if (event.hero === 0 && time - this.lastOctoWarn > 7000) {
+          this.lastOctoWarn = time;
+          this.say(V.text.tentacle, 2600);
+        }
+        break;
+      case 'grab':
+        sound.play(SoundCue.SludgeSplat, hero);
+        if (event.hero === 0) this.say(V.text.grabbed, 2400);
+        else this.floating(hero, V.text.grabbedPartner, V.colors.grabbed);
+        break;
+      case 'free':
+        this.floating(hero, V.text.freed, V.colors.freed);
+        break;
+      case 'tire':
+        break;
+      case 'crush': {
+        const d = Math.hypot(hero.x - spot.x, hero.y - spot.y) || 1;
+        const k = C.octopi.knockbackPx;
+        hero.takeHit({ damage: C.octopi.damage, knockback: { x: ((hero.x - spot.x) / d) * k, y: ((hero.y - spot.y) / d) * k } }, time);
+        this.floating(hero, V.text.crushed, V.colors.crushed);
+        sound.play(SoundCue.Impact, hero);
+        this.cameras.main.shake(160, 0.004);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
   private beginSurfacing(time: number): void {
     this.phase = DivePhase.Surfacing;
     this.phaseAt = time;
@@ -395,9 +480,9 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private beginLost(time: number): void {
     this.phase = DivePhase.Lost;
     this.phaseAt = time;
-    this.cameras.main.fadeOut(900, 0, 20, 30);
+    // Bez zaciemnienia: scena zostaje na ekranie jako tło POLEGŁEŚ (krok 224, uwaga Wicia) — napis pojawia się tu, gdzie się utopiliśmy.
     diag.note('dive-lost', { floor: this.dive.floorNumber });
-    this.time.delayedCall(950, () => this.finish('defeat'));
+    this.time.delayedCall(C.defeat.holdMs, () => this.finish('defeat'));
   }
 
   private finish(outcome: 'surfaced' | 'defeat'): void {
@@ -492,6 +577,8 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
       }
     }
 
+    for (const brain of this.brains) this.drawOctopus(g, brain, time, near);
+
     // Wyrwa w stropie: słup światła (koncentryczne kręgi), promienie i bąble idące w górę.
     const { breach } = plan;
     if (near(breach.x, breach.y, 280)) {
@@ -507,12 +594,147 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     }
   }
 
+  /**
+   * Radioaktywna ośmiornica (krok 225): zielona poświata, plamy na płaszczu, osiem macek. W spoczynku macki zwijają się
+   * leniwie; w telegrafie jedna wyciąga się ku ofierze (pulsujący znak ostrzegawczy), w chwycie sięga do bohatera.
+   */
+  private drawOctopus(g: Phaser.GameObjects.Graphics, brain: OctopusBrain, time: number, near: (x: number, y: number, r: number) => boolean): void {
+    const { x, y } = brain.spot;
+    if (!near(x, y, 220)) return;
+    const O = V.octopus;
+    const resting = brain.resting;
+    const pulse = 0.5 + 0.5 * Math.sin(time / 420 + x);
+    const target = brain.target >= 0 ? this.players[brain.target] : undefined;
+    const reaching = (brain.phase === 'telegraph' || brain.phase === 'grab') && target;
+    const armCount = 8;
+
+    // Poświata promieniowania i unoszące się zarodniki.
+    g.fillStyle(O.glow, (resting ? 0.05 : 0.09) + 0.05 * pulse).fillCircle(x, y, 78);
+    g.fillStyle(O.glow, (resting ? 0.07 : 0.13) + 0.05 * pulse).fillCircle(x, y, 46);
+    for (let k = 0; k < 6; k++) {
+      const t = ((time / 2600 + k / 6) % 1);
+      g.fillStyle(O.armTip, 0.5 * (1 - t)).fillCircle(x + Math.sin(k * 2.1 + time / 900) * 34, y + 10 - t * 64, 1.5 + (k % 2));
+    }
+
+    const reachIndex = reaching ? Math.round((Math.atan2(target.y - y, target.x - x) / (Math.PI * 2)) * armCount + armCount) % armCount : -1;
+    const armBase = (a: number): Vector2 => {
+      const ang = (a / armCount) * Math.PI * 2;
+      return { x: x + Math.cos(ang) * 13, y: y + Math.sin(ang) * 10 + 4 };
+    };
+    // Zwisające macki (te, które nie sięgają).
+    for (let a = 0; a < armCount; a++) {
+      if (a === reachIndex) continue;
+      const base = armBase(a);
+      const ang = (a / armCount) * Math.PI * 2;
+      const length = resting ? 24 : 38 + 5 * Math.sin(time / 500 + a);
+      const curl = (a % 2 === 0 ? 1 : -1) * (resting ? 1.5 : 0.9 + 0.35 * Math.sin(time / 700 + a));
+      let hx = base.x;
+      let hy = base.y;
+      const segs = 9;
+      for (let i = 0; i < segs; i++) {
+        const t = i / segs;
+        const heading = ang + curl * t * t + Math.sin(time / 380 + a * 1.7 + t * 4) * 0.35 * t;
+        const nx = hx + Math.cos(heading) * (length / segs);
+        const ny = hy + Math.sin(heading) * (length / segs);
+        g.lineStyle(Math.max(1.5, 5.5 - t * 4), t > 0.75 ? O.armTip : O.arm, resting ? 0.8 : 1).lineBetween(hx, hy, nx, ny);
+        hx = nx;
+        hy = ny;
+      }
+    }
+
+    // Płaszcz i brzuch, plamy radioaktywne.
+    const body = resting ? 0x3a8a34 : O.body;
+    g.fillStyle(0x1d4a1a, 1).fillEllipse(x, y - 3, 40, 34);
+    g.fillStyle(body, 1).fillEllipse(x, y - 4, 36, 30);
+    g.fillStyle(O.belly, 0.55).fillEllipse(x, y + 4, 24, 12);
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.25 + 0.4;
+      g.fillStyle(O.belly, 0.45 + 0.4 * Math.sin(time / 300 + k)).fillCircle(x + Math.cos(a) * 9, y - 10 + Math.sin(a) * 5, 2);
+    }
+    // Oczy patrzą na najbliższego bohatera; ogłuszona — przymknięte.
+    let look: Vector2 | null = target ? { x: target.x, y: target.y } : null;
+    if (!look) {
+      let best = 320;
+      for (const p of this.players) {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (!p.isDead && d < best) {
+          best = d;
+          look = { x: p.x, y: p.y };
+        }
+      }
+    }
+    for (const side of [-1, 1]) {
+      const ex = x + side * 8;
+      const ey = y - 2;
+      if (resting) {
+        g.lineStyle(2, 0x10310e, 1).lineBetween(ex - 3, ey, ex + 3, ey);
+        continue;
+      }
+      g.fillStyle(O.eye, 1).fillCircle(ex, ey, 5);
+      const dx = look ? look.x - x : 0;
+      const dy = look ? look.y - y : 0;
+      const len = Math.hypot(dx, dy) || 1;
+      g.fillStyle(0x10310e, 1).fillCircle(ex + (dx / len) * 2, ey + (dy / len) * 2, 2.2);
+    }
+    if (resting) {
+      // Ogłuszona: wirujące iskry nad głową.
+      for (let k = 0; k < 3; k++) {
+        const a = time / 260 + k * 2.1;
+        g.fillStyle(O.armTip, 0.9).fillRect(x + Math.cos(a) * 14 - 1, y - 24 + Math.sin(a) * 4 - 1, 3, 3);
+      }
+    }
+
+    // Macka sięgająca po ofiarę: telegraf (wyciąga się, ostrzeżenie) albo chwyt (łączy ciało z bohaterem).
+    if (reaching) {
+      const base = armBase(reachIndex);
+      const grab = brain.phase === 'grab';
+      const dist = Math.hypot(target.x - base.x, target.y - base.y) || 1;
+      const ease = 1 - (1 - brain.progress) ** 2;
+      const length = grab ? dist : Math.min(dist, 40 + (dist - 40) * ease);
+      const ux = (target.x - base.x) / dist;
+      const uy = (target.y - base.y) / dist;
+      const amp = grab ? 4 + 2 * Math.sin(time / 90) : (1 - ease) * 12 + 3;
+      const segs = 14;
+      let px = base.x;
+      let py = base.y;
+      for (let i = 1; i <= segs; i++) {
+        const t = i / segs;
+        const wave = Math.sin(t * 7 - time / 140) * amp * Math.sin(t * Math.PI);
+        const nx = base.x + ux * length * t - uy * wave;
+        const ny = base.y + uy * length * t + ux * wave;
+        const width = Math.max(2, 6 - t * 3.5);
+        g.lineStyle(width + 2, 0x1d4a1a, 1).lineBetween(px, py, nx, ny);
+        g.lineStyle(width, t > 0.8 ? O.armTip : O.arm, 1).lineBetween(px, py, nx, ny);
+        if (i % 2 === 0) g.fillStyle(O.belly, 0.9).fillCircle(nx - uy * 1.5, ny + ux * 1.5, 1.2);
+        px = nx;
+        py = ny;
+      }
+      if (grab) {
+        // Uścisk: macka owija bohatera; pasek zmęczenia macki.
+        g.lineStyle(3, O.armTip, 0.9).strokeCircle(target.x, target.y, 11 + Math.sin(time / 70));
+        g.fillStyle(0x000000, 0.45).fillRect(x - 14, y + 26, 28, 4);
+        g.fillStyle(O.warn, 0.9).fillRect(x - 13, y + 27, 26 * (1 - brain.progress), 2);
+      } else {
+        // Telegraf: pulsujący znak ostrzegawczy na ofierze i „!” nad ośmiornicą.
+        const flash = 0.45 + 0.45 * Math.sin(time / 55);
+        g.lineStyle(2, O.warn, flash).strokeCircle(target.x, target.y, 20 + 8 * (1 - brain.progress));
+        g.fillStyle(O.warn, 0.9).fillRect(x - 1.5, y - 44, 3, 8).fillRect(x - 1.5, y - 33, 3, 3);
+      }
+    }
+  }
+
   private updateAtmosphere(time: number, dt: number): void {
     for (let i = 0; i < this.caustics.length; i++) {
       const sprite = this.caustics[i]!;
       const dir = i === 0 ? 1 : -1;
       sprite.tilePositionX = (time / 90) * dir;
       sprite.tilePositionY = (time / 130) * dir * 0.7;
+    }
+    // Wodorosty kołyszą się w prądzie (tylko te w kadrze).
+    const camView = this.cameras.main.worldView;
+    for (const stalk of this.kelp) {
+      if (stalk.x < camView.x - 20 || stalk.x > camView.right + 20 || stalk.y < camView.y - 40 || stalk.y > camView.bottom + 40) continue;
+      stalk.setAngle(Math.sin(time / 700 + stalk.x * 0.05) * 5);
     }
     this.glows.forEach((light, i) => {
       const player = this.players[i];

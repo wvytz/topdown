@@ -227,7 +227,7 @@ PALETTES = {
                   (.68, .028, 85)),                                      # zżółkły papier
         sky=oks((.20, .040, 262), (.25, .045, 258), (.31, .040, 252), (.38, .032, 245), (.70, .020, 85)),
     ),
-    # Komnaty Pułapek (krok 220, uwaga właściciela „do gruntownego szlifowania graficznego”): piaszczysta krypta —
+    # Komnaty Pułapek (krok 226, uwaga właściciela „do gruntownego szlifowania graficznego”): piaszczysta krypta —
     # złoto-ochrowa podłoga zamiast szarego piaskowca ruin i ceglasto-terakotowe mury z ciemnym, ciepłym cieniem.
     'piasek_pulapek': Palette(
         key='piasek_pulapek', label='Komnaty Pułapek: piasek i terakota',
@@ -509,7 +509,7 @@ BIOMES = {
     # Od kroku U4a (upgrade Aktu I, pilot kafli) z dodatkiem `v2`: warianty płyt, progi, obwódka areny, nieregularne
     # ciosy muru, masa wieży i wyrwy z widokiem na otchłań (tools/ruins_v2_tiles.py).
     'tower_ruins': {'palette': 'piaskowiec', 'extras': ('wreck', 'v2'), 'reserved_hues': True},
-    # Komnaty Pułapek (krok 220): biom pod piętrem po próbie ruchomych ścian; kafle ruin w piaszczystej palecie.
+    # Komnaty Pułapek (krok 226): biom pod piętrem po próbie ruchomych ścian; kafle ruin w piaszczystej palecie.
     'sand_vault': {'palette': 'piasek_pulapek', 'extras': ('wreck', 'v2'), 'reserved_hues': True},
     'spider_lair': {'palette': 'pajeczy', 'extras': ('spider',), 'reserved_hues': False},
     # Grzybnia (krok 28a): dalszy ciąg leża (jaja, nici, pancerzyki) porośnięty grzybem; fiolet z wyboru właściciela.

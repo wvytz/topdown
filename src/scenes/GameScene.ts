@@ -34,7 +34,7 @@ import { TileType } from '@/core/dungeonTypes';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import type { ItemDefinition, ItemId, LootDrop, LootTable } from '@/core/lootTypes';
 import { ItemKind, PickupKind } from '@/core/lootTypes';
-import { itemFrames } from '@/config/spriteConfig';
+import { itemIconName } from '@/config/spriteConfig';
 import { EnemyType } from '@/core/combatTypes';
 import type { Rng } from '@/core/random';
 import { createRng, deriveSeed } from '@/core/random';
@@ -167,6 +167,7 @@ import { RELIC_CONFIG } from '@/config/relicConfig';
 import type { PlayerActions } from '@/entities/Player';
 import { rollLoot } from '@/systems/Loot';
 import { countItems, isItemEvolved, rollRewardChoices } from '@/systems/ItemEvolution';
+import { itemIconTier } from '@/systems/ItemIconTier';
 import { practiceRestart, withBotPracticeItems } from '@/scenes/practiceStart';
 import { usefulItemPool } from '@/systems/ItemUsefulness';
 import type { RewardSceneData } from '@/scenes/RewardScene';
@@ -240,7 +241,7 @@ import { BOSS_RUSH_CONFIG, BOSS_RUSH_TEXT } from '@/config/bossRushConfig';
 import { BossRushArena, arenaLabel, isBossRush } from '@/systems/BossRush';
 
 /** Sole dla RNG — każdy system losuje ze swojego strumienia, niezależnie od pozostałych. */
-/** Sól strumienia RNG komnaty wyboru po cysternie (krok 219). */
+/** Sól strumienia RNG komnaty wyboru po cysternie (krok 223). */
 const CHOICE_VAULT_SEED_SALT = 0xc401;
 const ENCOUNTER_SEED_SALT = 0xe11e;
 const LOOT_SEED_SALT = 0x1007;
@@ -275,7 +276,7 @@ function hudItems(counts: readonly { readonly id: ItemId; readonly count: number
       name: evolved && evolution ? evolution.name : ITEM_DEFINITIONS[id].name,
       count,
       color: ITEM_DEFINITIONS[id].color,
-      frame: itemFrames(id, ITEM_DEFINITIONS[id].kind, evolved)[0] ?? '',
+      frame: itemIconName(id, ITEM_DEFINITIONS[id].kind, itemIconTier(id, ITEM_DEFINITIONS[id].kind, count, ITEM_EFFECTS.evolution)),
       rare: ITEM_DEFINITIONS[id].kind === ItemKind.Effect,
       relic: ITEM_DEFINITIONS[id].kind === ItemKind.Relic,
       evolved,
@@ -428,9 +429,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private pendulums: PendulumSite | null = null;
   private trialRoomId: number | null = null;
   private trialKind: DeadlyTrialKind | null = null;
-  /** Zatopiona cysterna (krok 218): ekipa jest pod wodą, ta scena śpi. `diveMark` — chwila zejścia (do wycięcia z osi czasu). */
+  /** Zatopiona cysterna (krok 222): ekipa jest pod wodą, ta scena śpi. `diveMark` — chwila zejścia (do wycięcia z osi czasu). */
   private diving = false;
-  /** Komnata wyboru po wynurzeniu z cysterny (krok 219): każdy bierze jeden z pięciu przedmiotów. */
+  /** Komnata wyboru po wynurzeniu z cysterny (krok 223): każdy bierze jeden z pięciu przedmiotów. */
   private vault: ChoiceVaultSite | null = null;
   private diveMark = 0;
   private arenaGates!: ArenaGates;
@@ -675,6 +676,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (!this.scene.isActive(SceneKey.Hud)) {
       const hudData: HudSceneData = { source: this };
       this.scene.launch(SceneKey.Hud, hudData);
+    } else {
+      // Nowy run po śmierci w cysternie: HUD wciąż czytał ze sceny podwodnej.
+      (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
     }
 
     if (this.bossRush) {
@@ -691,9 +695,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.cameras.main.fadeIn(250, 0, 0, 0);
     this.setupDiagnostics();
     this.setupAudio();
-    // `?flooded=1` (krok 218): test Zatopionej cysterny bez próby wody.
+    // `?flooded=1` (krok 222): test Zatopionej cysterny bez próby wody.
     if (parseStartOverrides(window.location.search).flooded && !this.bossRush) this.time.delayedCall(900, () => this.diveUnderwater());
-    // `?trapvault=1` (krok 219): od razu klapa i Komnaty Pułapek, bez próby zgniatacza.
+    // `?trapvault=1` (krok 226): od razu klapa i Komnaty Pułapek, bez próby zgniatacza.
     if (parseStartOverrides(window.location.search).trapvault && !this.bossRush) this.time.delayedCall(900, () => this.beginTrapDrop());
     // Autozapis „Kontynuuj” (krok 91): stan z wejścia na piętro; po śmierci znika.
     // Arena bossów to od razu walka (krok 121) — stary autozapis z poprzedniej areny też znika.
@@ -1517,7 +1521,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       config: CRUSHER_CONFIG,
       axis: this.trialKind === DeadlyTrialKind.CrusherVertical ? 'y' : 'x',
       rng: createRng(deriveSeed(this.dungeon.seed, CRUSHER_SEED_SALT)),
-      // Krok 219: po zaliczeniu próby ściany pod ekipą otwiera się klapa do Komnat Pułapek.
+      // Krok 226: po zaliczeniu próby ściany pod ekipą otwiera się klapa do Komnat Pułapek.
       onSurvived: () => this.beginTrapDrop(),
     });
   }
@@ -2222,6 +2226,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       if (chosen) return;
       chosen = true;
       this.deathPad = null;
+      this.scene.stop(SceneKey.Underwater); // tło POLEGŁEŚ po utonięciu (krok 224)
       action();
     };
     const restart = once(() => {
@@ -2328,7 +2333,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
   }
 
   /**
-   * Zatopiona cysterna (krok 218): po porażce w próbie wody ekipa spada pod wodę. Ta scena zasypia (stan piętra zostaje
+   * Zatopiona cysterna (krok 222): po porażce w próbie wody ekipa spada pod wodę. Ta scena zasypia (stan piętra zostaje
    * nietknięty, jej czas gry jest wycinany po powrocie), a scena podwodna zwraca wynik w `surfaceFromDive`.
    */
   private diveUnderwater(): void {
@@ -2358,16 +2363,19 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Powrót z cysterny: scena piętra się budzi dokładnie taka, jaką ją zostawiono; zmieniają się tylko HP, złoto i miejsce ekipy. */
   private surfaceFromDive(result: DiveResult): void {
     if (!this.diving) return;
-    this.scene.stop(SceneKey.Underwater);
+    const defeat = result.outcome === 'defeat';
+    // Porażka: scena podwodna zostaje na ekranie jako tło POLEGŁEŚ (krok 224) — piętro budzi się pod nią tylko po to,
+    // by przeprowadzić zwykły koniec runu (wynik, tablica, R/C/M). Ekran śmierci HUD czyta przez scenę podwodną.
+    if (!defeat) this.scene.stop(SceneKey.Underwater);
     (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
     this.scene.wake();
-    (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
+    if (!defeat) (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
     this.input.keyboard?.resetKeys();
     this.diving = false;
     const now = this.time.now;
     const cam = this.cameras.main;
     cam.resetFX();
-    cam.fadeIn(600, 0, 20, 30);
+    if (!defeat) cam.fadeIn(600, 0, 20, 30);
     // HP z cysterny (utonięcie zabiera, leczenia pod wodą nie ma); poległy pod wodą wraca jako powalony.
     this.party.members.forEach((hero, i) => {
       const hp = result.hp[i];
@@ -2377,6 +2385,11 @@ export class GameScene extends Phaser.Scene implements HudSource {
       hero.setVelocity(0, 0);
     });
     this.run.addGold(result.gold);
+    if (defeat) {
+      diag.note('dive-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
+      this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
+      return;
+    }
     // Wynurzenie: w środku osuszonej komnaty (albo przy starcie piętra, gdy zeszliśmy testem `?flooded=1`).
     const at = this.flood?.rescue() ?? DungeonView.tileToWorldCenter(this.dungeon.playerSpawn);
     if (!this.flood) {
@@ -2384,13 +2397,12 @@ export class GameScene extends Phaser.Scene implements HudSource {
     }
     this.leashFrom = null;
     sound.play(SoundCue.Splash, at);
-    if (result.outcome === 'surfaced') this.openChoiceVault();
+    this.openChoiceVault();
     diag.note('dive-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
-    if (result.outcome === 'defeat' && !this.party.isDown) this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
   }
 
   /**
-   * Komnaty Pułapek (krok 219): po zaliczeniu zgniatacza pod ekipą pęka posadzka i otwiera się klapa. Jak przy cysternie
+   * Komnaty Pułapek (krok 226): po zaliczeniu zgniatacza pod ekipą pęka posadzka i otwiera się klapa. Jak przy cysternie
    * ta scena zasypia (stan piętra zostaje, czas gry wycinany po powrocie), a scena `TrapVaultScene` oddaje wynik w `climbFromVault`.
    */
   private beginTrapDrop(): void {
@@ -2480,7 +2492,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
   }
 
   /**
-   * Komnata wyboru (krok 219, decyzja właściciela): po wynurzeniu z cysterny pięć przedmiotów, każdy bohater bierze jeden.
+   * Komnata wyboru (krok 223, decyzja właściciela): po wynurzeniu z cysterny pięć przedmiotów, każdy bohater bierze jeden.
    * Pula to suma przydatnych obu bohaterom; rząd stoi pod północnym murem osuszonej komnaty.
    */
   private openChoiceVault(): void {

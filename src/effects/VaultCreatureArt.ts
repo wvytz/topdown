@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 /**
- * Pikselowe sprite'y mobków Komnat Pułapek (krok 220), rysowane z map znaków w kodzie, zwrócone „w górę” (północ) —
+ * Pikselowe sprite'y mobków Komnat Pułapek (krok 226), rysowane z map znaków w kodzie, zwrócone „w górę” (północ) —
  * scena obraca je ku kierunkowi ruchu. 1 piksel mapy = 1 piksel gry; obrys (o) w najciemniejszym tonie, bez krwi.
  */
 

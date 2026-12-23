@@ -1,10 +1,14 @@
 import type { DungeonFloor, Room, TilePoint } from '@/core/dungeonTypes';
 import { RoomKind, TileType } from '@/core/dungeonTypes';
+import { createRng } from '@/core/random';
 import type { Rng } from '@/core/random';
 import type { Vector2 } from '@/core/types';
+import type { OctopusConfig, OctopusSpot } from '@/systems/Octopus';
+import { planDecor } from '@/systems/UnderwaterDecor';
+import type { DecorConfig, DecorItem } from '@/systems/UnderwaterDecor';
 
 /**
- * Zatopiona cysterna (krok 218): podwodny poziom, do którego spada bohater po porażce w Zalewanej komnacie.
+ * Zatopiona cysterna (krok 222): podwodny poziom, do którego spada bohater po porażce w Zalewanej komnacie.
  * Czysta logika: plan poziomu (bańki powietrza, prądy, meduzy, skrzynie, wyrwa w stropie), tlen i ruch meduz.
  * Phaser (`scenes/UnderwaterScene.ts`) tylko rysuje i przesuwa bohaterów.
  */
@@ -15,6 +19,7 @@ export interface IntSpan {
 }
 
 export interface UnderwaterConfig {
+  readonly defeat: { readonly holdMs: number };
   readonly enabled: boolean;
   /** Piętro, wg którego generator układa mapę cysterny (rozmiar i liczba pokojów). */
   readonly generatorFloor: number;
@@ -60,6 +65,8 @@ export interface UnderwaterConfig {
     readonly damage: number;
     readonly knockbackPx: number;
   };
+  readonly octopi: OctopusConfig;
+  readonly decor: DecorConfig;
   readonly caches: {
     /** Ile skrzyń z wraków (w salach z dala od wyrwy i startu). */
     readonly count: number;
@@ -122,6 +129,10 @@ export interface UnderwaterPlan {
   readonly currents: readonly CurrentZone[];
   readonly jellies: readonly Jellyfish[];
   readonly caches: readonly GoldCache[];
+  /** Radioaktywne ośmiornice (krok 225). */
+  readonly octopi: readonly OctopusSpot[];
+  /** Detale dna (krok 225). */
+  readonly decor: readonly DecorItem[];
   /** Droga najkrótsza od startu do wyrwy (kafle) — do testów i podpowiedzi bąbli. */
   readonly route: readonly TilePoint[];
 }
@@ -136,6 +147,11 @@ const NEIGHBORS: readonly (readonly [number, number])[] = [
 /** Poziom bez schodów: blok schodów staje się zwykłą podłogą (w jego środku jest wyrwa). */
 export function withoutStairs(floor: DungeonFloor): DungeonFloor {
   return { ...floor, tiles: floor.tiles.map((t) => (t === TileType.StairsLocked ? TileType.Floor : t)) };
+}
+
+/** Osobny strumień detali, żeby ich ilość nie przestawiała układu reszty planu. */
+function createDecorRng(rng: Rng): Rng {
+  return createRng(Math.floor(rng.next() * 0xffffffff) >>> 0);
 }
 
 function walkable(floor: DungeonFloor, x: number, y: number): boolean {
@@ -265,7 +281,37 @@ export function planUnderwater(source: DungeonFloor, tilePx: number, config: Und
     const at = tileCenter(roomCenterTile(room), tilePx);
     caches.push({ x: at.x + tilePx, y: at.y, radius: config.caches.radiusPx, gold });
   }
-  return { floor, spawn, breach, breachTile, pockets, currents, jellies, caches, route };
+
+  // Ośmiornice (krok 225): w salach poza startową, nie na lądowisku i nie na samej wyrwie; zawsze co najmniej jedna, jeśli jest gdzie.
+  const octopi: OctopusSpot[] = [];
+  const oc = config.octopi.placement;
+  const farEnough = (room: Room): boolean => {
+    const at = tileCenter(roomCenterTile(room), tilePx);
+    return Math.hypot(at.x - spawn.x, at.y - spawn.y) >= oc.minFromSpawnTiles * tilePx && Math.hypot(at.x - breach.x, at.y - breach.y) >= oc.minFromBreachTiles * tilePx;
+  };
+  const octoRooms = floor.rooms.filter((r) => r.kind !== RoomKind.Start && farEnough(r));
+  for (const room of octoRooms) {
+    if (octopi.length >= oc.maxTotal) break;
+    if (!rng.chance(oc.roomChance)) continue;
+    const at = tileCenter(roomCenterTile(room), tilePx);
+    octopi.push({ id: octopi.length, x: at.x, y: at.y });
+  }
+  if (octopi.length === 0 && octoRooms.length > 0) {
+    const room = [...octoRooms].sort((a, b) => b.width * b.height - a.width * a.height)[0]!;
+    const at = tileCenter(roomCenterTile(room), tilePx);
+    octopi.push({ id: 0, x: at.x, y: at.y });
+  }
+
+  // Detale dna: omijają drogę, bańki, wyrwę, lądowisko i ciała ośmiornic.
+  const avoid = [
+    { x: spawn.x, y: spawn.y, radiusPx: tilePx * 3 },
+    { x: breach.x, y: breach.y, radiusPx: tilePx * 3 },
+    ...pockets.map((p) => ({ x: p.x, y: p.y, radiusPx: p.radius + 12 })),
+    ...octopi.map((o) => ({ x: o.x, y: o.y, radiusPx: tilePx * 2 })),
+    ...caches.map((c) => ({ x: c.x, y: c.y, radiusPx: tilePx })),
+  ];
+  const decor = planDecor(floor, tilePx, createDecorRng(rng), config.decor, route, avoid);
+  return { floor, spawn, breach, breachTile, pockets, currents, jellies, caches, octopi, decor, route };
 }
 
 /** Pozycja meduzy w chwili `now` (ms): wahadło sinusoidalne po torze. */

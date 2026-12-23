@@ -1,5 +1,5 @@
 /**
- * Komnata wyboru (krok 219): pięć piedestałów, każdy bohater bierze jeden przedmiot. Współdzielony składnik
+ * Komnata wyboru (krok 223): pięć piedestałów, każdy bohater bierze jeden przedmiot. Współdzielony składnik
  * (`world/ChoiceVaultSite.ts`) — po Zatopionej cysternie i po biomie pułapek.
  */
 export const CHOICE_VAULT_CONFIG = {

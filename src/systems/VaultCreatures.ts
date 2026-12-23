@@ -5,7 +5,7 @@ import type { Vector2 } from '@/core/types';
 import type { IntSpan } from '@/systems/Underwater';
 
 /**
- * Mobki Komnat Pułapek (krok 220, uwaga właściciela: „jakieś mobki do zagęszczenia atmosfery”). Czysta logika:
+ * Mobki Komnat Pułapek (krok 226, uwaga właściciela: „jakieś mobki do zagęszczenia atmosfery”). Czysta logika:
  * rozstawienie po salach i automat zachowania. Nie da się ich zabić (w komnatach nie ma walki) — trzeba je ominąć albo
  * wykorzystać: skorpion po chybionym skoku w mur ogłusza się na dłuższą chwilę. Krzywdzą tylko telegrafowanym ciosem
  * (tułów i ślepia świecą na czerwono), samo dotknięcie nie rani. Bez krwi.

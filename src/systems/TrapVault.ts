@@ -8,7 +8,7 @@ import type { CreatureSpawn, CreaturesConfig } from '@/systems/VaultCreatures';
 import { planCreatures } from '@/systems/VaultCreatures';
 
 /**
- * Komnaty Pułapek (krok 220): piętro niżej po zaliczeniu próby ruchomych ścian (zgniatacz). Czysta logika: plan sal
+ * Komnaty Pułapek (krok 226): piętro niżej po zaliczeniu próby ruchomych ścian (zgniatacz). Czysta logika: plan sal
  * (ruchome ściany, kruszące się płyty, ruchome piaski, zapadnie, strzałki, skrzynie, drabina) i automaty pułapek.
  * Phaser (`scenes/TrapVaultScene.ts`) tylko rysuje i stosuje wyniki do bohaterów.
  */

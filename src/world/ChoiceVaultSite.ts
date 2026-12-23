@@ -39,7 +39,7 @@ interface Pedestal {
 }
 
 /**
- * Komnata wyboru (krok 219, współdzielony składnik): rząd pięciu piedestałów z różnymi przedmiotami. Każdy bohater
+ * Komnata wyboru (krok 223, współdzielony składnik): rząd pięciu piedestałów z różnymi przedmiotami. Każdy bohater
  * bierze dokładnie jeden — stoi przy piedestale i naciska [E]; wzięty piedestał gaśnie i dostaje znacznik P1/P2. Gdy
  * wszyscy żywi wzięli (solo: jeden), reszta znika. Używa jej Zatopiona cysterna po wynurzeniu i biom pułapek.
  * Logika wyboru: `systems/ChoiceVault.ts`; tu tylko rysunek, zasięg i [E].

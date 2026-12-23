@@ -21,7 +21,7 @@ import type { LightingOverlay } from '@/effects/LightingOverlay';
 import type { Enemy } from '@/entities/Enemy';
 import type { Party } from '@/entities/Party';
 import type { Player } from '@/entities/Player';
-import { itemIconFrame } from '@/entities/Pickup';
+import { itemWorldFrame } from '@/entities/Pickup';
 import type { AmbushConfig } from '@/systems/Ambush';
 import { AmbushPhase, AmbushState } from '@/systems/Ambush';
 import { type AmbushScenario, formationTiles, pickScenario, waveSize } from '@/systems/AmbushWaves';
@@ -163,7 +163,7 @@ export class AmbushManager {
     const baitAt = DungeonView.tileToWorldCenter(this.baitTile);
     if (this.variant === AmbushVariant.Flight) {
       // Przynęta-uciekinier to nie łup: ikona przedmiotu, którą da się porwać po korytarzach.
-      this.wisp = deps.scene.add.sprite(baitAt.x, baitAt.y, LOOT_ATLAS.key, itemIconFrame(this.itemId)).setDepth(RENDER_DEPTH.item);
+      this.wisp = deps.scene.add.sprite(baitAt.x, baitAt.y, LOOT_ATLAS.key, itemWorldFrame(this.itemId)).setDepth(RENDER_DEPTH.item);
       return;
     }
     this.bait = { kind: PickupKind.Item, itemId: this.itemId };

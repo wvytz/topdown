@@ -107,7 +107,7 @@ export const SPIDER_LAIR_TILESET_ASSET: TilesetAsset = {
 };
 
 /**
- * Komnaty Pułapek (krok 220): `python tools/tower_ruins_tiles.py --biome sand_vault`. Piaszczysta krypta pod piętrem —
+ * Komnaty Pułapek (krok 226): `python tools/tower_ruins_tiles.py --biome sand_vault`. Piaszczysta krypta pod piętrem —
  * złoto-ochrowa podłoga i brunatno-ceglaste mury zamiast szarych ruin; ładowany osobno (nie jest biomem piętra).
  */
 export const SAND_VAULT_TILESET_ASSET: TilesetAsset = {

@@ -3,7 +3,7 @@
  * Czyste dane — rysuje je `ui/RewardDecor.ts`, a scena `RewardScene` tylko składa ekran.
  */
 
-/** Rzadkość karty: im wyżej, tym bogatsza oprawa (relikwia i przemiana mają własne, ruchome ozdoby). */
+/** Rzadkość karty: barwa obwódki i akcentów. Surowo: żadnych ruchomych ozdób ani poświat (decyzja właściciela 21.12). */
 export type RewardRarity = 'base' | 'effect' | 'development' | 'evolution' | 'relic';
 
 export interface RewardTheme {
@@ -17,26 +17,23 @@ export interface RewardTheme {
   readonly dark: number;
   /** Tło karty: bardzo ciemne, z lekkim odcieniem rzadkości — kolor jest motywem przewodnim (obwódki, klejnoty, nagłówek), nie wypełnieniem. */
   readonly fill: number;
-  /** Poświata za ikoną i cząstki. */
-  readonly glow: number;
   /** Barwy napisów (CSS) — krótka lista, bo każda barwa to osobna tekstura fontu. */
   readonly title: string;
   readonly subtitle: string;
   readonly footer: string;
   /** Napis stopki karty. */
   readonly footerText: string;
-  /** Ozdoby: 0 — brak, 1 — nity i narożniki, 2 — dodatkowo druga ramka, klejnoty i ruchome iskry. */
-  readonly richness: 0 | 1 | 2;
+  /** Oprawa: 0 — goła ramka, 1 — dodatkowo wewnętrzna linia i narożniki. */
+  readonly richness: 0 | 1;
 }
 
 export const REWARD_THEMES: Record<RewardRarity, RewardTheme> = {
   base: {
     ribbon: null,
-    accent: 0xa0a0b8,
-    light: 0xd8d8ea,
-    dark: 0x585870,
+    accent: 0x8a8a98,
+    light: 0xb8b8c4,
+    dark: 0x4a4a5c,
     fill: 0x101016,
-    glow: 0x8890b8,
     title: '#f1e2a9',
     subtitle: '#b8ab90',
     footer: '#b8ab90',
@@ -45,63 +42,62 @@ export const REWARD_THEMES: Record<RewardRarity, RewardTheme> = {
   },
   effect: {
     ribbon: null,
-    accent: 0xd0a040,
-    light: 0xf5d98a,
-    dark: 0x7a5c20,
+    accent: 0xa88a48,
+    light: 0xd0b878,
+    dark: 0x5c4a24,
     fill: 0x14110b,
-    glow: 0xd0a040,
     title: '#f1e2a9',
-    subtitle: '#d0b078',
-    footer: '#e0b24c',
+    subtitle: '#c0a878',
+    footer: '#c8a860',
     footerText: '★ efekt broni',
     richness: 1,
   },
   development: {
     ribbon: 'KARTA ROZWOJU',
-    accent: 0x8affa0,
-    light: 0xd0ffd8,
-    dark: 0x3a8a50,
+    accent: 0x6aa07a,
+    light: 0xa0cca8,
+    dark: 0x335a40,
     fill: 0x0b130e,
-    glow: 0x6ae08a,
-    title: '#e4ffe8',
-    subtitle: '#9be08a',
-    footer: '#9be08a',
+    title: '#dcefe0',
+    subtitle: '#9cc890',
+    footer: '#9cc890',
     footerText: '▲ rozwija twój przedmiot',
     richness: 1,
   },
   evolution: {
     ribbon: 'PRZEMIANA',
-    accent: 0xf5c542,
-    light: 0xfff0b0,
-    dark: 0x9a7424,
+    accent: 0xb89a44,
+    light: 0xdcc27c,
+    dark: 0x6a5420,
     fill: 0x15120a,
-    glow: 0xf5c542,
-    title: '#ffe48a',
-    subtitle: '#f5c542',
-    footer: '#f5c542',
+    title: '#eadca8',
+    subtitle: '#d8be6a',
+    footer: '#d8be6a',
     footerText: '★ efekt broni',
-    richness: 2,
+    richness: 1,
   },
   relic: {
     ribbon: 'RELIKWIA',
-    accent: 0xc8304a,
-    light: 0xff8aa0,
-    dark: 0x6a1426,
+    accent: 0xa03a48,
+    light: 0xd08090,
+    dark: 0x5a1c28,
     fill: 0x170b10,
-    glow: 0xff4a68,
-    title: '#ffd0d8',
-    subtitle: '#ff8aa0',
-    footer: '#ff8aa0',
+    title: '#ecd0d4',
+    subtitle: '#d89aa6',
+    footer: '#d89aa6',
     footerText: '◆ relikwia bossa',
-    richness: 2,
+    richness: 1,
   },
 };
+
+/** Iskry na ikonie przemiany (barwa jak `EVOLVED_SPARK` w `tools/loot_sprites.py`) znikają z karty nagrody. */
+export const EVOLVED_SPARKLE = { color: [232, 250, 255] as const, cornerSize: 4 } as const;
 
 export const REWARD_SCREEN = {
   layout: {
     /** Środek rzędu kart (płótno 960×540). */
     cardCenterY: 316,
-    headingY: 62,
+    headingY: 56,
     hintY: 112,
     pickerY: 136,
     /** Odległość legendy od dołu kart. */
@@ -110,9 +106,9 @@ export const REWARD_SCREEN = {
   /** Wnętrze karty (od górnej krawędzi). */
   card: {
     iconFrameTop: 27,
-    iconFrameSize: 70,
-    iconCenterY: 62,
-    titleTop: 106,
+    iconFrameSize: 90,
+    iconCenterY: 72,
+    titleTop: 124,
     /** Przerwy między kolejnymi wierszami wnętrza. */
     gap: 5,
     pipsHeight: 14,
@@ -120,29 +116,43 @@ export const REWARD_SCREEN = {
     /** Ile pyłków (pojedynczych pikseli) rozsypanych po tle karty. */
     dust: 70,
     /** Ile px wyżej niż w spoczynku unosi się karta pod myszą / padem. */
-    hoverLift: 5,
+    hoverLift: 3,
     /** Szerokość łamania opisu (karta minus marginesy). */
     textMargin: 22,
   },
   /** Wejście ekranu (ms). Karty stają się aktywne po `BOSS_REWARD.armDelayMs`. */
   intro: {
-    backdropMs: 280,
-    headingDelayMs: 80,
-    headingMs: 520,
-    headingStartScale: 1.7,
-    cardDelayMs: 220,
-    cardStaggerMs: 110,
-    cardRiseMs: 460,
-    risePx: 38,
+    backdropMs: 200,
+    headingDelayMs: 40,
+    headingMs: 260,
+    cardDelayMs: 120,
+    cardStaggerMs: 70,
+    cardRiseMs: 300,
+    risePx: 14,
     /** Przygaszenie kart do chwili uaktywnienia (jak dawniej — sygnał „jeszcze nie klikaj”). */
     dimmedAlpha: 0.45,
   },
-  /** Po wyborze: wybrana karta błyska, reszta gaśnie, potem gra rusza. */
-  pick: { holdMs: 300, popScale: 1.07, othersAlpha: 0.12 },
-  /** Promienie światła za kartami. */
-  rays: { alpha: 0.075, degPerSec: 2.2, scale: 6, count: 14 },
-  /** Cząstki: iskry z dołu ekranu i ozdobne mignięcia przy ikonach. */
-  particles: { emberEveryMs: 95, emberLifeMs: [4500, 7500] as const, twinkleEveryMs: 340, glowPulseMs: 1500 },
-  /** Barwy akcentu nagłówka i tła. */
-  heading: { text: '#ffe48a', gold: 0xf5c542, goldDark: 0x9a7424, plate: 0x0b0a10, plateAlpha: 0.88 },
+  /**
+   * Animacja przemiany po wybraniu karty przemiany (21.12 → 23.12, prośba właściciela: „jak ewolucja w Pokémonach,
+   * z poświatą dookoła”): ekran gaśnie, ikona staje się białą sylwetką i coraz szybciej zmienia się ze starej w nową,
+   * błysk, odsłonięcie nowej ikony z pierścieniami. Kliknięcie lub klawisz po `introMs` pomija resztę.
+   */
+  evolve: {
+    veilMs: 320,
+    introMs: 700,
+    /** Odstępy kolejnych zmian sylwetki (ms) — coraz krótsze. */
+    flickerMs: [420, 360, 300, 250, 200, 160, 130, 105, 85] as readonly number[],
+    flashMs: 90,
+    flashFadeMs: 480,
+    revealMs: 500,
+    holdMs: 1500,
+    iconScale: 8,
+    halo: 0x9fe8ff,
+    haloRadii: [100, 82, 64, 46] as readonly number[],
+    ringMs: 900,
+  },
+  /** Po wyborze zwykłej karty: wybrana karta zostaje, reszta gaśnie, potem gra rusza. */
+  pick: { holdMs: 180, othersAlpha: 0.12 },
+  /** Nagłówek: kostna barwa napisu i linia pod nim. */
+  heading: { text: '#d8ccb0', rule: 0x6a6458 },
 } as const;
