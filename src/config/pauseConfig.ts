@@ -118,15 +118,27 @@ export const PAUSE_CONFIG = {
   },
   /** Wersja mobilna (krok 96): opis dotyku zamiast klawiszy; wszystko się stuka. */
   mobile: {
+    /** Tryb arcade (krok 227, domyślny). */
     controls: [
       'Lewa część ekranu — gałka ruchu (idzie za kciukiem)',
+      'Atak leci sam w cel ze złotym pierścieniem',
+      'ZRYW — tam, gdzie pchasz gałkę; stojąc — od wroga',
+      'STRZAŁ / WYRWA / SALWA — stuknij (celuje sam)',
+      'albo przeciągnij od miejsca dotyku w stronę celu',
+      'SZAŁ / NOVA / TOTEM — ultimate (gdy pasek mocy pełny)',
+      'E — kapliczka, schody · łuk wokół przycisku — ładowanie',
+    ],
+    /** Atak ręczny (dawny układ z przyciskiem ataku). */
+    manualControls: [
+      'Lewa część ekranu — gałka ruchu (idzie za kciukiem)',
       'Duże kółko — atak od razu, celuje sam',
-      'przeciągnij kółko w stronę celu — celujesz ty',
-      'STRZAŁ / PROMIEŃ / SALWA — przeciągnij lub stuknij',
+      'przeciągnij od miejsca dotyku w stronę celu — celujesz ty',
+      'STRZAŁ / WYRWA / SALWA — przeciągnij lub stuknij',
       'ZRYW — dash · E — kapliczka, schody',
       'SZAŁ / NOVA / TOTEM — ultimate (gdy pasek mocy pełny)',
       'Złoty łuk wokół ZRYWU i ultimate — ładowanie',
     ],
+    attackMode: (auto: boolean): string => `Atak: ${auto ? 'AUTOMATYCZNY' : 'RĘCZNY'}`,
     hint: 'Stuknij pozycję',
   },
 } as const;

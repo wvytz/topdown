@@ -79,11 +79,16 @@ export function touchAimDirection(shot: Vector2 | null, attack: Vector2 | null, 
   return move.x === 0 && move.y === 0 ? previous : normalize(move);
 }
 
+/** Czy z miejsca bohatera widać punkt (krok 227: bez celowania przez ściany). */
+export type SightCheck = (point: Vector2) => boolean;
+
+const ALWAYS_CLEAR: SightCheck = () => true;
+
 /**
- * Automatyczne celowanie po stuknięciu (jak w Brawl Stars): kierunek do najbliższego celu w zasięgu;
+ * Automatyczne celowanie po stuknięciu (jak w Brawl Stars): kierunek do najbliższego widocznego celu w zasięgu;
  * null, gdy nikogo nie ma — wtedy atak leci w bieżącym kierunku.
  */
-export function autoAimDirection(origin: Vector2, targets: Iterable<AimTarget>, range: number): Vector2 | null {
+export function autoAimDirection(origin: Vector2, targets: Iterable<AimTarget>, range: number, canSee: SightCheck = ALWAYS_CLEAR): Vector2 | null {
   if (range <= 0) return null;
   let best: Vector2 | null = null;
   let bestDistance = Infinity;
@@ -93,9 +98,42 @@ export function autoAimDirection(origin: Vector2, targets: Iterable<AimTarget>, 
     const dist = Math.hypot(dx, dy);
     // Liczy się brzeg celu: duży boss obok jest „bliżej” niż mały pająk tuż za nim.
     const edge = dist - target.radius;
-    if (dist === 0 || edge > range || edge >= bestDistance) continue;
+    if (dist === 0 || edge > range || edge >= bestDistance || !canSee(target)) continue;
     best = { x: dx / dist, y: dy / dist };
     bestDistance = edge;
   }
   return best;
+}
+
+/**
+ * Przeciągnięcie przycisku ataku (krok 227): kierunek od miejsca dotknięcia, dopiero gdy kciuk odjedzie dalej
+ * niż `threshold`. Bliżej to drgnięcie — null (celowanie samo, a puszczenie liczy się jako stuknięcie).
+ */
+export function dragDirection(dx: number, dy: number, threshold: number): Vector2 | null {
+  const length = Math.hypot(dx, dy);
+  return length > threshold ? { x: dx / length, y: dy / length } : null;
+}
+
+/** Odchylenia od „prosto od wroga” (rad), sprawdzane po kolei, gdy tam jest ściana. */
+const ESCAPE_TURNS = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2] as const;
+
+/**
+ * Kierunek zrywu bez wychylonej gałki ruchu (krok 227): od najbliższego widocznego wroga w zasięgu, w razie ściany
+ * skosem albo w bok. null — nikogo w pobliżu (zryw leci jak dawniej, w stronę celowania).
+ */
+export function escapeDirection(
+  origin: Vector2,
+  targets: Iterable<AimTarget>,
+  range: number,
+  probe: number,
+  canSee: SightCheck = ALWAYS_CLEAR,
+): Vector2 | null {
+  const toward = autoAimDirection(origin, targets, range, canSee);
+  if (!toward) return null;
+  const away = Math.atan2(-toward.y, -toward.x);
+  for (const turn of ESCAPE_TURNS) {
+    const direction = { x: Math.cos(away + turn), y: Math.sin(away + turn) };
+    if (canSee({ x: origin.x + direction.x * probe, y: origin.y + direction.y * probe })) return direction;
+  }
+  return { x: Math.cos(away), y: Math.sin(away) };
 }

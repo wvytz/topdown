@@ -10,3 +10,12 @@ describe('TouchState — ostrzał automatyczny łucznika (krok U12c)', () => {
     expect(state.fireLock).toBe(false);
   });
 });
+
+describe('TouchState — strzał z machnięcia (krok 227)', () => {
+  it('niesie kierunek do jednego odczytu', () => {
+    const state = new TouchState();
+    state.queueShot({ x: 0, y: -1 });
+    expect(state.consumeTaps()).toMatchObject({ shot: true, flickAim: { x: 0, y: -1 } });
+    expect(state.consumeTaps()).toMatchObject({ shot: false, flickAim: null });
+  });
+});

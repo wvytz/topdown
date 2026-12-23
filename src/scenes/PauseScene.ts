@@ -12,6 +12,7 @@ import { NAME_BOX_TEXT } from '@/config/nameFilterConfig';
 import { saveSummary } from '@/systems/SaveGame';
 import { MenuCommand } from '@/systems/gamepadInput';
 import { currentPlatform } from '@/core/platform';
+import { attackMode } from '@/input/attackMode';
 import { bindPadMenu } from '@/input/PadMenuInput';
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { AUDIO_TEXT, MUSIC_PRESET_NAMES, MUTE_KEY } from '@/config/audioConfig';
@@ -112,7 +113,7 @@ export class PauseScene extends Phaser.Scene {
     this.pauseData = data;
     this.resumed = false;
     this.mobile = currentPlatform() === 'mobile';
-    this.options = { canSave: data.onSave !== null, display: !this.mobile, feedback: feedbackUi.available };
+    this.options = { canSave: data.onSave !== null, display: !this.mobile, feedback: feedbackUi.available, touch: this.mobile };
     this.pendingPage = null;
     this.countdown = null;
     const { width, height } = this.scale;
@@ -318,6 +319,12 @@ export class PauseScene extends Phaser.Scene {
       case PauseItem.Feedback:
         this.openFeedback(false);
         break;
+      case PauseItem.AttackMode:
+        attackMode.toggle();
+        sound.play(SoundCue.UiMove);
+        // Cała strona od nowa — opis sterowania zależy od trybu.
+        this.pendingPage = { page: PausePage.Controls, cursor: null };
+        break;
       case PauseItem.PlayerName:
         sound.play(SoundCue.UiMove);
         this.nameBox.open(() => {
@@ -373,7 +380,8 @@ export class PauseScene extends Phaser.Scene {
       add(uiTextFromStyle(this, cx, L.subtitleY, subtitle, { ...this.style, fontSize: '14px', color: unavailable ? COLORS.error : '#d8c0ff' }).setOrigin(0.5));
     }
     if (page === PausePage.Controls) {
-      const lines = this.mobile ? PAUSE_CONFIG.mobile.controls : PAUSE_CONFIG.controls;
+      const mobileLines = attackMode.auto ? PAUSE_CONFIG.mobile.controls : PAUSE_CONFIG.mobile.manualControls;
+      const lines = this.mobile ? mobileLines : PAUSE_CONFIG.controls;
       add(
         uiTextFromStyle(this, cx, L.controlsY, lines.join('\n'), { ...this.style, fontSize: '13px', color: '#c8c8d8', align: 'center', lineSpacing: 4 })
           .setOrigin(0.5, 0),
@@ -473,6 +481,8 @@ export class PauseScene extends Phaser.Scene {
         return DISPLAY_TEXT.fullscreen(display.fullscreen);
       case PauseItem.PlayerName:
         return NAME_BOX_TEXT.pauseItem(this.playerName.load());
+      case PauseItem.AttackMode:
+        return PAUSE_CONFIG.mobile.attackMode(attackMode.auto);
       default:
         return T[item as keyof typeof T] as string;
     }

@@ -92,6 +92,8 @@ export const MENU_TEXT = {
   floorBack: 'WRÓĆ',
   loadTitle: 'Wczytaj grę',
   loadEmpty: 'Brak zapisów.\nZapisz grę w pauzie (Esc): klawisze 1, 2, 3.',
+  /** Telefon (krok 227): bez klawiszy. */
+  loadEmptyTouch: 'Brak zapisów.\nZapisz grę w pauzie: przycisk PAUZA.',
   load: 'Trzy sloty zapisu.\nZapis = stan z wejścia na piętro.',
   controlsTitle: 'Sterowanie',
   controls: [
@@ -101,6 +103,15 @@ export const MENU_TEXT = {
     'E — kapliczka, schody',
     'Esc / P — pauza i zapis gry',
     'F9 — raport błędów',
+  ],
+  /** Telefon (krok 227); pełny opis przycisków w pauzie → Sterowanie. */
+  controlsTouch: (auto: boolean): readonly string[] => [
+    'Lewy kciuk — ruch',
+    auto ? 'Atak leci sam w oznaczony cel' : 'Duże kółko — atak',
+    'ZRYW — unik',
+    'STRZAŁ / WYRWA / SALWA — umiejętność',
+    'E — kapliczka, schody',
+    'Zmiana sposobu ataku: PAUZA → Sterowanie',
   ],
   slotBack: 'WRÓĆ',
   // Podpowiedzi klawiszy i usuwania zapisu — zależne od urządzenia (krok U9c): `config/inputHintConfig.ts`.

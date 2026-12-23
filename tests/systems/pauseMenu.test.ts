@@ -58,3 +58,10 @@ describe('strona „Moje przedmioty” (krok 162)', () => {
     expect(pauseBack(PausePage.Items)).toEqual({ page: PausePage.Main, cursor: PauseItem.Items });
   });
 });
+
+describe('przełącznik sposobu ataku (krok 227)', () => {
+  it('jest na stronie „Sterowanie” tylko na telefonie', () => {
+    expect(pauseItems(PausePage.Controls, { canSave: true, display: false, touch: true })).toEqual([PauseItem.AttackMode, PauseItem.Back]);
+    expect(pauseItems(PausePage.Controls, { canSave: true, display: true })).toEqual([PauseItem.Back]);
+  });
+});

@@ -36,6 +36,12 @@ export const TOUCH_STICK = {
   restHint: { left: 96, bottom: 96 },
   /** Gałki przycisków ataku: promień przeciągnięcia (px CSS). */
   aimRadius: 52,
+  /**
+   * Krok 227: celowanie ręczne zaczyna się dopiero po przeciągnięciu o tyle px CSS od miejsca dotknięcia.
+   * Wcześniej gałka miała środek w środku przycisku — dotyk kilka mm od środka z drgnięciem celował w stronę kciuka,
+   * SALWA strzelała od razu w bok, a stuknięcie ŁUK nie było stuknięciem.
+   */
+  dragThreshold: 18,
 } as const;
 
 /**
@@ -92,6 +98,45 @@ export const TOUCH_BUTTONS = {
  * wyników telefonu); `enabled: false` przywraca wyłącznie trzymanie.
  */
 export const TOUCH_ARCHER_FIRE_LOCK = { enabled: true } as const;
+
+/**
+ * Układ trybu arcade (krok 227): atak leci sam, więc duże kółko pod kciukiem to ZRYW. Obok tylko umiejętność
+ * (STRZAŁ / WYRWA / SALWA), ultimate i E — dwa kciuki wystarczają.
+ */
+export const TOUCH_BUTTONS_ARCADE = {
+  dash: { right: 92, bottom: 84, radius: 46 },
+  shoot: { right: 46, bottom: 186, radius: 44 },
+  ultimate: { right: 196, bottom: 54, radius: 36 },
+  interact: { right: 200, bottom: 150, radius: 28 },
+} as const;
+
+/** Zryw bez wychylonej gałki ruchu (krok 227): od najbliższego wroga w tym zasięgu, nie w jego stronę. */
+export const TOUCH_ESCAPE = {
+  /** Wróg bliżej niż to (px świata) wyznacza kierunek ucieczki. */
+  range: 200,
+  /** Tyle wolnej drogi (px świata) sprawdzamy, żeby nie zrywać się w ścianę. */
+  probe: 80,
+  /** Tyle ms kierunek ucieczki zostaje po stuknięciu ZRYW. */
+  holdMs: 110,
+} as const;
+
+/** Tryb arcade (krok 227): atak automatyczny na telefonie. Zasięgi w px świata, liczone do brzegu celu. */
+export const TOUCH_ARCADE = {
+  /** Barbarzyńca: cios rusza, gdy cel jest w zasięgu miecza pomniejszonym o ten zapas. */
+  meleeMargin: 2,
+  /** Czarodziejka (kule) i łucznik (strzały): od tego dystansu strzelają sami. */
+  sorceryRange: 220,
+  archeryRange: 250,
+  /** Urny, skrzynie i kokony skarbu: bohaterowie dystansowi rozbijają je z bliska, gdy nie ma wroga w zasięgu. */
+  breakableRange: 70,
+  /** Inny wróg przejmuje cel dopiero, gdy jest o tyle bliżej — pierścień nie skacze co chwilę. */
+  stickiness: 24,
+  /** Cel z poprzedniej klatki to ten, który jest nie dalej niż tyle od dawnego miejsca. */
+  matchRadius: 32,
+} as const;
+
+/** Złoty pierścień wokół celu (krok 227): promień = promień celu + `padding`. */
+export const TOUCH_FOCUS_RING = { color: 0xf0c848, alpha: 0.9, width: 2, padding: 6 } as const;
 
 /** Napisy na przyciskach; przyciski ataku zależą od broni bohatera. */
 export const TOUCH_LABELS = {
