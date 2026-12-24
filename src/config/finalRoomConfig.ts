@@ -53,7 +53,7 @@ export const STUDY = {
   brazier: piece('brazier', 1, 40, { frames: 4, fps: 9, glow: { color: 0xffa040, radius: 92, alpha: 0.5, dy: -20 } }),
   armor: piece('armor', 1, 60),
   bookcase: piece('bookcase', 2, 60),
-  /** Artefakty na piedestałach, po kolei po obu stronach biurka. */
+  /** Artefakty na piedestałach, po kolei po obu stronach biurka (ten ze środka sali pomijany). */
   relics: [
     piece('relic_idol', 1, 56, { glow: { color: WARM, radius: 34, alpha: 0.45, dy: -44 } }),
     piece('relic_skull', 1, 56, { glow: { color: COLD, radius: 36, alpha: 0.5, dy: -44 } }),
@@ -64,6 +64,42 @@ export const STUDY = {
   ] as readonly PropDef[],
   /** Portret gospodarza i mapa świata na licach. */
   faces: { portrait: { frame: 'portrait', w: 1 }, map: { frame: 'worldmap', w: 2 } },
+} as const;
+
+/**
+ * Artefakt na środku gabinetu (prośba właściciela 24.12: „na środku pomieszczenia będzie trzeba przejść po zapadniach,
+ * by podnieść losowy artefakt Indiego”). Piedestał stoi na wyspie 1×1 w pierścieniu zapadni (5×5, w ciasnej sali 3×3);
+ * wzięcie artefaktu uruchamia zawalanie pola pierścieniami od środka. Nagroda to losowy przedmiot z puli.
+ */
+export const ARTIFACT_FIELD = {
+  sizes: [5, 3] as readonly number[],
+  trapdoors: { depthTiles: { min: 1, max: 1 }, warnMs: 420, openMs: 2200, fallDamage: 12 },
+  /** Opóźnienie zapadania się kolejnego pierścienia po wzięciu (ms). */
+  collapseRingMs: 500,
+  /** Bohater bliżej środka wyspy niż tyle px — artefakt jest jego. */
+  takeRadiusPx: 17,
+  /** Gdy bohater nie ma już na żaden przedmiot miejsca. */
+  fallbackGold: 150,
+  seedSalt: 0x1dd1,
+} as const;
+
+/** Karty eksponatów (prośba właściciela 24.12: „informacje o każdym z nich po naciśnięciu E”), klucz — klatka atlasu. */
+export const EXHIBITS = {
+  radiusPx: 46,
+  wrapPx: 210,
+  prompt: '[E] Obejrzyj',
+  close: '[E] Zamknij',
+  colors: { bg: 0x1c120c, border: 0xc89a3c, title: '#ffd36a', text: '#f2e6c8', hint: '#b89a72' },
+  info: {
+    relic_idol: { title: 'Złoty bożek', text: 'Waży tyle co worek piasku. Poprzedni śmiałek próbował go tak właśnie podmienić. Nie wyszło.' },
+    relic_skull: { title: 'Kryształowa czaszka', text: 'Wyszlifowana z jednego kryształu. Świeci w ciemności i podobno szepcze, co czeka piętro wyżej.' },
+    relic_mask: { title: 'Nefrytowa maska', text: 'Maska władcy, który kazał postawić wieżę. Zdjęto ją z niego dopiero po trzeciej próbie.' },
+    relic_vase: { title: 'Waza z hieroglifami', text: 'Waza pogrzebowa. Hieroglify mówią: „Kto otworzy, ten sprząta”.' },
+    relic_tablet: { title: 'Tablica wieży', text: 'Plan wieży wyryty w kamieniu. Odłamano górny róg — ten, gdzie było napisane, co jest na szczycie.' },
+    armor: { title: 'Zbroja strażnika', text: 'Zbroja „z epoki”. Pod naramiennikiem metka: wypożyczalnia rekwizytów, zwrot do piątku.' },
+    portrait: { title: 'Portret gospodarza', text: 'Kolekcjoner wszystkiego, co nie jego. Uciekł na wyższe piętra i zostawił tylko portret z monoklem.' },
+    worldmap: { title: 'Mapa wypraw', text: 'Świat sprzed upadku. Czerwona nitka odwiedza pół globu i kończy się w wieży. Stąd już nie wraca.' },
+  } as Readonly<Record<string, { readonly title: string; readonly text: string }>>,
 } as const;
 
 /** Ścianka działowa z regipsu: grubość (px), wysokość widocznego lica i szerokość drzwi (kafle). */

@@ -14,7 +14,13 @@ import { VAULT_PROPS } from '@/config/biomePropsConfig';
 import { RenderQuality } from '@/core/displayTypes';
 import { BiomePropsView } from '@/effects/BiomePropsView';
 import { planBiomeProps } from '@/systems/BiomeProps';
-import { planStudy } from '@/systems/FinalRoom';
+import { ARTIFACTS, nearestExhibit, planStudy } from '@/systems/FinalRoom';
+import type { Exhibit, FinalRoomPlan } from '@/systems/FinalRoom';
+import { ARTIFACT_FIELD, EXHIBITS } from '@/config/finalRoomConfig';
+import { ITEM_DEFINITIONS } from '@/config/lootConfig';
+import { ExhibitCard } from '@/effects/ExhibitCard';
+import { pickWeightedItem } from '@/systems/Loot';
+import type { ItemId } from '@/core/lootTypes';
 import { vaultReservedTiles, wallsWithoutPillars } from '@/systems/VaultPropSpace';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import { createRng, deriveSeed } from '@/core/random';
@@ -144,6 +150,16 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
   private status!: UiText;
   private crumble!: CrumbleField;
   private trapdoors!: TrapdoorField;
+  /** Gabinet złola (krok 243): zapadnie wokół artefaktu, karta eksponatu i to, co z artefaktu przyniesiemy na piętro. */
+  private study: FinalRoomPlan | null = null;
+  private relicTrap!: TrapdoorField;
+  private artifactSeed = 0;
+  private artifactTaken = false;
+  private artifact: { slot: number; itemId: ItemId } | null = null;
+  private card!: ExhibitCard;
+  private cardFrame: string | null = null;
+  private cardUntil = 0;
+  private nearExhibit = false;
   /** Kafle, na których nie wolno zapisać „ostatniego pewnego miejsca” (płyty, strefy ścian). */
   private unsafe = new Set<string>();
   private lastSafe: Vector2[] = [];
@@ -210,6 +226,15 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     for (const p of this.plan.pistons) for (const t of sweptTiles(p, TILE_SIZE)) this.unsafe.add(tileKey(t));
     for (const patch of this.plan.crumbles) for (const t of patch.tiles) this.unsafe.add(tileKey(t));
     for (const band of this.plan.trapdoors) for (const t of band.tiles) this.unsafe.add(tileKey(t));
+    this.artifactSeed = deriveSeed(seed, ARTIFACT_FIELD.seedSalt);
+    this.study = planStudy({ floor: this.plan.floor, tilePx: TILE_SIZE, exitTile: this.plan.exitTile, route: this.plan.route, artifactPick: this.artifactSeed % ARTIFACTS.length });
+    const ring = this.study?.artifact?.tiles ?? [];
+    this.relicTrap = new TrapdoorField([{ id: -1, roomId: this.study?.room.id ?? -1, tiles: ring }], ARTIFACT_FIELD.trapdoors);
+    for (const t of ring) this.unsafe.add(tileKey(t));
+    this.artifactTaken = false;
+    this.artifact = null;
+    this.cardFrame = null;
+    this.nearExhibit = false;
 
     // Kafle biomu piętra, z którego spadli; ciepły mrok lochu robi nakładka (własny arkusz — etap 2, docs).
     // Własny arkusz piaszczystej krypty (krok 226); wystrój ścian i podłogi z ruin, bo arkusz ma ten sam układ kafli.
@@ -237,6 +262,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       critters: () => this.props?.critterTargets() ?? [],
     });
     this.floorGfx = this.add.graphics().setDepth(RENDER_DEPTH.floorHazard);
+    this.card = new ExhibitCard(this);
     this.gfx = this.add.graphics().setDepth(RENDER_DEPTH.crusher);
     this.status = uiText(this, 0, 0, '', { color: V.colors.hit, align: 'center' }).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.worldText).setVisible(false);
 
@@ -261,13 +287,14 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
   private buildProps(seed: number): void {
     const space = vaultReservedTiles(this.plan, TILE_SIZE);
     // Sala z drabiną (krok 235): gabinet złola jak z Indiany Jonesa — biurko, artefakty, zbroja.
-    const study = planStudy({ floor: this.plan.floor, tilePx: TILE_SIZE, exitTile: this.plan.exitTile, route: this.plan.route });
+    const study = this.study;
     const random = planBiomeProps(
       { floor: this.plan.floor, walls: wallsWithoutPillars(this.plan), tilePx: TILE_SIZE, reserved: new Set([...space.reserved, ...(study?.reserved ?? [])]), blockedFaces: space.blockedFaces, route: this.plan.route },
       VAULT_PROPS,
       createRng(deriveSeed(seed, VAULT_PROPS.seedSalt)),
     );
-    const plan = study ? { props: [...random.props, ...study.props], clutter: random.clutter, faces: [...random.faces, ...study.faces] } : random;
+    const relic = study?.artifact ? [study.artifact.prop] : [];
+    const plan = study ? { props: [...random.props, ...study.props, ...relic], clutter: random.clutter, faces: [...random.faces, ...study.faces] } : random;
     this.props = new BiomePropsView(this, {
       theme: 'vault',
       floor: this.plan.floor,
@@ -487,7 +514,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       enemiesAlive: 0,
       stairsUnlocked: false,
       onStairs: false,
-      canInteract: false,
+      canInteract: this.nearExhibit || this.card.open,
       isPlayerDead: ready && this.players.every((p) => p.isDead),
       minimap: ready ? this.minimapData() : null,
       boss: null,
@@ -540,9 +567,10 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       if (event.kind === 'fall') sound.play(SoundCue.AmbRubble, at);
       else sound.play(SoundCue.Impact, at);
     });
-    for (const tile of this.trapdoors.update(time).opened) sound.play(SoundCue.Stomp, { x: (tile.x + 0.5) * TILE_SIZE, y: (tile.y + 0.5) * TILE_SIZE });
+    for (const tile of [...this.trapdoors.update(time).opened, ...this.relicTrap.update(time).opened]) sound.play(SoundCue.Stomp, { x: (tile.x + 0.5) * TILE_SIZE, y: (tile.y + 0.5) * TILE_SIZE });
 
     let climbing = false;
+    let near: Exhibit | null = null;
     this.players.forEach((player, i) => {
       if (player.isDead) return;
       const actions = this.inputs[i]!.getActions({
@@ -569,6 +597,8 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
         player.setWindPush({ x: 0, y: 0 });
       }
       this.combat.tick(i, actions, time);
+      if (!(i > 0 && this.vault.botPartner)) near = this.examine(player, actions.interact, time) ?? near;
+      this.takeArtifact(i, player, time);
 
       if (!dashing) {
         // Kruche płyty i zapadnie reagują na stanie bohatera; dash przelatuje nad nimi.
@@ -579,6 +609,10 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
         if (this.trapdoors.has(tile)) {
           this.trapdoors.step(tile, time);
           if (this.trapdoors.isOpen(tile)) this.fall(i, player, C.trapdoors.fallDamage, time);
+        }
+        if (this.relicTrap.has(tile)) {
+          this.relicTrap.step(tile, time);
+          if (this.relicTrap.isOpen(tile)) this.fall(i, player, ARTIFACT_FIELD.trapdoors.fallDamage, time);
         }
         if (!player.isDead && !this.unsafe.has(tileKey(tile)) && !sand && !solidAt(plan.floor, TILE_SIZE, body.center.x, body.center.y)) {
           this.lastSafe[i] = { x: body.center.x, y: body.center.y };
@@ -597,6 +631,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       });
       if (!player.isDead && nearExitPoint(plan, player, C.exit.radiusPx)) climbing = true;
     });
+    this.updateCard(near, time);
     this.combat.update(time);
     this.updateCreatures(time, this.lastDt);
     const focusInput = this.inputs[0];
@@ -604,6 +639,71 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     if (this.hitMemory.size > 600) this.hitMemory.clear();
     if (this.players.every((p) => p.isDead)) this.beginLost(time);
     else if (climbing) this.beginClimbing(time);
+  }
+
+  /** [E] przy eksponacie (krok 243): otwiera albo zamyka jego tabliczkę. Zwraca eksponat w zasięgu. */
+  private examine(player: Player, pressed: boolean, time: number): Exhibit | null {
+    const exhibit = nearestExhibit(this.study?.exhibits ?? [], player);
+    if (pressed && this.card.open && (!exhibit || this.cardFrame === exhibit.frame)) this.closeCard();
+    else if (pressed && exhibit) {
+      const info = EXHIBITS.info[exhibit.frame]!;
+      this.card.show(info.title, info.text, EXHIBITS.close, exhibit);
+      this.cardFrame = exhibit.frame;
+      this.cardUntil = Number.POSITIVE_INFINITY;
+      sound.play(SoundCue.UiConfirm);
+      diag.note('vault-exhibit', { frame: exhibit.frame, at: Math.round(time) });
+    }
+    return exhibit;
+  }
+
+  private closeCard(): void {
+    if (this.card.open) sound.play(SoundCue.UiBack);
+    this.card.hide();
+    this.cardFrame = null;
+  }
+
+  /** Karta znika po odejściu od rzeczy (tabliczka artefaktu — po czasie); podpowiedź [E] nad najbliższą. */
+  private updateCard(near: Exhibit | null, time: number): void {
+    this.nearExhibit = near !== null;
+    if (this.card.open) {
+      const humans = this.players.filter((p, i) => !p.isDead && !(i > 0 && this.vault.botPartner));
+      const reading = this.study?.exhibits.filter((e) => e.frame === this.cardFrame) ?? [];
+      const gone = this.cardUntil === Number.POSITIVE_INFINITY && !humans.some((p) => nearestExhibit(reading, p, EXHIBITS.radiusPx + 26));
+      if (gone || time >= this.cardUntil) this.closeCard();
+    }
+    this.card.layout();
+    this.card.showPrompt(near && this.cardFrame !== near.frame ? near : null);
+  }
+
+  /** Artefakt z wyspy (krok 243): losowy przedmiot dla tego, kto go wziął, a posadzka wokół zaczyna się zapadać. */
+  private takeArtifact(slot: number, player: Player, time: number): void {
+    const field = this.study?.artifact;
+    if (!field || this.artifactTaken || player.isDead || (slot > 0 && this.vault.botPartner)) return;
+    const at = { x: (field.island.x + 0.5) * TILE_SIZE, y: (field.island.y + 0.5) * TILE_SIZE };
+    const body = (player.body as Phaser.Physics.Arcade.Body).center;
+    if (Math.hypot(body.x - at.x, body.y - at.y) > ARTIFACT_FIELD.takeRadiusPx) return;
+    this.artifactTaken = true;
+    const info = EXHIBITS.info[field.prop.def.frame]!;
+    const itemId = pickWeightedItem(this.vault.artifactPool(slot), createRng(this.artifactSeed));
+    let reward: string;
+    if (itemId) {
+      this.artifact = { slot, itemId };
+      const def = ITEM_DEFINITIONS[itemId];
+      reward = `ZDOBYTE: ${def.name} — ${def.effect}`;
+    } else {
+      this.goldFound += ARTIFACT_FIELD.fallbackGold;
+      reward = V.text.gold(ARTIFACT_FIELD.fallbackGold);
+    }
+    this.props?.setPropFrame(field.prop, 'relic_empty');
+    this.card.show(`ARTEFAKT: ${info.title}`, reward, '', { x: at.x, top: at.y - 40, bottom: at.y + TILE_SIZE });
+    this.cardFrame = field.prop.def.frame;
+    this.cardUntil = time + 5000;
+    this.relicTrap.collapse(field.island, time, ARTIFACT_FIELD.collapseRingMs);
+    this.say(V.text.artifact, 2600);
+    sound.play(SoundCue.ItemPickup, player);
+    sound.play(SoundCue.AmbRumble, player);
+    screenFx.shake(this.cameras.main, 500, 0.005, { force: true });
+    diag.note('vault-artifact', { floor: this.vault.floorNumber, slot, item: itemId ?? 'gold', frame: field.prop.def.frame });
   }
 
   /** Upadek (zapadnia albo dziura po kruchej płycie): obrażenia i powrót na ostatni pewny kafel. */
@@ -705,7 +805,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     if (this.finished) return;
     this.finished = true;
     const hp = this.players.map((p) => Math.max(0, Math.round(p.health.value)));
-    this.vault.onClimb({ outcome, hp, gold: this.goldFound });
+    this.vault.onClimb({ outcome, hp, gold: this.goldFound, artifact: this.artifact });
   }
 
   private floating(at: Vector2, text: string, color: string): void {
@@ -794,13 +894,17 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     }
 
     // Zapadnie: deski z szparami i nitami; ostrzeżenie — drżą i czerwienieją; otwarte — czarna dziura z klapami.
-    for (const band of plan.trapdoors) {
-      for (const tile of band.tiles) {
+    const bands: [TrapdoorField, readonly TilePoint[]][] = [
+      [this.trapdoors, plan.trapdoors.flatMap((band) => band.tiles)],
+      [this.relicTrap, this.study?.artifact?.tiles ?? []],
+    ];
+    for (const [traps, tiles] of bands) {
+      for (const tile of tiles) {
         const px = tile.x * T;
         const py = tile.y * T;
         if (!near(px, py, T)) continue;
-        const phase = this.trapdoors.phaseOf(tile);
-        const progress = this.trapdoors.progressOf(tile, time);
+        const phase = traps.phaseOf(tile);
+        const progress = traps.progressOf(tile, time);
         if (phase === TrapdoorPhase.Open) {
           const close = progress > 0.8 ? (progress - 0.8) / 0.2 : 0;
           f.fillStyle(V.trapdoor.open, 1).fillRect(px + 1, py + 1, T - 2, T - 2);

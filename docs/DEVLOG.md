@@ -7816,3 +7816,38 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Testy i weryfikacja:** `npm run build`, `npm run smoke`.
 
+## Krok 241: ikony statusów w grze testerów `#hud` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel po kroku 240: „scalaj i wdrażaj”.
+
+**Co weszło:** kroki 238–240 z `lab` — ikony nad elitami (umiejętność → status → kategoria), pasek HP i pulsujące efekty nad bohaterem, dwa checkboxy w pauzie, ikony w „Moje przedmioty”. Ikony przedmiotów nad postacią zostają wyłączone (`showItems: false`).
+
+**Weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; wdrożenie na GitHub Pages z `main`.
+
+
+## Krok 242: przedmioty w pasku HUD w kolejności znalezienia `#hud` `#przedmioty` `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem (Pajęczy jedwab na samym końcu paska, za pustymi miejscami): „drugi raz się natknąłem na tą sytuację z umiejscowienia pajęczego kokonu […] itemy w pasku pod paskiem hp powinien zawsze być w kolejności chronologicznej od znalezienia”.
+
+**Przyczyna:** `slotRow` (krok 236) układał przedmioty, potem puste ramki, a relikwie zawsze za nimi.
+
+**Zmiana:** pasek (HUD i panel partnera w co-opie) pokazuje wszystko w kolejności pierwszego zdobycia, relikwie też; wolne miejsca są na końcu. Relikwie dalej nie zajmują miejsc. Ulepszenie (+2, +3…) nie przesuwa przedmiotu. Pauza i ekran końca runu miały tę kolejność już wcześniej.
+
+**Testy i weryfikacja:** `tests/systems/itemLevels.test.ts`; `npm run build`, `npm run smoke`; Chromium (`?hero=sorceress&seed=7&floor=3&items=hourglass,fire-fist,spider-silk,blade`).
+
+## Krok 243 (laboratorium, gałąź `lab`): skarbiec złola — artefakt za zapadniami i opisy eksponatów `#komnaty-pulapek` `#wystroj-biomow` `#decyzja` `#ocena`
+
+**Skąd (25.12.2026):** `#decyzja`
+- „świetny design! ten końcowy pokój może być na zasadzie tego ukrytego pokoju na pajęczej arenie! na środku pomieszczenia będzie trzeba przejść po zapadniach by podnieść losowy »artefakt Indiego«”
+- „do tych eksponatów musimy dodać informacje o każdym z nich po naciśnięciu e”
+
+**Co powstało.**
+- **Artefakt** na środku gabinetu: piedestał na wyspie w pierścieniu zapadni (5×5), losowo bożek, czaszka, maska, waza albo tablica. Podniesienie daje losowy przedmiot z puli (tej z poziomami, do 5 miejsc; gdy nic się nie mieści — 150 złota) i posadzka zapada się pierścieniami od środka. Zapadnie jak w komnatach (upadek 12 HP, powrót na pewny kafel), dash przelatuje.
+- **Opisy:** `[E]` przy piedestale, zbroi, portrecie albo mapie otwiera tabliczkę z opisem; drugie `[E]` albo odejście zamyka. Na telefonie pojawia się przycisk z dłonią, na padzie działa przycisk interakcji.
+- Liczby i teksty: `config/finalRoomConfig.ts` (`ARTIFACT_FIELD`, `EXHIBITS`); układ: `systems/FinalRoom.ts`; karta: `effects/ExhibitCard.ts`.
+
+**Decyzje.** Artefakt to nie nowy rodzaj przedmiotu, tylko opakowanie dla przedmiotu z puli. Komnata wyboru po wyjściu drabiną zostaje, więc artefakt jest dodatkowy. Trofeum trafia do bohatera dopiero po wyjściu drabiną.
+
+**Testy i weryfikacja:** `tests/systems/finalRoom.test.ts` (pole na 40 seedach, poza wyjściem i rzeczami, opisy, zawalanie pierścieniami); w przeglądarce `[E]`, podniesienie, zawalanie i przedmiot po wyjściu drabiną, przycisk na telefonie. Na padzie nie sprawdzone.
+
+**Czeka na ocenę** `#ocena`: trudność zapadni, teksty opisów, czy artefakt ma zastąpić komnatę wyboru.

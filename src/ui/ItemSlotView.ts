@@ -33,7 +33,7 @@ export interface ItemSlotLayout {
   readonly capacity: number;
   /** Ile slotów w rzędzie (domyślnie wszystkie w jednym). */
   readonly perRow?: number;
-  /** Krok 236 (HUD): tyle miejsc na przedmioty — wolne rysowane jako puste ramki, relikwie za nimi. */
+  /** Krok 236 (HUD): tyle miejsc na przedmioty — wolne rysowane jako puste ramki na końcu rzędu (relikwie miejsc nie zajmują). */
   readonly slots?: number;
 }
 

@@ -874,7 +874,7 @@ export class TrapdoorField {
   progressOf(tile: TilePoint, now: number): number {
     const cell = this.cells.get(key(tile.x, tile.y));
     if (!cell) return 0;
-    if (cell.phase === TrapdoorPhase.Warn) return Math.min(1, (now - cell.at) / this.config.warnMs);
+    if (cell.phase === TrapdoorPhase.Warn) return Math.max(0, Math.min(1, (now - cell.at) / this.config.warnMs));
     if (cell.phase === TrapdoorPhase.Open) return Math.min(1, (now - cell.at) / this.config.openMs);
     return 0;
   }
@@ -890,6 +890,16 @@ export class TrapdoorField {
 
   isOpen(tile: TilePoint): boolean {
     return this.cells.get(key(tile.x, tile.y))?.phase === TrapdoorPhase.Open;
+  }
+
+  /** Zawalanie od `center`: każdy następny pierścień (kafle w metryce szachowej) zaczyna drżeć `ringMs` później. */
+  collapse(center: TilePoint, now: number, ringMs: number): void {
+    for (const [k, cell] of this.cells) {
+      if (cell.phase !== TrapdoorPhase.Closed) continue;
+      const [x, y] = k.split(',').map(Number) as [number, number];
+      cell.phase = TrapdoorPhase.Warn;
+      cell.at = now + (Math.max(Math.abs(x - center.x), Math.abs(y - center.y)) - 1) * ringMs;
+    }
   }
 
   /** Zwraca płyty, które właśnie się otworzyły albo zamknęły. */

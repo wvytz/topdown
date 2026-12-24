@@ -36,7 +36,7 @@ type Playing = { readonly kind: 'floor'; readonly game: GameScene } | { readonly
 /** Sceny prób uruchamiane nad uśpionym piętrem (laboratorium): bez nich telefon zostawał bez sterowania. */
 const TRIAL_SCENES = [SceneKey.Underwater, SceneKey.TrapVault] as const;
 /** Przyciski w scenach prób (krok 235): tam też można bić stwory. */
-const TRIAL_BUTTONS: readonly ButtonId[] = ['dash', 'attack', 'shoot'];
+const TRIAL_BUTTONS: readonly ButtonId[] = ['dash', 'attack', 'shoot', 'interact'];
 
 /** Palec na ekranie: identyfikator dotyku i pozycja w pikselach CSS strony (krok 141; wcześniej płótna). */
 interface TouchPoint {
@@ -261,7 +261,7 @@ export class TouchScene extends Phaser.Scene {
       this.kit = trial.heroKit;
       this.hero = trial.heroId;
       this.arcade = attackMode.autoFor(this.hero);
-      this.canInteract = false;
+      this.canInteract = hud.canInteract;
       this.dashReadiness = hud.dashReadiness;
       return { kind: 'trial', key };
     }
@@ -299,7 +299,7 @@ export class TouchScene extends Phaser.Scene {
       return;
     }
     const buttons = this.screenButtons() as Record<ButtonId, ScreenButton>;
-    const usable = (id: ButtonId): boolean => (playing.kind === 'trial' ? TRIAL_BUTTONS.includes(id) : id !== 'interact' || this.canInteract);
+    const usable = (id: ButtonId): boolean => (playing.kind !== 'trial' || TRIAL_BUTTONS.includes(id)) && (id !== 'interact' || this.canInteract);
     // Suwak AUTO: na małym telefonie stoi tuż nad umiejętnością, więc narysowane kółko ma pierwszeństwo przed
     // suwakiem (kciuk w walce go nie przełączy), a suwak przed poszerzoną strefą dotyku kółka.
     const onCircle = buttonAt(buttons, pointer, 1, usable);

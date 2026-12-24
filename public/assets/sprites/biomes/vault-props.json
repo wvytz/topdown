@@ -202,7 +202,7 @@
   },
   "carpet_0": {
    "frame": {
-    "x": 399,
+    "x": 432,
     "y": 73,
     "w": 76,
     "h": 46
@@ -282,7 +282,7 @@
   },
   "jackal": {
    "frame": {
-    "x": 366,
+    "x": 399,
     "y": 73,
     "w": 32,
     "h": 52
@@ -540,7 +540,7 @@
     "h": 62
    }
   },
-  "relic_idol": {
+  "relic_empty": {
    "frame": {
     "x": 201,
     "y": 73,
@@ -560,7 +560,7 @@
     "h": 56
    }
   },
-  "relic_mask": {
+  "relic_idol": {
    "frame": {
     "x": 234,
     "y": 73,
@@ -580,7 +580,7 @@
     "h": 56
    }
   },
-  "relic_skull": {
+  "relic_mask": {
    "frame": {
     "x": 267,
     "y": 73,
@@ -600,7 +600,7 @@
     "h": 56
    }
   },
-  "relic_tablet": {
+  "relic_skull": {
    "frame": {
     "x": 300,
     "y": 73,
@@ -620,9 +620,29 @@
     "h": 56
    }
   },
-  "relic_vase": {
+  "relic_tablet": {
    "frame": {
     "x": 333,
+    "y": 73,
+    "w": 32,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 56
+   }
+  },
+  "relic_vase": {
+   "frame": {
+    "x": 366,
     "y": 73,
     "w": 32,
     "h": 56
