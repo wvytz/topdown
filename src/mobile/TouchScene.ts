@@ -500,8 +500,8 @@ export class TouchScene extends Phaser.Scene {
     g.fillStyle(0x1a1a24, 0.8).fillRoundedRect(left, top, width, height, height / 2);
     g.lineStyle(2, 0xf1e2a9, 0.9).strokeRoundedRect(left, top, width, height, height / 2);
     // Ikonka: dwie pionowe belki po lewej, podpis obok.
-    const iconX = left + 16;
+    const iconX = left + 15;
     g.fillStyle(0xf1e2a9, 1).fillRect(iconX - 5, c.y - 7, 4, 14).fillRect(iconX + 2, c.y - 7, 4, 14);
-    label.setText(TOUCH_LABELS.pause).setColor('#f1e2a9').setPosition(c.x + 9, c.y);
+    label.setText(TOUCH_LABELS.pause).setColor('#f1e2a9').setPosition(c.x + 12, c.y);
   }
 }
