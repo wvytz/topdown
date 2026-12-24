@@ -134,6 +134,9 @@ import type { DressedFloor } from '@/dungeon/FloorDressing';
 import { CombatEffects } from '@/effects/CombatEffects';
 import type { PlayerInput } from '@/input/playerInput';
 import { createPlayerInput } from '@/input/playerInput';
+import { FocusRing } from '@/effects/FocusRing';
+import { arcadeReach } from '@/systems/arcadeAttack';
+import { hasLineOfSight } from '@/dungeon/lineOfSight';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
 import { botRewardPick, isBotCoop, parseBotParam, withPartnerBot } from '@/systems/PartnerBot';
 import { PARTNER_BOT_CONFIG } from '@/config/partnerBotConfig';
@@ -199,6 +202,7 @@ import { FloorLighting } from '@/effects/FloorLighting';
 import { StairsGlow } from '@/effects/StairsGlow';
 import { hexColor } from '@/effects/lightTextures';
 import { installSmoothPhysics } from '@/world/SmoothPhysics';
+import { cullWhenOffscreen } from '@/effects/OffscreenCull';
 import { TORCH_PLACEMENT } from '@/config/lightingConfig';
 import { planTorches } from '@/dungeon/LightPlanner';
 import type { TorchSpot } from '@/dungeon/LightPlanner';
@@ -339,6 +343,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private minimapRoute: MinimapRoute | null = null;
   private gamePaused = false;
   private secretRoom: SecretRoomManager | null = null;
+  private focusRing: FocusRing | null = null;
   private ambushRoomId: number | null = null;
   private ambush: AmbushManager | null = null;
   /** Nawała (krok 175): fale stworków w pokojach i tłum świty bossa. */
@@ -499,6 +504,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.traps = null;
     this.breakables = null;
     this.arenaConditions = null;
+    this.focusRing = null;
   }
 
   create(): void {
@@ -599,7 +605,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     }
     this.setupSecretRoom();
     this.setupAmbush();
+    const beforeTrial = this.children.length;
     this.setupCrusher();
+    this.cullTrialArt(beforeTrial);
     this.createStairsPrompt();
     this.stairsGlow = new StairsGlow(this, this.dungeon.stairs, tileset.colors.ash.map(hexColor));
     this.inputController = createPlayerInput(this, this.coop?.devices[0]);
@@ -754,7 +762,15 @@ export class GameScene extends Phaser.Scene implements HudSource {
       }
       return actions;
     }
-    const actions = this.inputController.getActions({ origin: { x: this.player.x, y: this.player.y }, targets: () => this.aimTargets() });
+    const actions = this.inputController.getActions({
+      origin: { x: this.player.x, y: this.player.y },
+      targets: () => this.aimTargets(),
+      // Krok 227, telefon: bez celowania przez ściany; tryb arcade rozbija urny i atakuje sam w zasięgu broni.
+      canSee: (point) => hasLineOfSight(this.dungeon, this.player, point, TILE_SIZE),
+      breakables: () => [...(this.breakables?.targets() ?? []), ...(this.secretRoom?.targets() ?? [])],
+      attackRange: arcadeReach(this.heroKit, this.player.combatConfig.meleeRange),
+      hero: this.run.hero,
+    });
     diag.recordInput(actions, time);
     return actions;
   }
@@ -768,6 +784,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     const actions = this.nextActions(time);
     this.moveHeld = actions.move.x !== 0 || actions.move.y !== 0;
     this.heroes[0]?.tick(actions, time);
+    // Krok 227: pierścień wokół celu, który bohater ma na oku (telefon).
+    if (this.inputController.focus) (this.focusRing ??= new FocusRing(this)).draw(this.player.isDead ? null : this.inputController.focus());
     // Co-op (etap C2): partner ze swojego urządzenia.
     const partnerHero = this.heroes[1];
     if (partnerHero && this.partnerInput) {
@@ -1418,6 +1436,14 @@ export class GameScene extends Phaser.Scene implements HudSource {
     });
   }
 
+  /** Krok 233: wszystko, co komnata próby dodała do sceny, rysujemy tylko, gdy komnata jest blisko kadru. */
+  private cullTrialArt(before: number): void {
+    const room = this.crusherRoomId === null ? undefined : this.dungeon.rooms[this.crusherRoomId];
+    const added = this.children.list.slice(before);
+    if (!room || added.length === 0) return;
+    cullWhenOffscreen(this, added, { x: room.x * TILE_SIZE, y: room.y * TILE_SIZE, width: room.width * TILE_SIZE, height: room.height * TILE_SIZE });
+  }
+
   /** Ołtarz zgniatacza (krok 193): pokój z ołtarzem, kraty, ściany-tłoki i nagroda. */
   private setupCrusher(): void {
     const room = this.crusherRoomId === null ? undefined : this.dungeon.rooms[this.crusherRoomId];
@@ -1763,6 +1789,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       onQuit: () => this.quitToMenu(),
       ...(openFeedback && { openFeedback: true }),
       build: this.buildSections(),
+      hero: this.run.hero,
     };
     this.scene.pause();
     this.scene.launch(SceneKey.Pause, data);
@@ -2192,6 +2219,11 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Broń bohatera — przycisk strzału na dotyku nazywa się STRZAŁ, PROMIEŃ albo SALWA (krok 96). */
   get heroKit(): HeroKit['kind'] {
     return this.hero.kit.kind;
+  }
+
+  /** Postać gracza — atak automatyczny na dotyku włącza się osobno dla każdej (krok 231). */
+  get heroId(): HeroId {
+    return this.run.hero;
   }
 
   /** Pauza z przycisku na ekranie (krok 96, dotyk) — jak Esc. */

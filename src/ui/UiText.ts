@@ -34,6 +34,8 @@ export class UiText extends Phaser.GameObjects.BitmapText {
 
   /** Barwa napisu (CSS albo liczba). */
   setColor(color: string | number): this {
+    // Krok 233: HUD ustawia barwy i napisy co klatkę — bez zmiany nic nie przeliczamy.
+    if (color === this.color) return this;
     this.color = color;
     const key = pixelFontKey(this.scene, color, this.fontSize);
     if (key !== this.font) this.setFont(key);
@@ -63,7 +65,9 @@ export class UiText extends Phaser.GameObjects.BitmapText {
 
   override setText(value: string | number | string[]): this {
     const text = Array.isArray(value) ? value.join('\n') : String(value);
-    super.setText(toCapsText(text));
+    const caps = toCapsText(text);
+    if (caps === this.text) return this;
+    super.setText(caps);
     this.refreshHitArea();
     return this;
   }

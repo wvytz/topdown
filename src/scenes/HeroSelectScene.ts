@@ -8,6 +8,8 @@ import { SceneKey } from '@/core/types';
 import { HERO_DEFINITIONS, SELECTABLE_HEROES as HERO_ORDER } from '@/config/heroConfig';
 import { INPUT_HINTS } from '@/config/inputHintConfig';
 import { lastDevice } from '@/input/lastDevice';
+import { attackMode } from '@/input/attackMode';
+import { attackLine } from '@/systems/inputHints';
 import { HERO_SELECT_BOT_TEXT, HERO_SELECT_LAYOUT as L, HERO_SELECT_PALETTE as P } from '@/config/heroSelectConfig';
 import { HERO_VISUALS, SPRITE_SHEETS, animationKey } from '@/config/spriteConfig';
 import { HighscoreStorage } from '@/persistence/HighscoreStorage';
@@ -132,7 +134,7 @@ export class HeroSelectScene extends Phaser.Scene {
     const stats = uiTextFromStyle(this, centerX, top + L.stats.offsetY, heroStatLine(def), { ...style, fontSize: `${L.stats.fontSize}px`, color: P.input })
       .setOrigin(0.5, 0);
     const attacks = def.attacks.map((attack, i) =>
-      uiTextFromStyle(this, centerX, top + L.attacks.offsetY + i * L.attacks.step, `${attack.input} — ${attack.text}`, {
+      uiTextFromStyle(this, centerX, top + L.attacks.offsetY + i * L.attacks.step, attackLine(attack.input, attack.text, def.kit.kind, lastDevice.current, attackMode.autoFor(hero)), {
           ...style,
           fontSize: `${L.attacks.fontSize}px`,
         })

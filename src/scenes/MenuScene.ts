@@ -454,12 +454,16 @@ export class MenuScene extends Phaser.Scene {
         break;
       }
       case MenuEntry.Load:
-        this.setInfo(T.loadTitle, this.availability().hasSlots ? T.load : T.loadEmpty);
+        this.setInfo(T.loadTitle, this.availability().hasSlots ? T.load : this.emptyLoadText);
         break;
       case MenuEntry.Controls:
-        this.setInfo(T.controlsTitle, T.controls.join('\n'));
+        this.setInfo(T.controlsTitle, (currentPlatform() === 'mobile' ? T.controlsTouch : T.controls).join('\n'));
         break;
     }
+  }
+
+  private get emptyLoadText(): string {
+    return currentPlatform() === 'mobile' ? T.loadEmptyTouch : T.loadEmpty;
   }
 
   private refreshSlots(): void {
@@ -484,7 +488,7 @@ export class MenuScene extends Phaser.Scene {
     const slot = this.slotCursor + 1;
     const record = this.saves.load(slot);
     if (!record) {
-      this.setInfo(SAVE_TEXT.slotName(slot), `${SAVE_TEXT.emptySlot}\n\n${T.loadEmpty}`);
+      this.setInfo(SAVE_TEXT.slotName(slot), `${SAVE_TEXT.emptySlot}\n\n${this.emptyLoadText}`);
       return;
     }
     const summary = saveSummary(record);

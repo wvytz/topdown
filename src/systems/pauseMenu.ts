@@ -39,6 +39,8 @@ export enum PauseItem {
   Fullscreen = 'fullscreen',
   /** Krok U9b: imię na tablicy wyników — okienko zmiany imienia (z filtrem wulgaryzmów). */
   PlayerName = 'playerName',
+  /** Krok 227, telefon: atak automatyczny (tryb arcade) albo ręczny — na stronie „Sterowanie”. */
+  AttackMode = 'attackMode',
   Back = 'back',
 }
 
@@ -50,6 +52,8 @@ export interface PauseMenuOptions {
   readonly canSave: boolean;
   readonly display: boolean;
   readonly feedback?: boolean;
+  /** Krok 227: sterowanie dotykowe — strona „Sterowanie” ma przełącznik sposobu ataku. */
+  readonly touch?: boolean;
 }
 
 const SLOTS = [PauseItem.Slot1, PauseItem.Slot2, PauseItem.Slot3] as const;
@@ -81,6 +85,7 @@ export function pauseItems(page: PausePage, options: PauseMenuOptions): readonly
         PauseItem.Back,
       ];
     case PausePage.Controls:
+      return [...(options.touch ? [PauseItem.AttackMode] : []), PauseItem.Back];
     case PausePage.Items:
       return [PauseItem.Back];
   }

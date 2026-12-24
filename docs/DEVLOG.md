@@ -7148,3 +7148,80 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 - **Przeglądarki graczy:** klucze magazynu tablic v1 → v2 (`HIGHSCORE_BOARDS`: rekordy lokalne, kolejka niewysłanych wyników, zapamiętane miejsce w menu). Bez tego lokalne rekordy wróciłyby na ekran startowy i stara kolejka wysłałaby stare wyniki na czystą tablicę (na PC i w telefonie, `.mobile`). Gra kasuje klucze v1 przy tworzeniu tablic (`purgeLegacyHighscores`, `HIGHSCORE_LEGACY_KEYS`). Kolejny reset: podbić `v2` → `v3`, dopisać v2 do kluczy zastarzałych.
 - **Uwaga do wdrożenia:** dopóki gracze mają starą wersję gry, ich kolejka (v1) może wysłać stare wyniki po resecie; po wdrożeniu tej zmiany warto jeszcze raz uruchomić skrypt (kopia + skasowanie są idempotentne).
 - **Testy:** `tests/persistence/highscoreBoards.test.ts` (klucze v2 różne od v1, kasowanie starych razem z `.mobile`, bez rzucania); istniejące testy biorą klucze z konfiguracji. Pełny `vitest` 3397 zielonych, `tsc` czysty.
+
+## Krok 227 (laboratorium, gałąź `lab`): telefon — naprawy dotyku i tryb arcade `#sterowanie` `#decyzja` `#ocena`
+
+**Skąd (23.12.2026):** właściciel: „sterowanie w mobilce to temat który przekreśla tą grę w obecnym stanie”. Testy w emulacji telefonu pokazały, że część winy to błędy: gałka ATAK/PPM miała środek w środku przycisku (dotyk kilka mm obok z drgnięciem = ręczne celowanie w stronę kciuka, SALWA strzelała od razu w bok, łucznik nie włączał ostrzału), obrót do pionu nie pauzował (życie 120 → 1 w 6 s), ZRYW bez ruchu leciał we wroga, samocel wybierał wrogów za ścianą. Decyzja właściciela z karty: „Naprawy i tryb arcade”.
+
+**Naprawy:** przeciągnięcie przycisku ataku liczone od miejsca dotknięcia z progiem 18 px CSS (`dragDirection`), stuknięcie = krótko i bez przekroczenia progu; szybkie machnięcie strzela w jego stronę; obrót do pionu pauzuje grę (sceny cysterny i komnat zatrzymują się i wznawiają); ZRYW bez gałki od najbliższego wroga (`escapeDirection`, przy ścianie w bok); samocel tylko na widocznych (`canSee` w kontekście wejścia); sceny prób pod piętrem mają na telefonie gałkę i ZRYW (wcześniej nie miały żadnego sterowania); teksty pod dotyk (karty bohaterów, nagroda, pomoc w menu, puste sloty); strefa gałki ruchu liczona w px CSS.
+
+**Tryb arcade (domyślny na telefonie):** `systems/arcadeAttack.ts` wybiera cel (najbliższy widoczny, trzymany z histerezą) i decyduje o ataku: barbarzyńca tnie tylko w zasięgu miecza (pudło zbija Passę), kule od 220 px, strzały od 250 px; bez wroga w zasięgu rozbija urny, skrzynie i kokony skarbu obok (bez purchawek i kokonów pająków, bo te szkodzą). Na ekranie ZRYW (duży), STRZAŁ / WYRWA / SALWA i ultimate, wokół celu złoty pierścień (`effects/FocusRing.ts`). Cofa to dla telefonu zasadę z kroku 141 „bez auto-ataku”. Telefon ma osobną tablicę wyników, więc łatwiejsze sterowanie nie miesza się z PC. Dawny układ: pauza → Sterowanie → „Atak: RĘCZNY” (zapamiętane w przeglądarce).
+
+**Testy:** `tests/systems/arcadeAttack.test.ts` oraz nowe przypadki w `touchAim`, `touchLayout`, `pauseMenu`, `inputHints`, `TouchState`; `npm run build` zielony (3649 testów przed ostatnią poprawką napisów). **Weryfikacja:** Chromium z emulacją dotyku 915×412: bez dotykania ataku wszyscy trzej bohaterowie zabijają wrogów w pokoju, dotyk obok środka STRZAŁU/ATAKU z drgnięciem nie celuje ręcznie, łucznik w trybie ręcznym włącza ostrzał mimo drgnięcia, obrót zatrzymuje piętro i sceny prób, przełącznik w pauzie działa. Nie sprawdzono na prawdziwym telefonie.
+
+**Czeka na ocenę** `#ocena`: wygoda pod kciukami, czy tryb arcade nie jest za łatwy, czy łucznik (chód ×0,8 przy ostrzale) nie jest za wolny, gdy strzela sam, zasięgi automatycznego ataku. Dalej z planu: czytelność menu i kart (etap 2), porządki co-opu (etap 3).
+
+## Krok 228 (laboratorium, gałąź `lab`): telefon — guziki z ikonami `#sterowanie` `#grafika` `#ocena`
+
+**Skąd (23.12.2026):** właściciel po kroku 227: „jest bomba możesz zaprojektować guziki do wersji mobilnej? same napisy są słabe.” (Krój pisma zmienia osobny wątek.)
+
+**Co powstało:** guziki w stylu automatu z lat 80 — pikselowa czasza z odblaskiem w metalowym pierścieniu, przy wciśnięciu „wpada” o piksel. Na nich ikony 24×24 z generatora `tools/touch_icons.py` (arkusz `public/assets/ui/touch_icons.png`): miecz / kule / łuk, pocisk / Wyrwa / trzy strzały, szewrony zrywu, płomień / gwiazda / totem, dłoń „użyj” (zamiast „E”). Ataki w barwie klasy, zryw niebieski, ultimate czerwony z łukiem ładowania na pierścieniu, gotowy — złoty i mruga. Łucznik z włączonym ostrzałem ma łuk ze strzałką w kółku. Gałka ruchu to teraz czerwona kulka joysticka w metalowym gnieździe. Przycisk „PAUZA” bez zmian (decyzja z kroku 140).
+
+**Technicznie:** `mobile/arcadeSprites.ts` rysuje guziki piksel po pikselu do małych płócien (w pamięci), `TouchOverlay` powiększa je bez wygładzania w pikselach urządzenia; barwy i rozmiar piksela w `TOUCH_ARCADE_STYLE`, przypisanie ikon w `TOUCH_ICONS`. Układ i strefy dotyku bez zmian. Usunięte: napisy na guzikach i `fitLabelUnit`. Nazwy (`TOUCH_LABELS`) zostają w podpowiedziach tekstowych.
+
+**Testy i weryfikacja:** `npm run build` zielony (3650 testów, w tym nowy `tests/config/touchIcons.test.ts`); Chromium z emulacją telefonu 915×412: trzej bohaterowie, brak błędów na stronie. Nie sprawdzono na prawdziwym telefonie.
+
+**Czeka na ocenę** `#ocena`: czy ikony są czytelne pod kciukiem, barwy, wielkość ikony w guziku.
+
+## Krok 231 (laboratorium, gałąź `lab`): telefon — suwak AUTO osobno dla każdej postaci `#sterowanie` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** właściciel po kroku 228: „Może dodać każdej postaci na mobilce suwak do włącz/wyłącz auto attack? Wydaje się to rozsądne i wygodne gdy ktoś będzie chciał chwilkę zagrać siedząc w tramwaju.”
+
+**Co powstało:** suwak „AUTO” na ekranie gry, pod przyciskiem PAUZA. Włączony: atak leci sam (tryb arcade, domyślnie jak dotąd). Wyłączony: wraca duży guzik ataku, od razu w trakcie walki; ruch lewą gałką się nie przerywa. Wybór jest pamiętany osobno dla każdej postaci (`tower-crawler.touch-attack.v2`, lista postaci z atakiem ręcznym; dawne wspólne „ręczny” przechodzi na wszystkie). Pozycja w pauzie → Sterowanie przełącza tę samą rzecz dla bieżącej postaci, karta bohatera pokazuje jej ustawienie. Na małym telefonie suwak stoi tuż nad umiejętnością, więc narysowane kółko ma pierwszeństwo przed suwakiem (kciuk w walce go nie przełączy). Przy okazji teksty pomocy mówią o guzikach z ikonami.
+
+**Kod:** `systems/attackModePrefs.ts` (czysta logika), `input/attackMode.ts`, `PlayerInputContext.hero`, `TouchScene` (rysunek i dotyk), `TOUCH_BUTTONS.autoSwitch`.
+
+**Testy i weryfikacja:** nowy `tests/systems/attackModePrefs.test.ts`, `npm run build` zielony; Chromium z emulacją dotyku 915×412, 667×375 i 1280×800: stuknięcie w suwak przełącza, po przeładowaniu łucznik ma AUTO, a barbarzyńca pamięta ręczny, pauza obok działa. Nie sprawdzono na prawdziwym telefonie.
+
+**Czeka na ocenę** `#ocena`: miejsce suwaka pod kciukiem, czy napis „AUTO” wystarcza.
+
+## Krok 233 (laboratorium, gałąź `lab`): płynność na telefonie i w co-opie `#wydajnosc` `#ocena`
+
+**Skąd (24.12.2026):** właściciel: „Mobilka działa lepiej. Może tak zostać chociaż gra lekko przycina - możesz sprawdzić optymalizację pod telefony i coopy.”
+
+**Co znalazł pomiar** (liczniki operacji graficznych w Chromium, emulacja Pixel 7 i co-op na PC):
+- warstwa sterowania dotykowego to płótno na cały ekran — czyszczone i rysowane od nowa w każdej klatce (ok. 2,1 mln pikseli);
+- każde światło w mroku było osobnym przejściem karty graficznej (telefon 18–56 przełączeń bufora na klatkę, co-op 51–84);
+- z płomieniami na posadzce karta w każdej klatce kasowała i tworzyła bufor od nowa (mrok i ogień mają różne rozmiary);
+- odkryta minimapa to ok. 3000 prostokątów liczonych co klatkę — im dalej na piętrze, tym wolniej;
+- komnata próby była rysowana także wtedy, gdy leżała daleko poza kadrem.
+
+**Zmiany (wygląd bez zmian):**
+- `TouchOverlay`: przerysowuje tylko po zmianie i czyści tylko miejsca zajęte poprzednio (`systems/paintOps.ts`);
+- `LightingOverlay`, `LightTrialView`: wszystkie światła jednym wycięciem (`beginDraw` / `endDraw`);
+- `effects/CaptureTargets.ts` + `systems/SizePool.ts`: trwały bufor dla każdego rozmiaru warstwy (podmienia `beginCapture`/`endCapture` Phasera 3.90 — przy zmianie wersji Phasera sprawdzić);
+- `ui/MinimapTiles.ts`: odkryte kafle jako jeden obrazek, przerysowywany po zmianie;
+- `effects/OffscreenCull.ts` + `systems/viewCull.ts`: komnata próby poza kadrem nie jest rysowana (logika działa);
+- puste warstwy ognia ukryte; napisy HUD nie przeliczają się, gdy nic się nie zmieniło.
+
+**Liczby przed → po** (na klatkę, piętra 1 / 4 / 7):
+- telefon: przełączenia bufora 18 / 56 / 21 → 9 / 21 / 9; tworzone bufory na piętrze 4: 1,4 → 0; czyszczone piksele warstwy dotyku 2,14 mln → ok. 20 tys.;
+- co-op (PC, jakość Wysoka): przełączenia bufora 51 / 84 / 65 → 25 / 45 / 25; na Niskiej 9;
+- minimapa w pełni odkryta: 19 277 poleceń rysowania → 77.
+- `npm run perf` (piętro 7, bez GPU, więc tylko porównanie): PC 20,6 → 25,3 i w nawale 17,4 → 21 FPS, co-op 17,9 → 22,1, telefon (CPU ×4) 15,6 → 22,2 i w nawale 17,6 → 21,1. Praca samej logiki w klatce na telefonie prawie bez zmian (p50 ok. 10–12 ms).
+
+**Czego emulacja nie mierzy:** prawdziwej karty graficznej telefonu, ekranów 90/120 Hz, grzania i dławienia po kilku minutach, baterii. Na telefonie: `?perf=1` pokazuje licznik w rogu.
+
+**Testy i weryfikacja:** nowe `tests/systems/{SizePool,paintOps,viewCull}.test.ts`; `npm run build` zielony; `npm run smoke` solo i `--coop` (piętra 1–6, 1 seed) bez błędów; zrzuty z emulacji dotyku: gałka, przyciski po puszczeniu, plamy ognia, minimapa, komnata próby.
+
+**Czeka na ocenę** `#ocena`: czy na prawdziwym telefonie przycina mniej. Backlog, gdyby nadal przycinało: poświata pochodni na PC w co-opie (Wysoka) to reszta przełączeń bufora — można obniżyć automat w co-opie; ramki i paski HUD rysowane co klatkę (ok. 600 prostokątów).
+
+## Krok 235: poprawki telefonu z laboratorium w grze testerów `#sterowanie` `#wydajnosc` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel: „jak ta mobilna poprawka? do testowania pod standardowym linkiem?” i „nie no musisz wdrożyć tą poprawkę”.
+
+**Co trafiło z `lab` do `main`:** kroki 227 (tryb arcade i naprawy dotyku), 228 (guziki z ikonami), 231 (suwak AUTO dla każdej postaci) i 233 (płynność na telefonie i w co-opie). Reszta laboratorium (próby, cysterna, Komnaty Pułapek, czcionka, ekran nagrody) zostaje w `lab`.
+
+**Dopasowania przy przenoszeniu:** pauza i suwak AUTO mają tę samą szerokość co w `lab` (116), bo przy węższej napis „AUTO” dotykał krawędzi, a gałka wystawała; `TRIAL_SCENES` jest puste (sceny prób są tylko w `lab`); czas trzymania kierunku ucieczki to `TOUCH_ESCAPE.holdMs` (w `lab` z `dashTravelConfig`); poza kadrem nierysowany jest pokój zgniatacza; `public/lab.html` i `LightTrialView` nie istnieją na `main`. Wpisy kroków powyżej powstały w laboratorium.
+
+**Weryfikacja:** `npm run build` (3326 testów), `npm run smoke` solo i `--coop` bez błędów, zrzuty dotyku w emulacji (Pixel 7 i 667×375), suwak AUTO przełącza się i zapisuje. Na prawdziwym telefonie nie sprawdzone.

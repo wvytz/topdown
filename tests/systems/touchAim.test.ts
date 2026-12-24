@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOUCH_AIM_ASSIST, TOUCH_AUTO_AIM_RANGE, TOUCH_STICK } from '@/config/touchConfig';
-import { assistAimDirection, stickState, stickToMovement, touchAimDirection, autoAimDirection } from '@/systems/touchAim';
+import { assistAimDirection, autoAimDirection, dragDirection, escapeDirection, stickState, stickToMovement, touchAimDirection } from '@/systems/touchAim';
 
 const ORIGIN = { x: 100, y: 100 };
 const RIGHT = { x: 1, y: 0 };
@@ -111,5 +111,42 @@ describe('autoAimDirection — stuknięcie celuje samo (jak w Brawl Stars)', () 
     const boss = targetAt(90, 120, 50);
     const spider = targetAt(-90, 90, 5);
     expect(angleOf(autoAimDirection(ORIGIN, [spider, boss], TOUCH_AUTO_AIM_RANGE)!)).toBeCloseTo(90);
+  });
+});
+
+describe('dragDirection — przeciągnięcie przycisku od miejsca dotyku (krok 227)', () => {
+  it('drgnięcie w progu to nie celowanie', () => {
+    expect(dragDirection(0, 0, 18)).toBeNull();
+    expect(dragDirection(12, 12, 18)).toBeNull();
+  });
+
+  it('za progiem kierunek jednostkowy od miejsca dotyku', () => {
+    expect(dragDirection(0, -40, 18)).toEqual({ x: 0, y: -1 });
+  });
+});
+
+describe('escapeDirection — zryw z nieruchomą gałką (krok 227)', () => {
+  it('od najbliższego wroga, nie w jego stronę', () => {
+    const away = escapeDirection(ORIGIN, [targetAt(0, 60), targetAt(90, 150)], 200, 80)!;
+    expect(away.x).toBeCloseTo(-1);
+    expect(away.y).toBeCloseTo(0);
+  });
+
+  it('gdy za plecami ściana, skręca w bok', () => {
+    const wallOnLeft = (point: { x: number }): boolean => point.x > ORIGIN.x - 30;
+    const away = escapeDirection(ORIGIN, [targetAt(0, 60)], 200, 80, wallOnLeft)!;
+    expect(away.x).toBeGreaterThan(-0.1);
+    expect(Math.abs(away.y)).toBeCloseTo(1);
+  });
+
+  it('bez wrogów w zasięgu nie narzuca kierunku', () => {
+    expect(escapeDirection(ORIGIN, [targetAt(0, 400)], 200, 80)).toBeNull();
+  });
+});
+
+describe('autoAimDirection — bez celowania przez ściany (krok 227)', () => {
+  it('pomija cel za ścianą i bierze następny', () => {
+    const direction = autoAimDirection(ORIGIN, [targetAt(0, 40), targetAt(180, 100)], 280, (p) => p.x <= ORIGIN.x)!;
+    expect(direction.x).toBeCloseTo(-1);
   });
 });

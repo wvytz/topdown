@@ -36,6 +36,12 @@ export const TOUCH_STICK = {
   restHint: { left: 96, bottom: 96 },
   /** Gałki przycisków ataku: promień przeciągnięcia (px CSS). */
   aimRadius: 52,
+  /**
+   * Krok 227: celowanie ręczne zaczyna się dopiero po przeciągnięciu o tyle px CSS od miejsca dotknięcia.
+   * Wcześniej gałka miała środek w środku przycisku — dotyk kilka mm od środka z drgnięciem celował w stronę kciuka,
+   * SALWA strzelała od razu w bok, a stuknięcie ŁUK nie było stuknięciem.
+   */
+  dragThreshold: 18,
 } as const;
 
 /**
@@ -79,7 +85,9 @@ export const TOUCH_BUTTONS = {
    * Pauza (krok 140, uwaga właściciela: same „II” były nieczytelne nawet dla niego): podłużny przycisk
    * z ikonką i podpisem „PAUZA”, jaśniejszy od przycisków walki. Środek od prawego górnego rogu płótna.
    */
-  pause: { right: 54, top: 160, width: 92, height: 32 },
+  pause: { right: 66, top: 160, width: 116, height: 32 },
+  /** Suwak AUTO (krok 231): włącza i wyłącza atak automatyczny bieżącej postaci; pod pauzą, te same jednostki. */
+  autoSwitch: { right: 66, top: 204, width: 116, height: 32 },
   /** Strefa dotyku jest trochę większa od rysunku — kciuk nie musi trafić idealnie. */
   hitSlop: 1.25,
 } as const;
@@ -93,7 +101,49 @@ export const TOUCH_BUTTONS = {
  */
 export const TOUCH_ARCHER_FIRE_LOCK = { enabled: true } as const;
 
-/** Napisy na przyciskach; przyciski ataku zależą od broni bohatera. */
+/**
+ * Układ trybu arcade (krok 227): atak leci sam, więc duże kółko pod kciukiem to ZRYW. Obok tylko umiejętność
+ * (STRZAŁ / WYRWA / SALWA), ultimate i E — dwa kciuki wystarczają.
+ */
+export const TOUCH_BUTTONS_ARCADE = {
+  dash: { right: 92, bottom: 84, radius: 46 },
+  shoot: { right: 46, bottom: 186, radius: 44 },
+  ultimate: { right: 196, bottom: 54, radius: 36 },
+  interact: { right: 200, bottom: 150, radius: 28 },
+} as const;
+
+/** Zryw bez wychylonej gałki ruchu (krok 227): od najbliższego wroga w tym zasięgu, nie w jego stronę. */
+export const TOUCH_ESCAPE = {
+  /** Wróg bliżej niż to (px świata) wyznacza kierunek ucieczki. */
+  range: 200,
+  /** Tyle wolnej drogi (px świata) sprawdzamy, żeby nie zrywać się w ścianę. */
+  probe: 80,
+  /** Tyle ms kierunek ucieczki zostaje po stuknięciu ZRYW. */
+  holdMs: 110,
+} as const;
+
+/** Tryb arcade (krok 227): atak automatyczny na telefonie. Zasięgi w px świata, liczone do brzegu celu. */
+export const TOUCH_ARCADE = {
+  /** Barbarzyńca: cios rusza, gdy cel jest w zasięgu miecza pomniejszonym o ten zapas. */
+  meleeMargin: 2,
+  /** Czarodziejka (kule) i łucznik (strzały): od tego dystansu strzelają sami. */
+  sorceryRange: 220,
+  archeryRange: 250,
+  /** Urny, skrzynie i kokony skarbu: bohaterowie dystansowi rozbijają je z bliska, gdy nie ma wroga w zasięgu. */
+  breakableRange: 70,
+  /** Inny wróg przejmuje cel dopiero, gdy jest o tyle bliżej — pierścień nie skacze co chwilę. */
+  stickiness: 24,
+  /** Cel z poprzedniej klatki to ten, który jest nie dalej niż tyle od dawnego miejsca. */
+  matchRadius: 32,
+} as const;
+
+/** Złoty pierścień wokół celu (krok 227): promień = promień celu + `padding`. */
+export const TOUCH_FOCUS_RING = { color: 0xf0c848, alpha: 0.9, width: 2, padding: 6 } as const;
+
+/**
+ * Nazwy akcji: podpis pauzy i słowa w podpowiedziach tekstowych (`systems/inputHints.ts`). Same przyciski walki od
+ * kroku 228 pokazują ikony (`TOUCH_ICONS`), nie napisy.
+ */
 export const TOUCH_LABELS = {
   attack: { melee: 'ATAK', sorcery: 'KULA', archery: 'ŁUK' },
   shoot: { melee: 'STRZAŁ', sorcery: 'WYRWA', archery: 'SALWA' },
@@ -101,9 +151,68 @@ export const TOUCH_LABELS = {
   interact: 'E',
   ultimate: { melee: 'SZAŁ', sorcery: 'NOVA', archery: 'TOTEM' },
   pause: 'PAUZA',
-  /** Łucznik z włączonym ostrzałem automatycznym. */
-  attackLocked: 'ŁUK\nAUTO',
+  autoSwitch: 'AUTO',
 } as const;
+
+/**
+ * Ikony na przyciskach (krok 228, prośba właściciela: „same napisy są słabe”). Arkusz `public/assets/ui/touch_icons.png`
+ * robi `tools/touch_icons.py` — kolejność tutaj i tam musi być ta sama (pilnuje test).
+ */
+export const TOUCH_ICON_SHEET = {
+  url: 'assets/ui/touch_icons.png',
+  /** Bok jednej ikony w arkuszu (px). */
+  cell: 24,
+  order: ['sword', 'orb', 'bow', 'bow-auto', 'bolt', 'rift', 'salvo', 'dash', 'rage', 'nova', 'totem', 'hand'],
+} as const;
+
+export type TouchIconId = (typeof TOUCH_ICON_SHEET.order)[number];
+
+/** Która ikona na którym przycisku; przyciski ataku i ultimate zależą od broni bohatera. */
+export const TOUCH_ICONS = {
+  attack: { melee: 'sword', sorcery: 'orb', archery: 'bow' },
+  shoot: { melee: 'bolt', sorcery: 'rift', archery: 'salvo' },
+  dash: 'dash',
+  interact: 'hand',
+  ultimate: { melee: 'rage', sorcery: 'nova', archery: 'totem' },
+  /** Łucznik z włączonym ostrzałem automatycznym. */
+  attackLocked: 'bow-auto',
+} as const;
+
+/** Barwy guzika w stylu automatu z lat 80: czasza (baza, światło, cień). */
+export interface ArcadeTone {
+  readonly base: string;
+  readonly light: string;
+  readonly dark: string;
+}
+
+/**
+ * Wygląd guzików (krok 228): pikselowa czasza w metalowym pierścieniu. Ataki w barwie klasy, zryw niebieski,
+ * „użyj” szary, ultimate czerwony (ładuje się) i złoty, gdy gotowy.
+ */
+export const TOUCH_ARCADE_STYLE = {
+  tones: {
+    melee: { base: '#b0682a', light: '#e59a44', dark: '#6e3a1a' },
+    sorcery: { base: '#5c309e', light: '#8a55d0', dark: '#371c66' },
+    archery: { base: '#23785a', light: '#3fae84', dark: '#134a36' },
+    dash: { base: '#1f6f9c', light: '#3fa6d0', dark: '#11445f' },
+    use: { base: '#55556c', light: '#80809a', dark: '#353546' },
+    ultimate: { base: '#8c2430', light: '#c23c48', dark: '#54121c' },
+    ready: { base: '#d0941f', light: '#ffd052', dark: '#8a5a12' },
+    /** Gałka ruchu i celowania: czerwona kulka joysticka. */
+    stick: { base: '#b02c34', light: '#e4545a', dark: '#6c151c' },
+  },
+  /** Bok piksela guzika w px CSS (przed skalą sterowania). */
+  pixel: 2,
+  /** Krycie czaszy i pierścienia: walka pod guzikiem (przy ekranie 16:9) zostaje widoczna. */
+  domeAlpha: 0.72,
+  rimAlpha: 0.88,
+  /** Ikona na ładującym się guziku jest przygaszona. */
+  chargingIconAlpha: 0.45,
+  /** Gotowe ultimate mruga co tyle ms. */
+  readyBlinkMs: 420,
+} as const;
+
+export type ArcadeToneId = keyof typeof TOUCH_ARCADE_STYLE.tones;
 
 /** Przyciski ekranu śmierci na dotyku: pod napisem „R — nowa wspinaczka”. */
 export const TOUCH_DEATH_BUTTONS = {

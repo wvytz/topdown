@@ -36,6 +36,12 @@ export const INPUT_HINTS = {
     pad: 'Naciśnij Y ponownie, by usunąć',
     touch: 'Stuknij „USUŃ ZAPIS” ponownie, by usunąć',
   },
+  /** Karty nagrody (krok 227: telefon nie ma klawiszy 1–3 ani pada). */
+  reward: {
+    keyboard: 'Wybierz nagrodę — kliknij kartę albo naciśnij 1–3 (pad: ← → i A)',
+    pad: 'Wybierz nagrodę — kliknij kartę albo naciśnij 1–3 (pad: ← → i A)',
+    touch: 'Stuknij kartę, żeby wybrać nagrodę',
+  },
   heroSelect: {
     keyboard: '← →  BOHATER   ·   ↑ ↓  TRYB   ·   ENTER — START   ·   ESC — MENU',
     pad: '← →  BOHATER   ·   ↑ ↓  TRYB   ·   A — START   ·   B — MENU',

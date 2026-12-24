@@ -84,6 +84,11 @@ export class BreakableManager {
     this.deps.onBroken(at);
   }
 
+  /** Całe urny i skrzynie — tryb arcade na telefonie rozbija je sam (krok 227). */
+  targets(): readonly { readonly x: number; readonly y: number; readonly radius: number }[] {
+    return this.items.filter((item) => !item.broken);
+  }
+
   resolvePlayerMelee(swing: MeleeSwing): void {
     resolveMeleeSwing(swing, this.items);
   }
