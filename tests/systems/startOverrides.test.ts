@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseStartOverrides } from '@/systems/startOverrides';
 import { RunState, newRun } from '@/systems/RunState';
 import { HeroId } from '@/core/heroTypes';
+import { DeadlyTrialKind } from '@/systems/DeadlyTrials';
 
 describe('start z adresu — run testowy (krok 41g)', () => {
   it('bez parametrów: zwykły run', () => {
@@ -45,5 +46,16 @@ describe('start z adresu — run testowy (krok 41g)', () => {
   it('przełącznik wag z adresu (krok 188) robi run testowy', () => {
     expect(parseStartOverrides('?wagi=0')).toEqual({ practice: true });
     expect(parseStartOverrides('?wagi=1')).toEqual({ practice: true });
+  });
+
+  it('wyłączenie wiru miotły (krok 237) robi run testowy', () => {
+    expect(parseStartOverrides('?spin=0')).toEqual({ practice: true });
+  });
+
+  it('adres wymusza zabójczą próbę (krok 197: ?torches=1)', () => {
+    expect(parseStartOverrides('?torches=1').trial).toBe(DeadlyTrialKind.Torches);
+    expect(parseStartOverrides('?memory=1').trial).toBe(DeadlyTrialKind.Memory);
+    expect(parseStartOverrides('?trial=1').trial).toBe('any');
+    expect(parseStartOverrides('?torches=0').trial).toBeUndefined();
   });
 });

@@ -1,6 +1,5 @@
 import type { IntRange } from '@/core/dungeonTypes';
 import type { Rng } from '@/core/random';
-import type { GoldReward } from '@/systems/RoomEvents';
 
 /**
  * Ołtarz zgniatacza (krok 193, pomysł właściciela): po uruchomieniu ołtarza kraty opadają, ściany pokoju się trzęsą
@@ -16,10 +15,11 @@ import type { GoldReward } from '@/systems/RoomEvents';
 export interface CrusherConfig {
   /** Wyłącznik całości (plan U8: „wyłącznik każdej nowości w config”). */
   readonly enabled: boolean;
-  /** Szansa na pokój z ołtarzem na piętrze (indeks = piętro − 1, dalej ostatnia). */
-  readonly chanceByFloor: readonly number[];
-  /** Najmniejszy pokój (w kaflach): szerokość mieści luki, wysokość — kilka wierszy tłoków. */
-  readonly room: { readonly minWidth: number; readonly minHeight: number };
+  /**
+   * Najmniejszy pokój (w kaflach) w osi ruchu ścian: `minLength` mieści luki wzdłuż ruchu, `minAcross` — kilka
+   * wierszy tłoków w poprzek. Przy kierunku poziomym oś ruchu to szerokość pokoju, przy pionowym — wysokość (krok 195).
+   */
+  readonly room: { readonly minLength: number; readonly minAcross: number };
   readonly niches: {
     /** Ile luk (każda to jeden wiersz kafli). */
     readonly count: IntRange;
@@ -47,17 +47,8 @@ export interface CrusherConfig {
   readonly crumbleWarnMs: number;
   /** Połowa boku ciała bohatera (px). */
   readonly halfBody: number;
-  readonly crush: {
-    /** Obrażenia zgniecenia jako ułamek maksymalnego HP, ale nie mniej niż `minDamage`. */
-    readonly damageFraction: number;
-    readonly minDamage: number;
-  };
   /** Odległość (px) od ołtarza, z której działa [E]. */
   readonly interactRadius: number;
-  /** Złoto po przetrwaniu. */
-  readonly reward: GoldReward;
-  /** Ile różnych przedmiotów oddaje ołtarz po przetrwaniu (zabójcza próba płaci więcej niż zwykłe wydarzenia). */
-  readonly rewardItems: number;
 }
 
 /** Jedna luka: wiersz kafli i przedział kolumn wnętrza pokoju, który zostaje wolny. */
@@ -82,17 +73,24 @@ export interface CrusherLayout {
   readonly closeMs: number;
 }
 
-function byFloor(table: readonly number[], floor: number): number {
-  return table[Math.min(Math.max(0, floor - 1), table.length - 1)] ?? 0;
+/** Oś ruchu ścian: `x` — z lewej i prawej (poziomo), `y` — z góry i z dołu (pionowo, krok 195). */
+export type CrusherAxis = 'x' | 'y';
+
+/** Czy pokój wymiarów w kaflach nadaje się na ołtarz zgniatacza o danej osi ruchu. */
+export function fitsCrusher(width: number, height: number, config: CrusherConfig, axis: CrusherAxis = 'x'): boolean {
+  const length = axis === 'x' ? width : height;
+  const across = axis === 'x' ? height : width;
+  return config.enabled && length >= config.room.minLength && across >= config.room.minAcross;
 }
 
-export function crusherChance(config: CrusherConfig, floorNumber: number): number {
-  return config.enabled ? byFloor(config.chanceByFloor, floorNumber) : 0;
+/** Wymiary układu w „kaflach ruchu”: długość wzdłuż ruchu ścian i liczba wierszy tłoków. */
+export function crusherDims(widthTiles: number, heightTiles: number, axis: CrusherAxis): { readonly length: number; readonly rows: number } {
+  return axis === 'x' ? { length: widthTiles, rows: heightTiles } : { length: heightTiles, rows: widthTiles };
 }
 
-/** Czy pokój wymiarów w kaflach nadaje się na ołtarz zgniatacza. */
-export function fitsCrusher(width: number, height: number, config: CrusherConfig): boolean {
-  return width >= config.room.minWidth && height >= config.room.minHeight;
+/** Zamiana współrzędnych świat↔układ: dla osi `y` układ jest transponowany (x ↔ y). */
+export function toLayoutSpace<T extends { readonly x: number; readonly y: number }>(point: T, axis: CrusherAxis): { x: number; y: number } {
+  return axis === 'x' ? { x: point.x, y: point.y } : { x: point.y, y: point.x };
 }
 
 /** Rozmiary luk: losuje, aż suma mieści się w `totalTiles`; awaryjnie dwie luki po dwa kafle. */
@@ -400,7 +398,3 @@ export function resolveSqueeze(layout: CrusherLayout, travel: number, body: Body
   return { kind: 'crushed', x: refuge.x, y: refuge.y };
 }
 
-/** Obrażenia zgniecenia: ułamek maksymalnego HP, nie mniej niż minimum. */
-export function crushDamage(maxHp: number, config: CrusherConfig): number {
-  return Math.max(config.crush.minDamage, Math.round(maxHp * config.crush.damageFraction));
-}

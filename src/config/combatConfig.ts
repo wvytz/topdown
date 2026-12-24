@@ -244,7 +244,7 @@ export const ENEMY_VARIANTS: Readonly<Record<EnemyVariant, EnemyVariantDefinitio
       projectileLifetimeMs: 2200,
       status: {
         poison: {
-          tickDamage: ITEM_EFFECTS.fireFist.tickDamage,
+          tickDamage: ITEM_EFFECTS.fireFist.tickDamage[0]!,
           tickMs: ITEM_EFFECTS.fireFist.tickMs,
           durationMs: ITEM_EFFECTS.fireFist.durationMs,
         },
@@ -282,7 +282,7 @@ export const ENEMY_VARIANTS: Readonly<Record<EnemyVariant, EnemyVariantDefinitio
       projectileLifetimeMs: 2200,
       status: {
         poison: {
-          tickDamage: ITEM_EFFECTS.fireFist.tickDamage,
+          tickDamage: ITEM_EFFECTS.fireFist.tickDamage[0]!,
           tickMs: ITEM_EFFECTS.fireFist.tickMs,
           durationMs: ITEM_EFFECTS.fireFist.durationMs,
         },

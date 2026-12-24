@@ -30,12 +30,18 @@ export class DashController {
     return next;
   }
 
-  tryStart(now: number, direction: Vector2): boolean {
+  /** `durationFactor` > 1: zapas czasu, gdy dash kończy dystans (krok 209), a zegar jest tylko bezpiecznikiem (ściana). */
+  tryStart(now: number, direction: Vector2, durationFactor = 1): boolean {
     const dir = normalize(direction);
     if (this.isDashing(now) || (dir.x === 0 && dir.y === 0) || !this.charges.tryConsume(now)) return false;
     this.direction = dir;
-    this.active.start(now, this.config.durationMs);
+    this.active.start(now, this.config.durationMs * durationFactor);
     return true;
+  }
+
+  /** Krok 209: kończy dash od razu (dokładna długość osiągnięta); nietykalność dasha kończy się razem z nim. */
+  finish(now: number): void {
+    this.active.stop(now);
   }
 
   isDashing(now: number): boolean {

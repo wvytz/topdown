@@ -105,3 +105,31 @@ export const SPIDER_LAIR_TILESET_ASSET: TilesetAsset = {
   torchAnimation: 'torch-flame-spider-lair',
   version: 2,
 };
+
+/**
+ * Komnaty Pułapek (krok 226): `python tools/tower_ruins_tiles.py --biome sand_vault`. Piaszczysta krypta pod piętrem —
+ * złoto-ochrowa podłoga i brunatno-ceglaste mury zamiast szarych ruin; ładowany osobno (nie jest biomem piętra).
+ */
+export const SAND_VAULT_TILESET_ASSET: TilesetAsset = {
+  imageKey: 'tex-tileset-sand-vault',
+  jsonKey: 'json-tileset-sand-vault',
+  sheetKey: 'sheet-tileset-sand-vault',
+  imageUrl: 'assets/tilesets/sand_vault_tileset.png',
+  jsonUrl: 'assets/tilesets/sand_vault_tileset.json',
+  torchAnimation: 'torch-flame-sand-vault',
+  version: 2,
+};
+
+/**
+ * Zatopione toalety biurowca (krok 234): `python tools/tower_ruins_tiles.py --biome flooded_wc`. Podwodny poziom po
+ * próbie wody — płytki w szachownicę, beton i białe kafelki z paskiem na licach; ładowany osobno (nie jest biomem piętra).
+ */
+export const FLOODED_WC_TILESET_ASSET: TilesetAsset = {
+  imageKey: 'tex-tileset-flooded-wc',
+  jsonKey: 'json-tileset-flooded-wc',
+  sheetKey: 'sheet-tileset-flooded-wc',
+  imageUrl: 'assets/tilesets/flooded_wc_tileset.png',
+  jsonUrl: 'assets/tilesets/flooded_wc_tileset.json',
+  torchAnimation: 'torch-flame-flooded-wc',
+  version: 2,
+};

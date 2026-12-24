@@ -15,6 +15,7 @@ import type { Rng } from '@/core/random';
 import type { Vector2 } from '@/core/types';
 import { isCaughtByGroundArea } from '@/systems/Hurtbox';
 import { EMPTY, required, telegraph, towardPoint } from '@/ai/planHelpers';
+import { planBroomSpin } from '@/ai/cleanerAttacks';
 import { planBirdDive, planFlowerEye, planStorkFlight, planWhirl } from '@/ai/witchAttacks';
 import { withSludgePuddles } from '@/systems/Sludge';
 import { planGrate } from '@/ai/stokerAttacks';
@@ -84,6 +85,8 @@ function planAttackKind(ctx: AttackPlanContext): BossAttackPlan {
       return planSpill(ctx);
     case BossAttackKind.Tangle:
       return planTangle(ctx);
+    case BossAttackKind.BroomSpin:
+      return planBroomSpin(ctx);
     case BossAttackKind.StorkFlight:
       return planStorkFlight(ctx);
     case BossAttackKind.BirdDive:

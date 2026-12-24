@@ -251,7 +251,8 @@ Osobne ustawienie, niezależne od jakości: wyłącza drżenie kamery, błyski p
 - Elementy interfejsu w całkowitej skali pikseli, z tym samym obrysem i złotem co łupy (§6c).
 - HUD nie zasłania walki: stałe napisy pomocy pojawiają się tylko na początku runu.
 - Jeden wygląd na PC, padzie i telefonie; różni się tylko rozmiar i podpowiedzi przycisków.
-- Wdrożenie (krok U7): krój w `core/pixelFont.ts` (wersaliki 5×7, małe litery, polskie znaki, cyfry jednej szerokości), w grze `ui/UiText.ts`; ramki `ui/UiFrame.ts` (obrys `#1b1a22` ze ściętymi rogami, ramka 1 px, fazka, nity), barwy `config/uiConfig.ts` z palety ekranu startowego. Wielkości napisów tylko całkowite (1, 2, 3, 4); na telefonie drobne napisy HUD-u w skali 2. Nowy znak w napisach gry trzeba dopisać do fontu — pilnuje tego test.
+- Krok 230 (laboratorium): litery i cyfry to krój z lat 80 z fontu Press Start 2P (grube, wersaliki 7×7, odstęp 1 px) — `tools/pixel_font.py automat` → `core/pixelFontData.ts`; akcenty polskie dokłada `core/pixelFont.ts`, licencja OFL w `public/licenses/`. Wysokość wersalika bez zmian (7).
+- Wdrożenie (krok U7): krój w `core/pixelFont.ts` (wtedy wersaliki 5×7, małe litery, polskie znaki, cyfry jednej szerokości), w grze `ui/UiText.ts`; ramki `ui/UiFrame.ts` (obrys `#1b1a22` ze ściętymi rogami, ramka 1 px, fazka, nity), barwy `config/uiConfig.ts` z palety ekranu startowego. Wielkości napisów tylko całkowite (1, 2, 3, 4); na telefonie drobne napisy HUD-u w skali 2. Nowy znak w napisach gry trzeba dopisać do fontu — pilnuje tego test.
 
 ### 13.11 Checklista efektu
 

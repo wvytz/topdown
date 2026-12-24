@@ -6,7 +6,7 @@ Użycie (z katalogu głównego repozytorium):
   python tools/loot_sprites.py                       # atlas do public/assets/sprites/loot.{png,json}
   python tools/loot_sprites.py --preview tools/out   # dodatkowo podgląd 6x
 
-Ikony przedmiotów to siatki ASCII 12x12 (łatwe do ręcznej poprawki). Litery = role kolorów:
+Ikony przedmiotów (16x16, tools/loot_icons.py) to siatki ASCII i szkice liniami (łatwe do poprawki). Litery = role kolorów:
   . przezroczyste   D B L H  rampa koloru przedmiotu (cień, baza, światło, blask)
   s S T  stal (cień, baza, światło)   g G Y  złoto   w W u  drewno   j K k  kość/szkło   f F  ogień
 Obrys 1 px #1b1a22 dokładamy automatycznie; przedmioty z efektem dostają dodatkowo złotą obwódkę.
@@ -18,9 +18,13 @@ import os
 import sys
 
 import tower_ruins_tiles as trt
+from loot_icons import ICONS_16
+from loot_icons24 import tier_icon
 from tower_ruins_tiles import BONE, DIRT, FLAME, GOLD, IRON, OUT, SLIME, Img, hx, ok, outline, to_hex
 
 CELL = 16
+ICON_CELL = 28  # krok 219: ikony 24x24 do HUD, kart nagrody i pauzy (ciało 24 + obrys 1 px + obwódka rzadkości 1 px)
+ITEM_CELL = 20  # krok 217: ikony przedmiotów mają ciało 16x16 + obrys i obwódkę rzadkości
 SHRINE = 32
 PALETTE = trt.PALETTES['piaskowiec']
 OUT_DIR = os.path.join(trt.ROOT, 'public', 'assets', 'sprites')
@@ -53,276 +57,8 @@ RELIC_SPARK = '#ff8aa0'
 POTION_COLOR = '#ff4f5e'  # jaśniejsza od dawnego #d93a5a: na piaskowcu tamten miał tylko 1,44:1 (test WCAG)
 SHOT_COLOR = '#5ee0c8'  # turkus jak ładunki w HUD
 
-ICONS = {
-    'blade': [
-        '..........HB',
-        '.........HBD',
-        '........HBD.',
-        '.......HBD..',
-        '......HBD...',
-        '.....HBD....',
-        '..G.HBD.....',
-        '..GGBD......',
-        '...GG.......',
-        '..wGGG......',
-        '.wW..G......',
-        'wW..........',
-    ],
-    'heart': [
-        '............',
-        '.BBB....BBB.',
-        'BLHBB..BBBBD',
-        'BHLBBBBBBBBD',
-        'BLBBBBBBBBBD',
-        'BBBBBBBBBBDD',
-        '.BBBBBBBBBD.',
-        '..BBBBBBBD..',
-        '...BBBBBD...',
-        '....BBBD....',
-        '.....BD.....',
-        '............',
-    ],
-    'boots': [
-        '............',
-        '...LBBB.....',
-        '...LBBB.....',
-        '...LBBB.....',
-        '...LBBD.....',
-        '...LBBD.....',
-        '...LBBBBB...',
-        '..LBBBBBBBD.',
-        '..BBBBBBBBBD',
-        '..DDDDDDDDDD',
-        '..wwwwwwwww.',
-        '............',
-    ],
-    'gloves': [
-        '............',
-        '...L.L.L....',
-        '..LBLBLBB...',
-        '..BBBBBBBD..',
-        '..BBBBBBBBD.',
-        '..LBBBBBBBD.',
-        '..BBBBBBBBD.',
-        '...BBBBBBD..',
-        '...sSSSSSs..',
-        '...sSTTSSs..',
-        '...ssssss...',
-        '............',
-    ],
-    'hourglass': [
-        '.wWWWWWWWWw.',
-        '..kLLLLLLk..',
-        '..kLBBBBLk..',
-        '...kLBBLk...',
-        '....kBBk....',
-        '.....kk.....',
-        '.....kk.....',
-        '....kBBk....',
-        '...kBBBBk...',
-        '..kBBBBBBk..',
-        '..kBBBBBBk..',
-        '.wWWWWWWWWw.',
-    ],
-    'shuriken': [
-        '.....HL.....',
-        '.....LB.....',
-        '....LBBD....',
-        '....LBBD....',
-        '..LLBBBBDD..',
-        'HLBBBssBBBBD',
-        'LBBBBssBBBDD',
-        '..DDBBBBDD..',
-        '....DBBD....',
-        '....DBBD....',
-        '.....BD.....',
-        '.....DD.....',
-    ],
-    'electric-arrow': [
-        '......LHHB..',
-        '.....LHBB...',
-        '....LHBB....',
-        '...LHBBBBBD.',
-        '..LBBBBBBD..',
-        '.....LBBD...',
-        '....LBBD....',
-        '...LBBD.....',
-        '..LBD.......',
-        '.sTS........',
-        'sTS.........',
-        'SS..........',
-    ],
-    'fire-fist': [
-        '...F...F....',
-        '..FfF.FfF.F.',
-        '..fFffFFfFf.',
-        '...ffffffF..',
-        '..LBLBLBB...',
-        '..BBBBBBBD..',
-        '..BBBBBBBBD.',
-        '..LBBBBBBBD.',
-        '..BBBBBBBBD.',
-        '...BBBBBBD..',
-        '...DDDDDDD..',
-        '............',
-    ],
-    'quiver': [
-        '..T..T..T...',
-        '..s..s..s...',
-        '..W..W..W...',
-        '.LBBBBBBBD..',
-        '.LBBBBBBBD..',
-        '.LBgGGGgBD..',
-        '.LBBBBBBBD..',
-        '.LBBBBBBBD..',
-        '.LBBBBBBBD..',
-        '.LBgGGGgBD..',
-        '.LBBBBBBBD..',
-        '..DDDDDDD...',
-    ],
-    'vampire-fang': [
-        '............',
-        '..kkkkkk....',
-        '..kKKKKKj...',
-        '..kKKKKKj...',
-        '...kKKKj....',
-        '...kKKKj....',
-        '....kKj..B..',
-        '....kKj.BLB.',
-        '.....kj.BBB.',
-        '.....j..DBD.',
-        '.........D..',
-        '............',
-    ],
-    'storm-dash': [
-        '............',
-        '......LHB...',
-        '.....LHB....',
-        'BBBB.LBBBBD.',
-        '....LBBBBD..',
-        'BBBBBBBBD...',
-        '......LBD...',
-        'BBBB.LBD....',
-        '....LBD.....',
-        '...LBD......',
-        '...BD.......',
-        '............',
-    ],
-    'frost-shard': [
-        '.....HL.....',
-        '....HLBD....',
-        '....LBBD....',
-        '...HLBBBD...',
-        '...LBBBBD...',
-        '..HLBBBBBD..',
-        '..LBBHBBBD..',
-        '..LBBLBBBD..',
-        '...LBBBBD...',
-        '...LBBBDD...',
-        '....LBDD....',
-        '.....DD.....',
-    ],
-
-    'slime-crown': [
-        '............',
-        '..Y..Y..Y...',
-        '..GY.GY.GY..',
-        '..GGYGGYGG..',
-        '..GGGGGGGG..',
-        '..gGHGGLGg..',
-        '..gggggggg..',
-        '..BLHBBLBB..',
-        '..BBBBBBBD..',
-        '...BD.BD.D..',
-        '...D...D....',
-        '............',
-    ],
-    'spider-silk': [
-        '............',
-        '..wWWWWWWw..',
-        '...BBBBBB...',
-        '...BHLLBB...',
-        '...BLBBBD...',
-        '...BBBBBD...',
-        '...BLBBBD...',
-        '...BBBBDD...',
-        '..wWWWWWWw..',
-        '.........L..',
-        '..........L.',
-        '...........L',
-    ],
-    'devourer-tooth': [
-        '............',
-        '..jKKKKKKj..',
-        '..KkkkkkkK..',
-        '..KkkBkkkK..',
-        '..jKkBBkKj..',
-        '...KkBDkK...',
-        '...KkkDkK...',
-        '....KkkK....',
-        '....KkkK....',
-        '.....Kk.....',
-        '.....K......',
-        '............',
-    ],
-    'headsman-axe': [
-        # Krok 182: Pogrzebacz Palacza (relikwia piętra 4; id bez zmian) — żelazny pręt z rozżarzonym hakiem.
-        '..........Tu',
-        '.........TSu',
-        '........TS..',
-        '.......TS...',
-        '......TS....',
-        '.....TS.....',
-        '....TS......',
-        '...TS.......',
-        '..fS........',
-        '.FfB........',
-        '.FBBf.......',
-        '..fF........',
-    ],
-    'baron-pipe': [
-        '.....HL.....',
-        '....LB......',
-        '.....BL.....',
-        '....DB......',
-        '.....D......',
-        '..uWWWu.....',
-        '..WfFfW.....',
-        '..WwwwWWWWu.',
-        '..WwwwWuuuW.',
-        '...WwwW.....',
-        '....WW......',
-        '............',
-    ],
-    'wet-mop': [
-        '..........uw',
-        '.........uw.',
-        '........uw..',
-        '.......uw...',
-        '......uw....',
-        '...sSSw.....',
-        '..LBBBBL....',
-        '.HBLBLBBD...',
-        '.BLBBLBDD...',
-        '..B.B.BD....',
-        '..L...D.....',
-        '.....L......',
-    ],
-    'stork-feather': [
-        '.........HL.',
-        '........HLB.',
-        '.......HLBB.',
-        '......HLBBD.',
-        '.....HLBBD..',
-        '....HLBBD...',
-        '...HLBBD....',
-        '..sLBBD.....',
-        '..sBDD......',
-        '.s..........',
-        's...........',
-        '............',
-    ],
-}
+# Ikony przedmiotów (krok 217: 16x16 w komórce 20x20) są w tools/loot_icons.py.
+ICONS = ICONS_16
 
 POTION = [
     '....ww....',
@@ -412,28 +148,75 @@ def rotate45(img, k):
 
 
 # ---------------- sprite'y ----------------
+ITEM_COLORS = {'o': IRON[0], 'r': hx('#a82a3a'), 'R': hx('#e8546a'), 'e': hx('#5a8a3a'), 'E': hx('#9ad25a')}
+EVOLVED_RIM = '#9fe8ff'  # ta sama barwa co ramka przemiany w HUD (ItemSlotView)
+EVOLVED_SPARK = '#e8faff'
+
+
+def _body(item_id):
+    """Mała ikona 16x16 (przedmioty leżące na ziemi) w środku komórki 20x20, bez obrysu."""
+    color, _ = ITEMS[item_id]
+    img = Img(ITEM_CELL, ITEM_CELL)
+    body = from_ascii(ICONS[item_id], {**SHARED, **ITEM_COLORS, **ramp_from(color)}, size=CELL)
+    img.blit(body, (ITEM_CELL - CELL) // 2, (ITEM_CELL - CELL) // 2)
+    return img
+
+
+def _sparkle(img, cx, cy, color):
+    for x, y in ((cx, cy - 1), (cx - 1, cy), (cx, cy), (cx + 1, cy), (cx, cy + 1)):
+        img.put(x, y, color)
+    img.put(cx, cy, BONE[2])
+
+
 def item_frames(item_id):
+    """Klatki małej ikony (świat): bazowy 1 (statyczny), z efektem i relikwia 4 (iskra w rogu)."""
     color, kind = ITEMS[item_id]
-    base = from_ascii(ICONS[item_id], {**SHARED, **ramp_from(color)})
+    base = _body(item_id)
     outline(base, OUT)
     if kind == 'stat':
         return [base]
-    relic = kind == 'relic'
-    # złota obwódka = przedmiot z efektem (ten sam język co dawne gwiazdy); karmazynowa = relikwia bossa (krok 170)
-    outline(base, hx(RELIC_RIM) if relic else GOLD[2])
-    spark = hx(RELIC_SPARK) if relic else GOLD[3]
+    # złota obwódka = przedmiot z efektem, karmazynowa = relikwia (krok 170)
+    outline(base, hx(RELIC_RIM) if kind == 'relic' else GOLD[2])
+    spark = hx(RELIC_SPARK) if kind == 'relic' else GOLD[3]
     frames = []
     for f in range(4):  # iskra w prawym górnym rogu: brak, punkt, krzyżyk, punkt
-        img = Img(CELL, CELL)
+        img = Img(ITEM_CELL, ITEM_CELL)
         img.blit(base, 0, 0)
         if f in (1, 3):
-            img.put(13, 2, spark)
+            img.put(18, 1, spark)
         elif f == 2:
-            for x, y in ((13, 1), (12, 2), (13, 2), (14, 2), (13, 3)):
+            for x, y in ((18, 0), (17, 1), (18, 1), (19, 1), (18, 2)):
                 img.put(x, y, spark)
-            img.put(13, 2, BONE[2])
+            img.put(18, 1, BONE[2])
         frames.append(img)
     return frames
+
+
+BIG_COLORS = {**ITEM_COLORS, 'z': OUT, 'p': hx('#6a3a9a'), 'P': hx('#b88ae8'), 'c': hx('#6ab8d8'), 'C': hx('#d8f8ff')}
+
+
+def big_icon(item_id, tier=1):
+    """Ikona 28x28 (krok 219): ciało 24x24 z tools/loot_icons24.py, obrys i obwódka rzadkości. Krok 220: forma rośnie z tierem
+    (1 = kopia 1, 2 = kopia 2 z dodatkowymi detalami, 3 = przemiana: największa forma, jaśniejsza rampa, błękitna obwódka
+    i dwie iskry — statyczna klatka)."""
+    color, kind = ITEMS[item_id]
+    ramp = ramp_from(color)
+    evolved = tier >= 3
+    if evolved:
+        ramp = {'D': ramp['B'], 'B': ramp['L'], 'L': ramp['H'], 'H': BONE[2]}
+    body = from_ascii(tier_icon(item_id, tier), {**SHARED, **BIG_COLORS, **ramp}, size=24)
+    img = Img(ICON_CELL, ICON_CELL)
+    img.blit(body, (ICON_CELL - 24) // 2, (ICON_CELL - 24) // 2)
+    outline(img, OUT)
+    if evolved:
+        outline(img, hx(EVOLVED_RIM))
+        for cx, cy in ((ICON_CELL - 3, 2), (2, ICON_CELL - 3)):
+            _sparkle(img, cx, cy, hx(EVOLVED_SPARK))
+    elif kind == 'relic':
+        outline(img, hx(RELIC_RIM))
+    elif kind == 'effect':
+        outline(img, GOLD[2])
+    return img
 
 
 def coin_frames():
@@ -660,8 +443,15 @@ def cursed_chest_frames():
 def build():
     small = [(f'coin_{i}', img) for i, img in enumerate(coin_frames())]
     small.append(('potion_0', potion_frame()))
-    for item_id in ITEMS:
-        small += [(f'item_{item_id}_{i}', img) for i, img in enumerate(item_frames(item_id))]
+    icons = []
+    for item_id, (_, kind) in ITEMS.items():
+        icons.append((f'icon_{item_id}', big_icon(item_id)))
+        if kind != 'relic':
+            icons.append((f'icon_{item_id}_t2', big_icon(item_id, 2)))
+            icons.append((f'icon_{item_id}_evo', big_icon(item_id, 3)))
+    mid = []
+    for item_id, (_, kind) in ITEMS.items():
+        mid += [(f'item_{item_id}_{i}', img) for i, img in enumerate(item_frames(item_id))]
     small += [(f'shot_{i}', img) for i, img in enumerate(shot_frames())]
     small += [(f'shot_pierce_{i}', img) for i, img in enumerate(pierce_frames())]
     small += [(f'aim_{i}', img) for i, img in enumerate(aim_frames())]
@@ -670,16 +460,30 @@ def build():
 
     cols = 16
     small_rows = (len(small) + cols - 1) // cols
-    width = max(cols * CELL, len(big) * SHRINE)
-    height = small_rows * CELL + SHRINE
+    mid_cols = 16
+    mid_rows = (len(mid) + mid_cols - 1) // mid_cols
+    icon_cols = 11
+    icon_rows = (len(icons) + icon_cols - 1) // icon_cols
+    width = max(cols * CELL, mid_cols * ITEM_CELL, icon_cols * ICON_CELL, len(big) * SHRINE)
+    height = small_rows * CELL + mid_rows * ITEM_CELL + icon_rows * ICON_CELL + SHRINE
     sheet = Img(width, height)
     frames = {}
     for i, (name, img) in enumerate(small):
         x, y = (i % cols) * CELL, (i // cols) * CELL
         sheet.blit(img, x, y)
         frames[name] = (x, y, CELL, CELL)
+    mid_top = small_rows * CELL
+    for i, (name, img) in enumerate(mid):
+        x, y = (i % mid_cols) * ITEM_CELL, mid_top + (i // mid_cols) * ITEM_CELL
+        sheet.blit(img, x, y)
+        frames[name] = (x, y, ITEM_CELL, ITEM_CELL)
+    icon_top = mid_top + mid_rows * ITEM_CELL
+    for i, (name, img) in enumerate(icons):
+        x, y = (i % icon_cols) * ICON_CELL, icon_top + (i // icon_cols) * ICON_CELL
+        sheet.blit(img, x, y)
+        frames[name] = (x, y, ICON_CELL, ICON_CELL)
     for i, (name, img) in enumerate(big):
-        x, y = i * SHRINE, small_rows * CELL
+        x, y = i * SHRINE, icon_top + icon_rows * ICON_CELL
         sheet.blit(img, x, y)
         frames[name] = (x, y, SHRINE, SHRINE)
 
@@ -695,7 +499,7 @@ def build():
             'items': {item_id: color for item_id, (color, _) in ITEMS.items()},
         },
     }
-    return sheet, atlas, small + big
+    return sheet, atlas, small + mid + icons + big
 
 
 def validate(named):

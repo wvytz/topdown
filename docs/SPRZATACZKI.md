@@ -39,6 +39,7 @@ Pierwszy kontakt z mechaniką: woda i ściąganie.
 |---|---|---|
 | **Chlust** | Wylewa wiadro przed siebie: kałuża mydlin rośnie do promienia 44 px i zostaje na ok. 8 s (do strojenia). Na mokrym bohater **ślizga się**: zachowuje pęd, skręca z bezwładnością, dash wydłuża się i trudno go zatrzymać. | Zamach i przechył wiadra (0,5 s) |
 | **Wiadro na sznurze** | Jedną ręką rzuca wiadro w najbliższego bohatera. Trafiony zostaje **ściągnięty** pod jej stopy, a ona od razu zamiata miotłą dookoła. Na kałuży ściąganie jest dłuższe. | Zamach wiadrem za plecy, linia celu |
+| **Wir miotły** (krok 213) | Kręci się wokół siebie z miotłą: kolejne obroty uderzają dookoła, każdy szerzej od poprzedniego (blondynka r 80 → 94, brunetka r 84 → 98, we wściekłości jeden obrót więcej). Duże obrażenia na dużym obszarze, wspólny atak obu sprzątaczek. | Krąg świeci od zamachu (0,95 s), ramię miotły obraca się razem z nią; po wirze 0,85 s „zawrotu głowy” (okno na kontratak) |
 | **Polerowanie** | Między atakami poleruje posadzkę: zostawia błyski, a pod nią podłoga świeci jaśniej. | — |
 
 ### Brunetka — „Zamiatanie” (piętro B)

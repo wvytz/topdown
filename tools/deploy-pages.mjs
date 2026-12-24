@@ -44,6 +44,8 @@ const withScores = subdir === null || process.argv.includes('--with-scores');
 // przedrostek kluczy: zapisy, lokalne tablice i ustawienia głównej gry zostają nietknięte (`persistence/scopedStorage.ts`).
 const env = { ...process.env, ...(subdir ? { VITE_STORAGE_PREFIX: `${subdir}:` } : {}), ...(withScores ? {} : { VITE_SCORES_URL: '' }) };
 run('npm', ['run', 'build'], root, env);
+// Krok 237: strona z linkami do eksperymentów (`public/lab.html`) należy tylko do podglądu /lab/ — nie do gry testerów.
+if (subdir !== 'lab') rmSync(join(root, 'dist', 'lab.html'), { force: true });
 if (!withScores) console.log(`Podgląd /${subdir}/ zbudowany bez workera — wyniki tylko lokalne.`);
 
 if (subdir) {

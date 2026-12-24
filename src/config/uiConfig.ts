@@ -74,7 +74,7 @@ export const HUD_LAYOUT = {
   ultimate: { size: 22 },
   /** Złoto i cel pod paskami. */
   goldGap: 6,
-  itemSlot: { size: 24, gap: 3 },
+  itemSlot: { size: 32, gap: 3 },
   /**
    * Ile ms po zmianie celu widać pełną podpowiedź („znajdź komnatę bossa…”), potem zostaje skrót.
    * Krok U7b: 0 — sam skrót („WROGOWIE: 6”, „SCHODY OTWARTE”), bo pełna podpowiedź to „zbędna informacja”.
@@ -101,9 +101,9 @@ export const HUD_LAYOUT = {
 /** Karty nagrody za bossa (krok U7): ramki w pikselach, ikony rodzaju przedmiotu, kropki postępu jako romby. */
 export const REWARD_CARD = {
   width: 210,
-  height: 292,
+  height: 312,
   gap: 28,
-  /** Ikona przedmiotu w całkowitej skali (§6c). */
+  /** Ikona przedmiotu 28×28 w całkowitej skali (§6c). */
   iconScale: 3,
 } as const;
 
@@ -134,6 +134,9 @@ export const UI_FONT_LOOK = {
    */
   ramp: [0.62, 0.42, 0.2, 0, -0.16, -0.32, -0.46, -0.56],
   lightTone: 0xfff4d8,
-  /** Dodatkowy odstęp między literami: ułamek piksela fontu (POLEGŁEŚ: odstęp 2 piksele fontu zamiast 1). */
-  extraGapFraction: 0.5,
+  /**
+   * Dodatkowy odstęp między literami: ułamek piksela fontu. Krój z lat 80 (krok 230) jest szeroki i gruby —
+   * zostaje odstęp 1 piksela fontu, jak w automatach; większy rozpychał napisy poza ramki.
+   */
+  extraGapFraction: 0,
 } as const;

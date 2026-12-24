@@ -239,7 +239,7 @@ describe('Matka Pająków — pościg i smagnięcie nogami (krok 27)', () => {
     expect(strike.radius).toBe(L.radius);
     expect(strike.impactAt).toBe(1000 + L.telegraphMs);
     expect(strike.status?.poison).toEqual({
-      tickDamage: ITEM_EFFECTS.fireFist.tickDamage,
+      tickDamage: ITEM_EFFECTS.fireFist.tickDamage[0]!,
       tickMs: ITEM_EFFECTS.fireFist.tickMs,
       durationMs: ITEM_EFFECTS.fireFist.durationMs,
     });

@@ -10,7 +10,7 @@ import { HUD_GAUGES } from '@/config/hudGaugeConfig';
 import { gaugeThemeFor } from '@/systems/hudGauges';
 import { drawBeamGauge, drawDashGauge } from '@/ui/ClassGauges';
 import { SceneKey } from '@/core/types';
-import { ALL_ITEMS } from '@/config/lootConfig';
+import { ALL_ITEMS, ITEM_EFFECTS } from '@/config/lootConfig';
 import { LOOT_ATLAS } from '@/config/spriteConfig';
 import { MINIMAP_CONFIG } from '@/config/minimapConfig';
 import type { MinimapExplorer } from '@/systems/Minimap';
@@ -26,6 +26,7 @@ import { heroIconTexture } from '@/effects/heroIcon';
 import { fadingAlpha, floorModifierNote, goldNote, objectiveHint, type ObjectiveTone } from '@/systems/hudText';
 import { UiText, uiText } from '@/ui/UiText';
 import { drawBar, drawFrame, rampOf } from '@/ui/UiFrame';
+import { UNDERWATER_VISUAL } from '@/config/underwaterConfig';
 import { ItemSlotView } from '@/ui/ItemSlotView';
 import { MinimapTiles } from '@/ui/MinimapTiles';
 
@@ -70,6 +71,9 @@ const RAMPS = {
   boss: rampOf(0xc0392b),
   bossEnraged: rampOf(0xff5a36),
   revive: rampOf(0x8affa0),
+  oxygen: rampOf(0x6ee7ff),
+  oxygenLow: rampOf(0xffb347),
+  oxygenOut: rampOf(0xe0484a),
   beam: { active: rampOf(SORCERY_COLORS.core), ready: rampOf(SORCERY_COLORS.base), loading: rampOf(SORCERY_COLORS.deep) },
 } as const;
 
@@ -106,6 +110,7 @@ export class HudScene extends Phaser.Scene {
   /** Dash: od kiedy gotowy (drganie cięciwy łucznika po napięciu). */
   private dashReadyAt: number | null = null;
   private hpText!: UiText;
+  private oxygenText!: UiText;
   private ultimateText!: UiText;
   private helpText!: UiText;
   private hintText!: UiText;
@@ -153,6 +158,11 @@ export class HudScene extends Phaser.Scene {
     super(SceneKey.Hud);
   }
 
+  /** Zatopiona cysterna (krok 222): HUD czyta stan z innej sceny (podwodnej, potem z powrotem z piętra). */
+  useSource(source: HudSource): void {
+    this.source = source;
+  }
+
   create(data: HudSceneData): void {
     this.source = data.source;
     this.createdAt = this.time.now;
@@ -165,6 +175,7 @@ export class HudScene extends Phaser.Scene {
     this.bars = this.add.graphics();
     this.hpText = uiText(this, BAR_X + L.hp.width - 3, geo.hpY - 1, '', { color: C.bright, align: 'right' }).setOrigin(1, 0);
     // Na telefonie ultimate ma własny przycisk — kwadrat bez litery klawisza.
+    this.oxygenText = uiText(this, 0, 0, '', { color: '#9be8ff', align: 'center' }).setOrigin(0.5, 0).setVisible(false);
     this.ultimateText = uiText(this, ULT_X + L.ultimate.size / 2, geo.ultY + L.ultimate.size / 2, currentPlatform() === 'mobile' ? '' : 'R', { color: C.bright }).setOrigin(0.5);
     this.playerLabelText = uiText(this, ULT_X + L.ultimate.size + 6, geo.hpY, '', { size: t, color: '#3ddc84' });
 
@@ -176,11 +187,11 @@ export class HudScene extends Phaser.Scene {
     this.minimapMap = this.add.graphics();
     this.minimapTiles = new MinimapTiles(this);
     this.minimapMarks = this.add.graphics();
-    this.items = new ItemSlotView(this, { x: BAR_X, y: geo.itemY, size: L.itemSlot.size, gap: L.itemSlot.gap, iconScale: 1, capacity: ALL_ITEMS.length });
+    this.items = new ItemSlotView(this, { x: BAR_X, y: geo.itemY, size: L.itemSlot.size, gap: L.itemSlot.gap, iconScale: 1, capacity: ALL_ITEMS.length, slots: ITEM_EFFECTS.evolution.slots });
     this.modifierText = uiText(this, BAR_X, 0, '', { size: t, color: C.magic, wrap: L.noteWrap });
     this.itemNoticeText = uiText(this, BAR_X, 0, '', { size: t, color: C.gold, wrap: L.noteWrap }).setAlpha(0);
     this.layoutPanel();
-    this.toastText = uiText(this, this.scale.width / 2, 70, '', { size: 2, color: '#ffe08a', align: 'center' }).setOrigin(0.5);
+    this.toastText = uiText(this, this.scale.width / 2, 70, '', { size: 2, color: '#ffe08a', align: 'center', wrap: this.scale.width - 40 }).setOrigin(0.5);
 
     this.boss = currentPlatform() === 'mobile' ? L.bossBarMobile : L.bossBar;
     this.duetBarWidth = (this.boss.width - this.boss.duetGap) / 2;
@@ -200,7 +211,7 @@ export class HudScene extends Phaser.Scene {
     this.partnerPortrait = this.add.image(px - 22, py + 6, '__DEFAULT').setVisible(false);
     this.partnerLabel = uiText(this, px, py - 13, '', { color: '#6ec6ff' });
     this.partnerHpText = uiText(this, px + L.partner.width, py - 13, '', { color: C.text }).setOrigin(1, 0);
-    this.partnerItems = new ItemSlotView(this, { x: px, y: py + L.partner.hpHeight + 10, size: L.partner.itemSize, gap: L.partner.itemGap, iconScale: 0.75, capacity: ALL_ITEMS.length });
+    this.partnerItems = new ItemSlotView(this, { x: px, y: py + L.partner.hpHeight + 10, size: L.partner.itemSize, gap: L.partner.itemGap, iconScale: 0.5, capacity: ALL_ITEMS.length, slots: ITEM_EFFECTS.evolution.slots });
 
     // Ekran śmierci na samej górze: jego przyciemnienie przykrywa też resztę HUD (krok 35).
     this.deathScreen = new DeathScreen(this);
@@ -228,6 +239,7 @@ export class HudScene extends Phaser.Scene {
     const hpRatio = hud.maxHp > 0 ? hud.hp / hud.maxHp : 0;
     drawBar(this.bars, BAR_X, this.geo.hpY, L.hp.width, L.hp.height, hpRatio, hpRatio > 0.3 ? RAMPS.hp : RAMPS.hpLow);
     this.drawClassGauges(hud.hero, hud.dashReadiness, hud.beam, time);
+    this.drawOxygen(hud.oxygen ?? []);
     this.drawUltimate(hud.ultimate, time);
 
     const help = helpLine(hud.beam !== null);
@@ -246,6 +258,8 @@ export class HudScene extends Phaser.Scene {
 
     this.goldText.setText(String(hud.gold));
     this.goldNoteText.setText(goldNote(hud, BOSS_RUSH_TEXT.goldSuffix)).setX(this.goldText.x + this.goldText.width + 6);
+    // Krok 230: na telefonie pasek bossa leży w tym samym wierszu co dopisek — krój z lat 80 jest szeroki.
+    this.goldNoteText.setVisible(!(currentPlatform() === 'mobile' && hud.boss));
     this.items.update(hud.items, this.bars);
     this.updateItemNotice(hud.itemNotice);
 
@@ -282,11 +296,26 @@ export class HudScene extends Phaser.Scene {
     if (beam) drawBeamGauge(this.bars, BAR_X, this.geo.beamY, L.hp.width, beam, time);
   }
 
+  /** Tlen pod wodą (krok 222): pasek u góry pośrodku (P1), w co-opie drugi, cieńszy pod nim. */
+  private drawOxygen(bars: NonNullable<HudData['oxygen']>): void {
+    this.oxygenText.setVisible(bars.length > 0);
+    if (bars.length === 0) return;
+    const width = 180;
+    const x = Math.round(this.scale.width / 2 - width / 2);
+    this.oxygenText.setPosition(this.scale.width / 2, 8).setText(UNDERWATER_VISUAL.text.oxygenLabel);
+    bars.forEach((bar, i) => {
+      const y = 22 + i * 10;
+      const ramp = bar.drowning ? RAMPS.oxygenOut : bar.low ? RAMPS.oxygenLow : RAMPS.oxygen;
+      drawBar(this.bars, x, y, width, i === 0 ? 8 : 5, bar.fraction, ramp, 0x0a1c26);
+    });
+  }
+
   /** Panel P2: portret, imię, HP (albo „POWALONY” z paskiem wskrzeszania), dash, ultimate i przedmioty. */
   private drawPartner(partner: HudPartnerData | null, time: number): void {
     for (const part of [this.partnerLabel, this.partnerHpText, this.partnerPortrait]) part.setVisible(partner !== null);
     if (!partner) {
-      this.partnerItems.update([], this.bars);
+      // Bez grafiki: puste ramki miejsc (krok 236) należą tylko do partnera, którego nie ma.
+      this.partnerItems.update([], null);
       return;
     }
     const W = L.partner;

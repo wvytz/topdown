@@ -22,6 +22,13 @@ describe('relikwie bossów (krok 170)', () => {
     expect(relicForFloor(14, 7, RELIC_CONFIG)).toBe(ItemId.StorkFeather);
   });
 
+  it('na arenach bossów relikwia bez efektu (Pogrzebacz Palacza) nie jest oferowana, reszta tak (krok 212)', () => {
+    expect(relicForFloor(4, 7, RELIC_CONFIG, true)).toBeNull();
+    expect(relicForFloor(4, 7, RELIC_CONFIG, false)).toBe(ItemId.HeadsmanAxe);
+    expect(relicForFloor(1, 7, RELIC_CONFIG, true)).toBe(ItemId.SlimeCrown);
+    expect(withRelicCard([ItemId.Blade, ItemId.Heart, ItemId.Boots], relicForFloor(4, 7, RELIC_CONFIG, true), [], null)).toEqual([ItemId.Blade, ItemId.Heart, ItemId.Boots]);
+  });
+
   it('relikwie nie trafiają do puli łupów, kart ani kapliczki', () => {
     for (const item of ITEM_POOL) expect(item.kind).not.toBe(ItemKind.Relic);
     expect(ITEM_POOL).toHaveLength(12);

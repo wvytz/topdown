@@ -12,7 +12,7 @@ export enum RoomMarkerKind {
   Ambush = 'ambush',
   /** Pokój z żywą elitą. */
   Elite = 'elite',
-  /** Pokój z nieuruchomionym ołtarzem zgniatacza (krok 193). */
+  /** Pokój z nieuruchomioną zabójczą próbą — ołtarz zgniatacza albo Memory (kroki 193, 195). */
   Crusher = 'crusher',
 }
 
@@ -29,8 +29,8 @@ export interface RoomMarkerInput {
   readonly shrine: TilePoint | null;
   /** Pokój zasadzki przed wyczyszczeniem; null — brak albo po walce. */
   readonly ambushRoomId: number | null;
-  /** Pokój ołtarza zgniatacza przed uruchomieniem; null — brak albo po zdarzeniu. */
-  readonly crusherRoomId?: number | null;
+  /** Pokój zabójczej próby przed uruchomieniem; null — brak albo po zdarzeniu. */
+  readonly trialRoomId?: number | null;
   /** Kafle żywych elit. */
   readonly elites: readonly TilePoint[];
 }
@@ -49,7 +49,7 @@ export function roomMarkers(input: RoomMarkerInput): RoomMarker[] {
   if (input.shrine) markers.push({ kind: RoomMarkerKind.Shrine, ...input.shrine });
   const ambush = input.ambushRoomId === null ? undefined : input.rooms.find((r) => r.id === input.ambushRoomId);
   if (ambush) markers.push({ kind: RoomMarkerKind.Ambush, ...roomCenter(ambush) });
-  const crusher = input.crusherRoomId == null ? undefined : input.rooms.find((r) => r.id === input.crusherRoomId);
+  const crusher = input.trialRoomId == null ? undefined : input.rooms.find((r) => r.id === input.trialRoomId);
   if (crusher) markers.push({ kind: RoomMarkerKind.Crusher, ...roomCenter(crusher) });
   const seen = new Set<number>();
   for (const tile of input.elites) {

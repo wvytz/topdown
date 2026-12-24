@@ -28,6 +28,11 @@ function byFloor(table: readonly number[], floor: number): number {
   return table[Math.min(Math.max(0, floor - 1), table.length - 1)] ?? 0;
 }
 
+/** Szansa na skrzynię na piętrze (0, gdy wyłączona). */
+export function cursedChestChance(config: CursedChestConfig, floorNumber: number): number {
+  return config.enabled ? byFloor(config.chanceByFloor, floorNumber) : 0;
+}
+
 function isFloor(floor: Pick<DungeonFloor, 'tiles' | 'width' | 'height'>, tile: TilePoint): boolean {
   return tile.x >= 0 && tile.y >= 0 && tile.x < floor.width && tile.y < floor.height && floor.tiles[tile.y * floor.width + tile.x] === TileType.Floor;
 }

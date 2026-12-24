@@ -1,11 +1,16 @@
 import Phaser from 'phaser';
-import type { ItemId, LootDrop } from '@/core/lootTypes';
+import type { ItemIconTier, ItemId, LootDrop } from '@/core/lootTypes';
 import { PickupKind } from '@/core/lootTypes';
 import { ITEM_DEFINITIONS } from '@/config/lootConfig';
-import { LOOT_ATLAS, LOOT_FRAMES, itemFrames, lootAnimationKey } from '@/config/spriteConfig';
+import { LOOT_ATLAS, LOOT_FRAMES, itemFrames, itemIconName, lootAnimationKey } from '@/config/spriteConfig';
 
-/** Pierwsza klatka ikony przedmiotu w atlasie łupów (także karta nagrody). */
-export function itemIconFrame(id: ItemId): string {
+/** Duża ikona przedmiotu (28×28) z atlasu łupów: karta nagrody, pauza; `tier` — forma (krok 220), 3 = przemiana. */
+export function itemIconFrame(id: ItemId, tier: ItemIconTier = 1): string {
+  return itemIconName(id, ITEM_DEFINITIONS[id].kind, tier);
+}
+
+/** Mała ikona przedmiotu w świecie gry (przynęta zasadzki). */
+export function itemWorldFrame(id: ItemId): string {
   return itemFrames(id, ITEM_DEFINITIONS[id].kind)[0]!;
 }
 

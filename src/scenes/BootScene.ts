@@ -1,16 +1,21 @@
 import Phaser from 'phaser';
 import { loadArenaArt } from '@/effects/ArenaConditionArt';
 import { loadSpiderVaultArt, registerSpiderVaultAnimations } from '@/effects/SpiderVaultView';
+import { loadBiomePropAtlases } from '@/effects/BiomePropsView';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import type { FloorSceneData } from '@/core/types';
 import type { SplashSceneData } from '@/scenes/SplashScene';
 import { SceneKey, TextureKey } from '@/core/types';
 import { BIOMES } from '@/config/biomeConfig';
+import { SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET } from '@/config/tilesetConfig';
 import { TILE_SIZE } from '@/config/gameConfig';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import { registerTorchAnimation } from '@/world/Torches';
+import { missingAssets, missingAssetsMessage, retryUrl, type RequiredAsset } from '@/core/assetRetry';
 import { PROJECTILE_RADIUS } from '@/config/combatConfig';
 import { newRun } from '@/systems/RunState';
+import { dashTestWanted } from '@/scenes/DashTestScene';
+import type { DashTestSceneData } from '@/scenes/DashTestScene';
 import { parseStartOverrides } from '@/systems/startOverrides';
 import { withPracticeLoadout } from '@/scenes/practiceStart';
 import { DEFAULT_HERO, SELECTABLE_HEROES, parseHeroId } from '@/config/heroConfig';
@@ -27,7 +32,12 @@ export const BOOT_START_DATA_KEY = 'bootStartData';
  * Ładuje arkusze sprite'ów i kafli, generuje placeholderowe tekstury (geometria) i przechodzi do gry.
  * Uruchamia ją SplashScene; jeśli ekran startowy jeszcze trwa, BootScene zostawia mu dane startu.
  */
+/** Ile razy ponawiamy pobranie arkuszy kafli, zanim zgłosimy błąd (zepsuty cache / chwilowa awaria sieci). */
+const TILESET_RETRIES = 2;
+
 export class BootScene extends Phaser.Scene {
+  private tilesetAttempt = 0;
+
   constructor() {
     super(SceneKey.Boot);
   }
@@ -42,19 +52,59 @@ export class BootScene extends Phaser.Scene {
     loadArenaArt(this);
     // Skarbiec pająków w ukrytej komnacie Grzybni (krok U4f, tools/spider_vault_sprites.py).
     loadSpiderVaultArt(this);
+    // Wystrój Zatopionej cysterny i Komnat Pułapek (krok 232, tools/biome_props.py).
+    loadBiomePropAtlases(this);
     // Arkusze kafli wszystkich biomów (krok 23a) — piętro wybiera swój w GameScene.
-    for (const { tileset } of Object.values(BIOMES)) {
+    for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET]) {
       this.load.image(tileset.imageKey, tileset.imageUrl);
       this.load.json(tileset.jsonKey, tileset.jsonUrl);
       this.load.spritesheet(tileset.sheetKey, tileset.imageUrl, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
     }
   }
 
+  /** Arkusze kafli (PNG, klatki, JSON) wymagane do startu — bez nich nie ruszy żadne piętro. */
+  private requiredTilesetAssets(): RequiredAsset[] {
+    return Object.values(BIOMES).flatMap(({ tileset }) => [
+      { kind: 'json' as const, key: tileset.jsonKey, url: tileset.jsonUrl },
+      { kind: 'image' as const, key: tileset.imageKey, url: tileset.imageUrl },
+      { kind: 'spritesheet' as const, key: tileset.sheetKey, url: tileset.imageUrl },
+    ]);
+  }
+
   create(): void {
+    // Phaser kończy ładowanie także po nieudanym pobraniu pliku; bez arkusza kafli pierwsza pochodnia
+    // wyrzucała „can't access property groups, e is undefined” (zgłoszenie 16.12). Ponawiamy, potem komunikat.
+    const missing = missingAssets(this.requiredTilesetAssets(), (asset) =>
+      asset.kind === 'json' ? this.cache.json.exists(asset.key) : this.textures.exists(asset.key),
+    );
+    if (missing.length > 0) {
+      diag.note('tileset-missing', { attempt: this.tilesetAttempt, missing: missing.map((m) => m.key).join(',') }, 'warn', 'Brak arkusza kafli po załadowaniu');
+      if (this.tilesetAttempt < TILESET_RETRIES) {
+        this.tilesetAttempt += 1;
+        this.retryAssets(missing);
+        return;
+      }
+      throw new Error(missingAssetsMessage(missing));
+    }
+    this.bootGame();
+  }
+
+  private retryAssets(missing: readonly RequiredAsset[]): void {
+    const url = (asset: RequiredAsset) => retryUrl(asset.url, this.tilesetAttempt);
+    for (const asset of missing) {
+      if (asset.kind === 'json') this.load.json(asset.key, url(asset));
+      else if (asset.kind === 'image') this.load.image(asset.key, url(asset));
+      else this.load.spritesheet(asset.key, url(asset), { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
+    }
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => this.create());
+    this.load.start();
+  }
+
+  private bootGame(): void {
     registerSpriteAnimations(this);
     registerLootAnimations(this);
     registerSpiderVaultAnimations(this);
-    for (const { tileset } of Object.values(BIOMES)) {
+    for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET]) {
       registerTorchAnimation(this, tileset, this.cache.json.get(tileset.jsonKey) as TilesetMeta);
     }
     this.generatePlaceholderTextures();
@@ -108,6 +158,12 @@ export function heroParam() {
  * (krok 91). Zwykle menu otwiera sam ekran startowy; tu trafiamy, gdy ekran startowy już się skończył.
  */
 export function startFirstFloor(scene: Phaser.Scene, data: FloorSceneData): void {
+  // Test dasha (krok 210): `?dashtest=1` — puste pole zamiast piętra, bohater z `?hero=` (domyślnie barbarzyńca).
+  if (dashTestWanted(window.location.search)) {
+    const dashData: DashTestSceneData = { hero: heroParam() ?? DEFAULT_HERO };
+    scene.scene.start(SceneKey.DashTest, dashData);
+    return;
+  }
   if (heroParam() !== null) {
     scene.scene.start(SceneKey.Game, data);
     return;

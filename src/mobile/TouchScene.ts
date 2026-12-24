@@ -31,10 +31,12 @@ export const TOUCH_SCENE_KEY = 'TouchScene';
 type ButtonId = 'attack' | 'shoot' | 'dash' | 'interact' | 'ultimate';
 /** Przyciski ataku działają jak gałki zakotwiczone w miejscu dotknięcia. */
 type StickButton = 'attack' | 'shoot';
-/** Co teraz trwa: piętro (pełne sterowanie) albo scena próby pod nim (sam ruch i zryw). */
+/** Co teraz trwa: piętro (pełne sterowanie) albo scena próby pod nim (ruch, zryw i ataki — bez ultimate i pauzy). */
 type Playing = { readonly kind: 'floor'; readonly game: GameScene } | { readonly kind: 'trial'; readonly key: string };
-/** Sceny prób uruchamiane nad uśpionym piętrem. Na razie istnieją tylko w laboratorium (cysterna, Komnaty Pułapek). */
-const TRIAL_SCENES: readonly SceneKey[] = [];
+/** Sceny prób uruchamiane nad uśpionym piętrem (laboratorium): bez nich telefon zostawał bez sterowania. */
+const TRIAL_SCENES = [SceneKey.Underwater, SceneKey.TrapVault] as const;
+/** Przyciski w scenach prób (krok 235): tam też można bić stwory. */
+const TRIAL_BUTTONS: readonly ButtonId[] = ['dash', 'attack', 'shoot'];
 
 /** Palec na ekranie: identyfikator dotyku i pozycja w pikselach CSS strony (krok 141; wcześniej płótna). */
 interface TouchPoint {
@@ -253,8 +255,12 @@ export class TouchScene extends Phaser.Scene {
     if (!touchState.engaged) return null;
     for (const key of TRIAL_SCENES) {
       if (!this.scene.isActive(key)) continue;
-      const hud = (this.scene.get(key) as unknown as { getHudData(): HudData }).getHudData();
+      const trial = this.scene.get(key) as unknown as { getHudData(): HudData; readonly heroKit: GameScene['heroKit']; readonly heroId: GameScene['heroId'] };
+      const hud = trial.getHudData();
       if (hud.isPlayerDead || hud.death) return null;
+      this.kit = trial.heroKit;
+      this.hero = trial.heroId;
+      this.arcade = attackMode.autoFor(this.hero);
       this.canInteract = false;
       this.dashReadiness = hud.dashReadiness;
       return { kind: 'trial', key };
@@ -293,7 +299,7 @@ export class TouchScene extends Phaser.Scene {
       return;
     }
     const buttons = this.screenButtons() as Record<ButtonId, ScreenButton>;
-    const usable = (id: ButtonId): boolean => (playing.kind === 'trial' ? id === 'dash' : id !== 'interact' || this.canInteract);
+    const usable = (id: ButtonId): boolean => (playing.kind === 'trial' ? TRIAL_BUTTONS.includes(id) : id !== 'interact' || this.canInteract);
     // Suwak AUTO: na małym telefonie stoi tuż nad umiejętnością, więc narysowane kółko ma pierwszeństwo przed
     // suwakiem (kciuk w walce go nie przełączy), a suwak przed poszerzoną strefą dotyku kółka.
     const onCircle = buttonAt(buttons, pointer, 1, usable);
@@ -501,7 +507,7 @@ export class TouchScene extends Phaser.Scene {
     const buttons: OverlayButton[] = [];
     for (const id of this.buttonIds()) {
       if (id === 'interact' && !this.canInteract) continue;
-      if (playing.kind === 'trial' && id !== 'dash') continue;
+      if (playing.kind === 'trial' && !TRIAL_BUTTONS.includes(id)) continue;
       const flashing = performance.now() < (this.flashUntil[id] ?? 0);
       const active = (id === 'attack' && (touchState.attack || touchState.fireLock)) || (id === 'shoot' && touchState.shoot) || flashing;
       const ready = id === 'ultimate' && this.ultimateReady;
@@ -539,9 +545,9 @@ export class TouchScene extends Phaser.Scene {
     g.fillStyle(0x1a1a24, 0.8).fillRoundedRect(left, top, width, height, height / 2);
     g.lineStyle(2, 0xf1e2a9, 0.9).strokeRoundedRect(left, top, width, height, height / 2);
     // Ikonka: dwie pionowe belki po lewej, podpis obok.
-    const iconX = left + 16;
+    const iconX = left + 15;
     g.fillStyle(0xf1e2a9, 1).fillRect(iconX - 5, c.y - 7, 4, 14).fillRect(iconX + 2, c.y - 7, 4, 14);
-    label.setText(TOUCH_LABELS.pause).setColor('#f1e2a9').setPosition(c.x + 9, c.y);
+    label.setText(TOUCH_LABELS.pause).setColor('#f1e2a9').setPosition(c.x + 12, c.y);
   }
 
   /** Suwak AUTO: włączony — zielony tor, gałka po prawej; wyłączony — szary, gałka po lewej. */
@@ -558,4 +564,5 @@ export class TouchScene extends Phaser.Scene {
     g.fillStyle(on ? 0xfff4d0 : 0xb0b0c4, 1).fillCircle(knobX, c.y, 9);
     label.setText(TOUCH_LABELS.autoSwitch).setColor(on ? '#f1e2a9' : '#9a9ab0').setPosition(c.x - 20, c.y);
   }
+
 }

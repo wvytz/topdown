@@ -4,6 +4,7 @@ import { RoomKind, TileType } from '@/core/dungeonTypes';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import type { FloorDressingConfig } from '@/config/dressingConfig';
 import {
+  FLOODED_WC_DRESSING,
   FLOOR_DRESSING,
   FUNGAL_GROVE_DRESSING,
   GRAVEYARD_DRESSING,
@@ -14,6 +15,8 @@ import {
   SPIDER_LAIR_DRESSING,
   STORK_GARDEN_DRESSING,
 } from '@/config/dressingConfig';
+import { getDungeonConfigForFloor } from '@/config/gameConfig';
+import { DungeonGenerator } from '@/dungeon/DungeonGenerator';
 import type { DressedFloor, DressedLayer, DressingExtras } from '@/dungeon/FloorDressing';
 import { EMPTY_TILE, arenaBorderTiles, dressFloor, gateOrientation, wallDistances } from '@/dungeon/FloorDressing';
 import { findRoomEntrances } from '@/dungeon/arenaGates';
@@ -785,6 +788,16 @@ describe('FloorDressing — oprawa 2.0 ruin (krok U4a)', () => {
       const walls = floor.tiles.filter((t) => t === TileType.Wall).length;
       const breached = Array.from(a.walls.frames).filter((f) => breachFrames.has(f)).length;
       expect(breached / walls).toBeLessThan(0.15);
+    }
+  });
+});
+
+describe('zatopione toalety (krok 234)', () => {
+  it('arkusz ma wszystkie grupy oprawy i dekoruje piętra', () => {
+    const sheet = loadTileset('flooded_wc_tileset.json');
+    for (const floorNumber of [1, 2, 3]) {
+      const floor = new DungeonGenerator(getDungeonConfigForFloor(2)).generate(floorNumber * 97);
+      expect(() => dressFloor(floor, sheet, FLOODED_WC_DRESSING, floorNumber)).not.toThrow();
     }
   });
 });

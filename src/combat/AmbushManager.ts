@@ -4,7 +4,7 @@ import type { DungeonFloor, Room, TilePoint } from '@/core/dungeonTypes';
 import type { Hit } from '@/core/combatTypes';
 import { EliteAffix, EnemyType, EnemyVariant } from '@/core/combatTypes';
 import type { Vector2 } from '@/core/types';
-import type { ItemId, LootDrop } from '@/core/lootTypes';
+import type { ItemDefinition, ItemId, LootDrop } from '@/core/lootTypes';
 import { PickupKind } from '@/core/lootTypes';
 import type { Rng } from '@/core/random';
 import { ITEM_DEFINITIONS, ITEM_POOL } from '@/config/lootConfig';
@@ -21,7 +21,7 @@ import type { LightingOverlay } from '@/effects/LightingOverlay';
 import type { Enemy } from '@/entities/Enemy';
 import type { Party } from '@/entities/Party';
 import type { Player } from '@/entities/Player';
-import { itemIconFrame } from '@/entities/Pickup';
+import { itemWorldFrame } from '@/entities/Pickup';
 import type { AmbushConfig } from '@/systems/Ambush';
 import { AmbushPhase, AmbushState } from '@/systems/Ambush';
 import { type AmbushScenario, formationTiles, pickScenario, waveSize } from '@/systems/AmbushWaves';
@@ -81,6 +81,8 @@ export interface AmbushDeps {
   readonly effects: CombatEffects;
   /** RNG zasadzki: wersja, przedmiot-przynęta, jego miejsce i miejsca upiorów. */
   readonly rng: Rng;
+  /** Przedmioty, z których losowana jest przynęta. */
+  readonly itemPool: readonly ItemDefinition[];
   readonly spawnLoot: (at: { x: number; y: number }, drops: readonly LootDrop[]) => void;
   /** Upiory zasadzki: zawsze widoczne (świecą nad mrokiem), bez łupu. */
   readonly onGhost: (enemy: Enemy) => void;
@@ -154,7 +156,8 @@ export class AmbushManager {
 
   constructor(private readonly deps: AmbushDeps) {
     this.gates = findRoomEntrances(deps.floor, deps.room);
-    this.itemId = pickWeightedItem(ITEM_POOL, deps.rng)!;
+    // Krok 236: przedmiot, który ktoś z drużyny może wziąć (pusta pula — dowolny, na ziemi zamieni się w złoto).
+    this.itemId = pickWeightedItem(deps.itemPool.length > 0 ? deps.itemPool : ITEM_POOL, deps.rng)!;
     this.flightPath = this.planFlight();
     const picked = pickAmbushVariant(AMBUSH_VARIANTS, deps.rng, this.flightPath !== null);
     this.variant = deps.forceVariant && (deps.forceVariant !== AmbushVariant.Flight || this.flightPath) ? deps.forceVariant : picked;
@@ -163,7 +166,7 @@ export class AmbushManager {
     const baitAt = DungeonView.tileToWorldCenter(this.baitTile);
     if (this.variant === AmbushVariant.Flight) {
       // Przynęta-uciekinier to nie łup: ikona przedmiotu, którą da się porwać po korytarzach.
-      this.wisp = deps.scene.add.sprite(baitAt.x, baitAt.y, LOOT_ATLAS.key, itemIconFrame(this.itemId)).setDepth(RENDER_DEPTH.item);
+      this.wisp = deps.scene.add.sprite(baitAt.x, baitAt.y, LOOT_ATLAS.key, itemWorldFrame(this.itemId)).setDepth(RENDER_DEPTH.item);
       return;
     }
     this.bait = { kind: PickupKind.Item, itemId: this.itemId };

@@ -69,8 +69,9 @@ export const PAUSE_CONFIG = {
     sectionGap: 22,
     titleSize: 13,
     detailSize: 11,
-    /** Krok U7: ikona przedmiotu (16×16) przed nazwą, opis wcięty pod nią. */
-    indent: 22,
+    /** Krok U7: ikona przedmiotu przed nazwą, opis wcięty pod nią; krok 219: ikona 28×28. */
+    indent: 34,
+    iconSize: 28,
     rowGap: 6,
     /** Solo: od tylu przedmiotów lista idzie w dwóch kolumnach. */
     splitAfter: 6,
