@@ -40,6 +40,7 @@ import { AttackWeight } from '@/core/combatWeightTypes';
 import { COMBAT_WEIGHT_CONFIG } from '@/config/combatWeightConfig';
 import { enemyAttackWeight, hasWindupMark } from '@/systems/AttackWeight';
 import { type UiText, uiText } from '@/ui/UiText';
+import { STATUS_ICON_VISUAL } from '@/config/statusIconConfig';
 
 /** Wykonawca ataków — encja decyduje *kiedy*, a menedżer rozstrzyga *kogo* trafia. */
 export interface EnemyAttackHandler {
@@ -216,10 +217,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         .setDepth(RENDER_DEPTH.worldText);
       this.once(Phaser.GameObjects.Events.DESTROY, () => this.weightMark?.destroy());
     }
-    // Nad głową, ponad nazwą elity (ta stoi tuż nad ciałem).
+    // Nad głową, ponad nazwą i ikonami elity (te stoją tuż nad ciałem).
     this.weightMark
       .setVisible(Math.floor(now / marks.blinkMs) % 2 === 0)
-      .setPosition(Math.round(this.x), Math.round(this.y - this.definition.radius - marks.raisePx));
+      .setPosition(Math.round(this.x), Math.round(this.y - this.definition.radius - marks.raisePx - (this.isElite ? STATUS_ICON_VISUAL.eliteRowPx : 0)));
   }
 
   protected override preUpdate(time: number, delta: number): void {

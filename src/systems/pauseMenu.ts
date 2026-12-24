@@ -35,6 +35,10 @@ export enum PauseItem {
   Quality = 'quality',
   /** Krok U1: „mniej błysków” (STYLEGUIDE §13.4). */
   ReduceFlashes = 'reduceFlashes',
+  /** Krok 238: checkbox — pasek HP nad postacią. */
+  OverheadHp = 'overheadHp',
+  /** Krok 238: checkbox — ikony statusów nad postacią. */
+  OverheadIcons = 'overheadIcons',
   Fill = 'fill',
   Fullscreen = 'fullscreen',
   /** Krok U9b: imię na tablicy wyników — okienko zmiany imienia (z filtrem wulgaryzmów). */
@@ -80,6 +84,8 @@ export function pauseItems(page: PausePage, options: PauseMenuOptions): readonly
         PauseItem.Mute,
         PauseItem.Quality,
         PauseItem.ReduceFlashes,
+        PauseItem.OverheadHp,
+        PauseItem.OverheadIcons,
         ...(options.display ? [PauseItem.Fill, PauseItem.Fullscreen] : []),
         PauseItem.PlayerName,
         PauseItem.Back,

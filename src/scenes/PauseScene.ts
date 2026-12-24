@@ -34,6 +34,8 @@ import { drawFrame } from '@/ui/UiFrame';
 import { UI_PALETTE } from '@/config/uiConfig';
 import { LOOT_ATLAS } from '@/config/spriteConfig';
 import { itemIconFrame } from '@/entities/Pickup';
+import { ITEM_STATUS, STATUS_CATEGORIES, STATUS_ICONS, STATUS_ICON_VISUAL } from '@/config/statusIconConfig';
+import { statusBadgeTexture } from '@/effects/statusBadges';
 
 export interface PauseSceneData {
   readonly reason: PauseReason;
@@ -96,6 +98,8 @@ export class PauseScene extends Phaser.Scene {
   private pendingPage: { readonly page: PausePage; readonly cursor: PauseItem | null } | null = null;
   private pageLayer!: Phaser.GameObjects.Container;
   private rows: PauseRow[] = [];
+  /** Kratki checkboxów (krok 238) — przerysowywane w `refresh`. */
+  private checks: Phaser.GameObjects.Graphics | null = null;
   private note: UiText | null = null;
   private status!: UiText;
   private style!: Phaser.Types.GameObjects.Text.TextStyle;
@@ -259,6 +263,7 @@ export class PauseScene extends Phaser.Scene {
         if (this.cursor === PauseItem.MusicPreset) this.changePreset(command === MenuCommand.Left ? -1 : 1);
         if (this.cursor === PauseItem.Quality) this.changeQuality(command === MenuCommand.Left ? -1 : 1);
         if (this.cursor === PauseItem.ReduceFlashes) this.toggleReduceFlashes();
+        if (this.cursor === PauseItem.OverheadHp || this.cursor === PauseItem.OverheadIcons) this.activate(this.cursor);
         break;
       case MenuCommand.Confirm:
         if (this.cursor !== null) this.activate(this.cursor);
@@ -315,6 +320,11 @@ export class PauseScene extends Phaser.Scene {
       case PauseItem.ReduceFlashes:
         this.toggleReduceFlashes();
         break;
+      case PauseItem.OverheadHp:
+      case PauseItem.OverheadIcons:
+        sound.play(SoundCue.UiMove);
+        display.toggleOverhead(item === PauseItem.OverheadHp ? 'overheadHp' : 'overheadIcons');
+        break;
       case PauseItem.Fill:
       case PauseItem.Fullscreen:
         this.useDisplay(item);
@@ -362,6 +372,7 @@ export class PauseScene extends Phaser.Scene {
     this.pageLayer.removeAll(true);
     this.rows = [];
     this.note = null;
+    this.checks = null;
     this.status.setText('');
     const { width } = this.scale;
     const L = PAUSE_CONFIG.layout;
@@ -394,7 +405,7 @@ export class PauseScene extends Phaser.Scene {
     if (page === PausePage.Items) this.drawBuild(add);
 
     const items = pauseItems(page, this.options);
-    const firstY = page === PausePage.Controls || page === PausePage.Items ? L.controlsItemsY : L.itemsY;
+    const firstY = page === PausePage.Controls || page === PausePage.Items ? L.controlsItemsY : page === PausePage.Settings ? L.settingsItemsY : L.itemsY;
     items.forEach((item, i) => {
       const step = page === PausePage.Settings ? L.settingsItemStep : L.itemStep;
       const y = firstY + i * step;
@@ -421,6 +432,7 @@ export class PauseScene extends Phaser.Scene {
       }
       this.rows.push({ item, text });
     });
+    if (page === PausePage.Settings) this.checks = add(this.add.graphics());
     if (page === PausePage.Main) {
       const noteY = firstY + items.length * L.itemStep + L.noteGap;
       this.note = add(uiTextFromStyle(this, cx, noteY, '', { ...this.style, fontSize: '13px', color: COLORS.hint }).setOrigin(0.5));
@@ -443,9 +455,32 @@ export class PauseScene extends Phaser.Scene {
       const label = this.label(row.item);
       row.text.setText(selected && !this.mobile ? `▶ ${label} ◀` : label).setColor(this.color(row.item, selected));
     }
+    this.drawChecks();
     if (this.note) {
       const note = this.cursor === PauseItem.Save ? PAUSE_CONFIG.notes.save : this.cursor === PauseItem.Quit ? this.quitNote : '';
       this.note.setText(note);
+    }
+  }
+
+  /** Checkboxy „nad postacią” (krok 238): kratka przed napisem, zaznaczona — z ptaszkiem. */
+  private drawChecks(): void {
+    const g = this.checks;
+    if (!g) return;
+    g.clear();
+    for (const { item, text } of this.rows) {
+      if (item !== PauseItem.OverheadHp && item !== PauseItem.OverheadIcons) continue;
+      const on = display.settings[item === PauseItem.OverheadHp ? 'overheadHp' : 'overheadIcons'];
+      const color = Phaser.Display.Color.HexStringToColor(this.color(item, item === this.cursor)).color;
+      const size = 14;
+      const x = Math.round(text.x - text.width / 2 - size - 8);
+      const y = Math.round(text.y - size / 2);
+      g.fillStyle(0x000000, 1).fillRect(x - 2, y - 2, size + 4, size + 4);
+      g.fillStyle(color, 1).fillRect(x, y, size, size);
+      g.fillStyle(0x14121c, 1).fillRect(x + 2, y + 2, size - 4, size - 4);
+      if (!on) continue;
+      g.fillStyle(color, 1);
+      // Ptaszek z klocków 2×2.
+      for (const [dx, dy] of [[3, 6], [5, 8], [7, 6], [9, 4], [11, 2]] as const) g.fillRect(x + dx - 1, y + dy, 2, 4);
     }
   }
 
@@ -478,6 +513,10 @@ export class PauseScene extends Phaser.Scene {
       }
       case PauseItem.ReduceFlashes:
         return RENDER_QUALITY_TEXT.reduceFlashes(display.settings.reduceFlashes);
+      case PauseItem.OverheadHp:
+        return DISPLAY_TEXT.overheadHp;
+      case PauseItem.OverheadIcons:
+        return DISPLAY_TEXT.overheadIcons;
       case PauseItem.Fill:
         return DISPLAY_TEXT.fill(display.settings.fillWindow);
       case PauseItem.Fullscreen:
@@ -528,9 +567,16 @@ export class PauseScene extends Phaser.Scene {
       for (const row of section.rows) {
         const color = `#${row.color.toString(16).padStart(6, '0')}`;
         put(this.add.image(left + B.iconSize / 2, y + B.iconSize / 2, LOOT_ATLAS.key, itemIconFrame(row.id, row.tier)));
-        put(uiTextFromStyle(this, left + B.indent, y, row.title, { ...this.style, fontSize: `${B.titleSize}px`, color: row.evolved ? COLORS.selected : color, strokeThickness: 3 }));
+        const title = put(uiTextFromStyle(this, left + B.indent, y, row.title, { ...this.style, fontSize: `${B.titleSize}px`, color: row.evolved ? COLORS.selected : color, strokeThickness: 3 }));
+        // Krok 238: ikona statusu (ta sama co nad postacią) i łańcuch „status · kategoria”.
+        const status = STATUS_ICONS[ITEM_STATUS[row.id]];
+        const category = STATUS_CATEGORIES[status.category];
+        const badgeY = Math.round(y + title.height + 3 + STATUS_ICON_VISUAL.size / 2);
+        put(this.add.image(left + B.indent, badgeY, statusBadgeTexture(this, ITEM_STATUS[row.id])).setOrigin(0, 0.5));
+        put(uiTextFromStyle(this, left + B.indent + STATUS_ICON_VISUAL.size + 4, badgeY, `${status.name} · ${category.name}`, { ...this.style, fontSize: `${B.detailSize}px`, color: `#${category.color.toString(16).padStart(6, '0')}`, strokeThickness: 2 }).setOrigin(0, 0.5));
+        const detailY = badgeY + STATUS_ICON_VISUAL.size / 2 + 3;
         const detail = put(
-          uiTextFromStyle(this, left + B.indent, y + B.titleSize + 2, row.detail, {
+          uiTextFromStyle(this, left + B.indent, detailY, row.detail, {
             ...this.style,
             fontSize: `${B.detailSize}px`,
             color: '#c8c8d8',
@@ -538,7 +584,7 @@ export class PauseScene extends Phaser.Scene {
             wordWrap: { width: columnWidth - B.indent },
           }),
         );
-        y += Math.max(B.titleSize + 2 + detail.height, B.iconSize) + B.rowGap;
+        y = Math.max(detailY + detail.height, y + B.iconSize) + B.rowGap;
       }
       bottom = Math.max(bottom, y);
     });

@@ -1828,6 +1828,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     const bob = Math.floor(now / m.bobMs) % 2;
     [this.player, this.partner].forEach((hero, seat) => {
       if (!hero || hero.isDead) return;
+      hero.seatMarked = true;
       const x = Math.round(hero.x);
       const y = Math.round(hero.y) - m.offsetY - bob;
       gfx.fillStyle(m.outline, 1).fillTriangle(x - m.halfWidth - 1, y - 1, x + m.halfWidth + 1, y - 1, x, y + m.height + 1);

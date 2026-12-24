@@ -52,6 +52,12 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Ikony statusów nad postaciami (krok 238)', 'Nad napisem z cechami elity stoi rząd ikon: najpierw cechy z napisu (w tej samej kolejności), po odstępie sposób walki i to, co dają ataki. Nad Twoją postacią: pasek HP i pulsujące efekty, które na Ciebie działają (trucizna, spowolnienie…); ikony przedmiotów są na razie wyłączone. Barwa ramki to kategoria: czerwona atak, fioletowa kontrola, stalowa obrona, błękitna ruch, zielona życie. Pasek i ikony wyłączysz w pauzie → „Dźwięk i obraz”. Pod każdym przedmiotem w „Moje przedmioty” jest jego ikona z nazwą.', [
+      ['piętro 1 z kompletem przedmiotów', './?hero={hero}&floor=1&seed=7&items=auto'],
+      ['piętro 3 — więcej cech i trucizna', './?hero={hero}&floor=3&seed=7&items=auto'],
+      ['na telefonie', './mobile.html?hero={hero}&floor=3&seed=7&items=auto'],
+      ['co-op z botem', './?hero={hero}&bot=1&floor=3&seed=7&items=auto'],
+    ], '2026-12-24'],
     ['Poziomy przedmiotów +1…+5 i pięć miejsc (krok 236)', 'Kopia przedmiotu to teraz jego poziom: +1, +2, przemiana na +3, potem +4 i +5. Nosisz najwyżej 5 różnych przedmiotów (relikwie bossów osobno). Gdy miejsca są pełne, łupy i karty dają już tylko ulepszenia tego, co masz. Po pokonaniu bossa zobaczysz karty „+N → +N+1”; w pauzie → „Moje przedmioty” są poziomy i zajęte miejsca.', [
       ['pierwszy boss z pełnymi miejscami (po walce karty)', './?hero={hero}&floor=1&seed=7&boss=1&items=blade*2,heart*4,boots,frost-shard*2,shuriken*5'],
       ['piętro 4 z zestawem jak po przejściu', './?hero={hero}&floor=4&seed=7&items=auto'],

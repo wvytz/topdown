@@ -7765,6 +7765,25 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 - `?spin=0` robi teraz run testowy — bez tego dałoby się wyłączyć atak bossa z wynikiem na tablicy.
 - PR #10 (stary wpis DEVLOG z października) zostawiony bez zmian.
 
+## Krok 238 (laboratorium, gałąź `lab`): ikony statusów nad postaciami `#hud` `#elity` `#przedmioty` `#ocena`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem elity: „dodajmy wiersz nad tekstem z cechami potwora w którym umieścimy rząd ikonek statusów odpowiadających umiejętnościom/kategorii potwora. wszystko ma być ze sobą powiązane - umiejętność>status>kategoria. myślę o podobnym systemie do wyświetlania nad naszą postacią […] dodaj w opcjach 2 checkboxy”. Poprosił o propozycję do przetestowania.
+
+**Łańcuch** (`config/statusIconConfig.ts`): umiejętność (cecha elity, atak potwora, przedmiot, relikwia) → **status** (jedna ikona 13×13, znak 9×9) → **kategoria** (barwa ramki: Atak czerwona, Kontrola fioletowa, Obrona stalowa, Ruch błękitna, Życie zielona). Ten sam status ma tę samą ikonę u potwora i u bohatera (np. Szybki = Buty = Pośpiech; Wampiryczny = Wampirzy kieł = Wysysa życie). Test pilnuje, że każda cecha i każdy przedmiot mają status.
+
+**Co widać.**
+- Elita: nad napisem z cechami rząd ikon — najpierw cechy w kolejności słów, po odstępie sposób walki i efekty ataków (trucizna, spowolnienie, skok…). Zwykli wrogowie i bossowie bez ikon.
+- Bohater: pasek HP nad głową; nad nim pulsujące, „wypełnione” ikony tego, co właśnie działa (trucizna, spowolnienie, unieruchomienie, poślizg, tarcza); wyżej po jednej ikonie na status z przedmiotów (po 6 w rzędzie). Poziomy zostają w HUD. W co-opie pasek stoi nad trójkątem gracza.
+- Pauza → „Dźwięk i obraz”: dwa checkboxy (pasek HP, ikony statusów), domyślnie włączone, zapamiętane.
+- „Moje przedmioty”: pod nazwą ikona z podpisem „status · kategoria”.
+
+**Kod:** `systems/StatusIcons.ts` (które ikony), `effects/statusBadges.ts` (tekstury z siatek znaków), `effects/HeroOverhead.ts`, `EliteMarker`; `PlayerLoadout.items`; `DisplaySettings.overheadHp/overheadIcons`.
+
+**Testy i weryfikacja:** `tests/systems/statusIcons.test.ts`; `npm run build` i `npm run smoke` (wynik w opisie PR); Chromium: elity, co-op z botem, emulacja telefonu, pauza.
+
+**Czeka na ocenę** `#ocena`: wielkość i gęstość ikon nad postacią, czytelność znaków, podział na kategorie. Backlog: ikony u bossów i zwykłych wrogów, podpis ikony po najechaniu / dotknięciu.
+
+
 ## Krok 238: poprawki ekranu głównego i śpiący Mikołaj `#ocena` `#decyzja`
 
 **Skąd (24.12.2026):** właściciel ze zrzutem: „trochę rozjeżdża nam się na prawym panelu 'rozpoczęta wspinaczka' dopasuj lepiej czcionkę i jej rozmiar. przywróć do ekranu startowego opcję gry areny bossów. do tej animacji z lecącym mikołajem dodaj drugą opcję że leci ale śpi odchylony do tylu a prezenty same spadają. zapisz te grafiki w #studio”.
@@ -7778,3 +7797,30 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Studio:** grafiki wyeksportowane z gry do plików projektu (`ekran-glowny/sprite/`); publikuje je wątek od TOP DOWN Studio.
 
 **Testy i weryfikacja:** rozszerzone `tests/systems/{holidayFlyby,mainMenu}.test.ts`; `npm run build` i smoke zielone; Chromium: PC (panel przy zapisie z piętra 28, klik „Areny bossów”, film przelotu) i emulacja Pixel 7. Na prawdziwym telefonie nie sprawdzone.
+
+## Krok 239 (laboratorium, gałąź `lab`): przygaszone, większe ikony przedmiotów od +3 `#hud` `#przedmioty` `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel po kroku 238, ze zrzutem: „te itemy nad nami miałyby być tylko ledwie widoczne takie wytłumione nie rzucające się na pierwszy plan ale wiesz, że są; zrób większe miniaturki i pokazuj tylko od itemów +3”.
+
+**Zmiana:** ikony z przedmiotów nad bohaterem mają skalę 1,5, alfę 0,4 i pokazują się od poziomu +3 (`STATUS_ICON_VISUAL.hero.itemScale`, `itemAlpha`, `itemMinLevel`). Relikwie nie mają poziomów, więc nad postacią ich nie ma. Pulsujące efekty (trucizna, spowolnienie…), pasek HP i ikony elit bez zmian; „Moje przedmioty” pokazuje wszystko jak dotąd.
+
+**Czytanie prośby:** „miniaturki” to powiększone ikony statusów (nie rysunki przedmiotów). Wariant z rysunkami przedmiotów pokazany właścicielowi tylko na zrzucie.
+
+**Testy i weryfikacja:** nowy przypadek w `tests/systems/statusIcons.test.ts`; `npm run build`, `npm run smoke`; zrzuty z Chromium.
+
+## Krok 240 (laboratorium, gałąź `lab`): bez ikon przedmiotów nad postacią `#hud` `#przedmioty` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel: „dobra zrezygnujmy na razie z wyświetlania tych itemów”.
+
+**Zmiana:** `STATUS_ICON_VISUAL.hero.showItems: false`. Pasek HP, pulsujące efekty na bohaterze, ikony elit i ikony w „Moje przedmioty” zostają. Kod ikon przedmiotów (od +3, skala 1,5, alfa 0,4) zostaje — włącza go ta flaga.
+
+**Testy i weryfikacja:** `npm run build`, `npm run smoke`.
+
+## Krok 241: ikony statusów w grze testerów `#hud` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel po kroku 240: „scalaj i wdrażaj”.
+
+**Co weszło:** kroki 238–240 z `lab` — ikony nad elitami (umiejętność → status → kategoria), pasek HP i pulsujące efekty nad bohaterem, dwa checkboxy w pauzie, ikony w „Moje przedmioty”. Ikony przedmiotów nad postacią zostają wyłączone (`showItems: false`).
+
+**Weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; wdrożenie na GitHub Pages z `main`.
+

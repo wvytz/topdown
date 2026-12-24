@@ -18,6 +18,7 @@ import { ELITE_VISUAL, SHIELD_CHARGE_VISUAL } from '@/config/spriteConfig';
 import { applyElite, bombDamageToShielded, isElite, lifestealHeal } from '@/systems/Elites';
 import type { ShieldChargeConfig } from '@/systems/ShieldCharge';
 import { attachEliteMarker } from '@/effects/EliteMarker';
+import { enemyStatusRow } from '@/systems/StatusIcons';
 import { enemyDefinitionFor } from '@/systems/EnemyVariants';
 import { facingDirection } from '@/systems/Facing';
 import type { EnemySpawn } from '@/dungeon/EncounterPlanner';
@@ -206,7 +207,7 @@ export class EnemyManager implements EnemyAttackHandler {
     this.group.add(enemy);
     this.enemies.push(enemy);
     if (affixes.length > 0) {
-      attachEliteMarker(enemy, affixes);
+      attachEliteMarker(enemy, affixes, enemyStatusRow(definition));
       this.trailFrom.set(enemy, position);
     }
     return enemy;
