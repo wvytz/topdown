@@ -16,6 +16,7 @@ import {
   TOUCH_UI_SCALE,
   type TouchButtonSpec,
 } from '@/config/touchConfig';
+import { HeroId } from '@/core/heroTypes';
 import { attackMode } from '@/input/attackMode';
 import type { GameScene } from '@/scenes/GameScene';
 import type { HudData } from '@/core/types';
@@ -52,6 +53,14 @@ interface Stick {
   readonly downAt: number;
   /** Kciuk wyszedł poza martwą strefę (celowanie ręczne) — to nie jest stuknięcie. */
   dragged?: boolean;
+}
+
+/** Podłużny przycisk na płótnie gry: środek od prawego górnego rogu i rozmiar. */
+interface PillSpec {
+  readonly right: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 interface DeathButton {
@@ -91,6 +100,10 @@ const ARCADE_BUTTONS: readonly ButtonId[] = ['shoot', 'dash', 'interact', 'ultim
 export class TouchScene extends Phaser.Scene {
   private gfx!: Phaser.GameObjects.Graphics;
   private pauseLabel!: UiText;
+  private autoLabel!: UiText;
+  private autoPointer: number | null = null;
+  /** Postać gracza — od niej zależy, czy atak leci sam (krok 231). */
+  private hero: HeroId = HeroId.Barbarian;
   private overlay!: TouchOverlay;
   private page!: HTMLElement;
   private deathLabels: UiText[] = [];
@@ -131,6 +144,7 @@ export class TouchScene extends Phaser.Scene {
   create(): void {
     this.gfx = this.add.graphics();
     this.pauseLabel = uiTextFromStyle(this, 0, 0, '', { ...STYLE, fontSize: '16px' }).setOrigin(0.5).setVisible(false);
+    this.autoLabel = uiTextFromStyle(this, 0, 0, '', { ...STYLE, fontSize: '16px' }).setOrigin(0.5).setVisible(false);
     const page = document.getElementById('game') ?? document.body;
     this.page = page;
     this.overlay = new TouchOverlay(page);
@@ -207,7 +221,6 @@ export class TouchScene extends Phaser.Scene {
   override update(): void {
     this.scene.bringToTop();
     this.overlay.fit(this.page.clientWidth, this.page.clientHeight);
-    this.arcade = attackMode.auto;
     let playing = this.playingScene();
     if (this.portrait.matches) playing = this.holdForRotate(playing);
     else if (this.rotatePaused !== null) {
@@ -251,6 +264,8 @@ export class TouchScene extends Phaser.Scene {
     const hud = game.getHudData();
     if (hud.isPlayerDead || hud.death) return null;
     this.kit = game.heroKit;
+    this.hero = game.heroId;
+    this.arcade = attackMode.autoFor(this.hero);
     this.canInteract = hud.canInteract;
     this.dashReadiness = hud.dashReadiness;
     this.ultimateCharge = hud.ultimate?.charge ?? 0;
@@ -273,14 +288,20 @@ export class TouchScene extends Phaser.Scene {
     const playing = this.playingScene();
     if (!playing) return;
 
-    if (playing.kind === 'floor' && this.onPauseButton(onCanvas)) {
+    if (playing.kind === 'floor' && this.onPill(TOUCH_BUTTONS.pause, onCanvas)) {
       this.pausePointer = pointer.id;
       return;
     }
     const buttons = this.screenButtons() as Record<ButtonId, ScreenButton>;
-    const button = buttonAt(buttons, pointer, TOUCH_BUTTONS.hitSlop, (id) =>
-      playing.kind === 'trial' ? id === 'dash' : id !== 'interact' || this.canInteract,
-    );
+    const usable = (id: ButtonId): boolean => (playing.kind === 'trial' ? id === 'dash' : id !== 'interact' || this.canInteract);
+    // Suwak AUTO: na małym telefonie stoi tuż nad umiejętnością, więc narysowane kółko ma pierwszeństwo przed
+    // suwakiem (kciuk w walce go nie przełączy), a suwak przed poszerzoną strefą dotyku kółka.
+    const onCircle = buttonAt(buttons, pointer, 1, usable);
+    if (!onCircle && playing.kind === 'floor' && this.onPill(TOUCH_BUTTONS.autoSwitch, onCanvas)) {
+      this.autoPointer = pointer.id;
+      return;
+    }
+    const button = onCircle ?? buttonAt(buttons, pointer, TOUCH_BUTTONS.hitSlop, usable);
     if (button === 'dash') {
       touchState.queueDash();
       if (this.dashReadiness >= 1) this.flash('dash', TOUCH_FEEDBACK.vibrate.dash);
@@ -338,10 +359,14 @@ export class TouchScene extends Phaser.Scene {
     if (this.pausePointer === pointer.id) {
       this.pausePointer = null;
       const playing = this.playingScene();
-      if (playing?.kind === 'floor' && this.onPauseButton(this.toCanvas(pointer))) {
+      if (playing?.kind === 'floor' && this.onPill(TOUCH_BUTTONS.pause, this.toCanvas(pointer))) {
         this.releaseAll();
         playing.game.requestPause();
       }
+    }
+    if (this.autoPointer === pointer.id) {
+      this.autoPointer = null;
+      if (this.playingScene()?.kind === 'floor' && this.onPill(TOUCH_BUTTONS.autoSwitch, this.toCanvas(pointer))) this.toggleAuto();
     }
     if (this.moveStick?.pointerId === pointer.id) {
       this.moveStick = null;
@@ -388,16 +413,26 @@ export class TouchScene extends Phaser.Scene {
     touchState.release();
   }
 
-  private pauseCenter(): { x: number; y: number } {
-    return { x: this.scale.width - TOUCH_BUTTONS.pause.right, y: TOUCH_BUTTONS.pause.top };
+  /** Suwak AUTO: ruchu lewą gałką nie przerywa, gasi tylko rozpoczęty atak i ostrzał łucznika. */
+  private toggleAuto(): void {
+    attackMode.toggle(this.hero);
+    this.arcade = attackMode.autoFor(this.hero);
+    this.sticks.attack = null;
+    touchState.attack = false;
+    touchState.aim = null;
+    touchState.fireLock = false;
+    this.buzz(TOUCH_FEEDBACK.vibrate.interact);
   }
 
-  private onPauseButton(pointer: TouchPoint): boolean {
-    const c = this.pauseCenter();
-    const { width, height } = TOUCH_BUTTONS.pause;
+  private pillCenter(spec: PillSpec): { x: number; y: number } {
+    return { x: this.scale.width - spec.right, y: spec.top };
+  }
+
+  private onPill(spec: PillSpec, pointer: TouchPoint): boolean {
+    const c = this.pillCenter(spec);
     const slop = TOUCH_BUTTONS.hitSlop;
-    // Niski przycisk: w pionie strefa jeszcze o 8 px większa, żeby kciuk nie chybiał.
-    return Math.abs(pointer.x - c.x) <= (width / 2) * slop && Math.abs(pointer.y - c.y) <= (height / 2) * slop + 8;
+    // Niski przycisk: w pionie strefa jeszcze o 2 px większa; sąsiednie (pauza i suwak) się nie nachodzą.
+    return Math.abs(pointer.x - c.x) <= (spec.width / 2) * slop && Math.abs(pointer.y - c.y) <= (spec.height / 2) * slop + 2;
   }
 
   /** Ekran śmierci na dotyku: imię (okno przeglądarki z klawiaturą telefonu) albo nowa wspinaczka / bohater / menu. */
@@ -452,11 +487,15 @@ export class TouchScene extends Phaser.Scene {
       g.lineStyle(2, 0xf1e2a9, 0.9).strokeRect(button.x - width / 2, y - height / 2, width, height);
     }
     this.pauseLabel.setVisible(playing?.kind === 'floor');
+    this.autoLabel.setVisible(playing?.kind === 'floor');
     if (!playing) {
       this.overlay.draw(null);
       return;
     }
-    if (playing.kind === 'floor') this.drawPauseButton(g, this.pauseLabel);
+    if (playing.kind === 'floor') {
+      this.drawPauseButton(g, this.pauseLabel);
+      this.drawAutoSwitch(g, this.autoLabel);
+    }
 
     const screen = this.screenButtons() as Record<ButtonId, ScreenButton>;
     const buttons: OverlayButton[] = [];
@@ -493,7 +532,7 @@ export class TouchScene extends Phaser.Scene {
 
   /** Pauza: ciemna pigułka ze złotą obwódką, ikonka ⏸ i podpis — widać ją od razu, w przeciwieństwie do samego „II”. */
   private drawPauseButton(g: Phaser.GameObjects.Graphics, label: UiText): void {
-    const c = this.pauseCenter();
+    const c = this.pillCenter(TOUCH_BUTTONS.pause);
     const { width, height } = TOUCH_BUTTONS.pause;
     const left = c.x - width / 2;
     const top = c.y - height / 2;
@@ -503,5 +542,20 @@ export class TouchScene extends Phaser.Scene {
     const iconX = left + 16;
     g.fillStyle(0xf1e2a9, 1).fillRect(iconX - 5, c.y - 7, 4, 14).fillRect(iconX + 2, c.y - 7, 4, 14);
     label.setText(TOUCH_LABELS.pause).setColor('#f1e2a9').setPosition(c.x + 9, c.y);
+  }
+
+  /** Suwak AUTO: włączony — zielony tor, gałka po prawej; wyłączony — szary, gałka po lewej. */
+  private drawAutoSwitch(g: Phaser.GameObjects.Graphics, label: UiText): void {
+    const c = this.pillCenter(TOUCH_BUTTONS.autoSwitch);
+    const { width, height } = TOUCH_BUTTONS.autoSwitch;
+    const on = this.arcade;
+    g.fillStyle(0x1a1a24, 0.8).fillRoundedRect(c.x - width / 2, c.y - height / 2, width, height, height / 2);
+    g.lineStyle(2, on ? 0xf1e2a9 : 0x7a7a90, 0.9).strokeRoundedRect(c.x - width / 2, c.y - height / 2, width, height, height / 2);
+    const trackLeft = c.x + 14;
+    g.fillStyle(on ? 0x2f9e58 : 0x44445a, 1).fillRoundedRect(trackLeft, c.y - 8, 32, 16, 8);
+    const knobX = on ? trackLeft + 24 : trackLeft + 8;
+    g.fillStyle(0x1b1a22, 1).fillCircle(knobX, c.y, 11);
+    g.fillStyle(on ? 0xfff4d0 : 0xb0b0c4, 1).fillCircle(knobX, c.y, 9);
+    label.setText(TOUCH_LABELS.autoSwitch).setColor(on ? '#f1e2a9' : '#9a9ab0').setPosition(c.x - 20, c.y);
   }
 }

@@ -7172,3 +7172,15 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Testy i weryfikacja:** `npm run build` zielony (3650 testów, w tym nowy `tests/config/touchIcons.test.ts`); Chromium z emulacją telefonu 915×412: trzej bohaterowie, brak błędów na stronie. Nie sprawdzono na prawdziwym telefonie.
 
 **Czeka na ocenę** `#ocena`: czy ikony są czytelne pod kciukiem, barwy, wielkość ikony w guziku.
+
+## Krok 231 (laboratorium, gałąź `lab`): telefon — suwak AUTO osobno dla każdej postaci `#sterowanie` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** właściciel po kroku 228: „Może dodać każdej postaci na mobilce suwak do włącz/wyłącz auto attack? Wydaje się to rozsądne i wygodne gdy ktoś będzie chciał chwilkę zagrać siedząc w tramwaju.”
+
+**Co powstało:** suwak „AUTO” na ekranie gry, pod przyciskiem PAUZA. Włączony: atak leci sam (tryb arcade, domyślnie jak dotąd). Wyłączony: wraca duży guzik ataku, od razu w trakcie walki; ruch lewą gałką się nie przerywa. Wybór jest pamiętany osobno dla każdej postaci (`tower-crawler.touch-attack.v2`, lista postaci z atakiem ręcznym; dawne wspólne „ręczny” przechodzi na wszystkie). Pozycja w pauzie → Sterowanie przełącza tę samą rzecz dla bieżącej postaci, karta bohatera pokazuje jej ustawienie. Na małym telefonie suwak stoi tuż nad umiejętnością, więc narysowane kółko ma pierwszeństwo przed suwakiem (kciuk w walce go nie przełączy). Przy okazji teksty pomocy mówią o guzikach z ikonami.
+
+**Kod:** `systems/attackModePrefs.ts` (czysta logika), `input/attackMode.ts`, `PlayerInputContext.hero`, `TouchScene` (rysunek i dotyk), `TOUCH_BUTTONS.autoSwitch`.
+
+**Testy i weryfikacja:** nowy `tests/systems/attackModePrefs.test.ts`, `npm run build` zielony; Chromium z emulacją dotyku 915×412, 667×375 i 1280×800: stuknięcie w suwak przełącza, po przeładowaniu łucznik ma AUTO, a barbarzyńca pamięta ręczny, pauza obok działa. Nie sprawdzono na prawdziwym telefonie.
+
+**Czeka na ocenę** `#ocena`: miejsce suwaka pod kciukiem, czy napis „AUTO” wystarcza.

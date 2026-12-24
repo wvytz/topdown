@@ -766,6 +766,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       canSee: (point) => hasLineOfSight(this.dungeon, this.player, point, TILE_SIZE),
       breakables: () => [...(this.breakables?.targets() ?? []), ...(this.secretRoom?.targets() ?? [])],
       attackRange: arcadeReach(this.heroKit, this.player.combatConfig.meleeRange),
+      hero: this.run.hero,
     });
     diag.recordInput(actions, time);
     return actions;
@@ -1777,6 +1778,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       onQuit: () => this.quitToMenu(),
       ...(openFeedback && { openFeedback: true }),
       build: this.buildSections(),
+      hero: this.run.hero,
     };
     this.scene.pause();
     this.scene.launch(SceneKey.Pause, data);
@@ -2206,6 +2208,11 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Broń bohatera — przycisk strzału na dotyku nazywa się STRZAŁ, PROMIEŃ albo SALWA (krok 96). */
   get heroKit(): HeroKit['kind'] {
     return this.hero.kit.kind;
+  }
+
+  /** Postać gracza — atak automatyczny na dotyku włącza się osobno dla każdej (krok 231). */
+  get heroId(): HeroId {
+    return this.run.hero;
   }
 
   /** Pauza z przycisku na ekranie (krok 96, dotyk) — jak Esc. */

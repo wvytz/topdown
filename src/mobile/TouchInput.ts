@@ -65,7 +65,7 @@ export class TouchInput implements PlayerInput {
     }
     if (standing && this.escape && now < this.escape.until) move = this.escape.direction;
 
-    const arcade = attackMode.auto;
+    const arcade = context.hero === undefined || attackMode.autoFor(context.hero);
     const attackRange = context.attackRange ?? 0;
     const focus = arcade
       ? arcadeFocus(

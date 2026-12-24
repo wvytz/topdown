@@ -86,6 +86,8 @@ export const TOUCH_BUTTONS = {
    * z ikonką i podpisem „PAUZA”, jaśniejszy od przycisków walki. Środek od prawego górnego rogu płótna.
    */
   pause: { right: 54, top: 160, width: 92, height: 32 },
+  /** Suwak AUTO (krok 231): włącza i wyłącza atak automatyczny bieżącej postaci; pod pauzą, te same jednostki. */
+  autoSwitch: { right: 54, top: 204, width: 92, height: 32 },
   /** Strefa dotyku jest trochę większa od rysunku — kciuk nie musi trafić idealnie. */
   hitSlop: 1.25,
 } as const;
@@ -149,6 +151,7 @@ export const TOUCH_LABELS = {
   interact: 'E',
   ultimate: { melee: 'SZAŁ', sorcery: 'NOVA', archery: 'TOTEM' },
   pause: 'PAUZA',
+  autoSwitch: 'AUTO',
 } as const;
 
 /**
