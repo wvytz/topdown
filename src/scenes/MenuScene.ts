@@ -4,7 +4,6 @@ import { MusicTheme } from '@/core/audioTypes';
 import Phaser from 'phaser';
 import type { CoopSelectData, FloorSceneData, HeroSelectData } from '@/core/types';
 import { currentPlatform } from '@/core/platform';
-import { attackMode } from '@/input/attackMode';
 import { coopFromSave } from '@/systems/PartnerBot';
 import { SceneKey } from '@/core/types';
 import { RunMode } from '@/core/runMode';
@@ -458,7 +457,7 @@ export class MenuScene extends Phaser.Scene {
         this.setInfo(T.loadTitle, this.availability().hasSlots ? T.load : this.emptyLoadText);
         break;
       case MenuEntry.Controls:
-        this.setInfo(T.controlsTitle, (currentPlatform() === 'mobile' ? T.controlsTouch(attackMode.auto) : T.controls).join('\n'));
+        this.setInfo(T.controlsTitle, (currentPlatform() === 'mobile' ? T.controlsTouch : T.controls).join('\n'));
         break;
     }
   }

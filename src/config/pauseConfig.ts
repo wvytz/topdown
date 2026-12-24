@@ -127,7 +127,7 @@ export const PAUSE_CONFIG = {
       'STRZAŁ / WYRWA / SALWA — stuknij (celuje sam)',
       'albo przeciągnij od miejsca dotyku w stronę celu',
       'SZAŁ / NOVA / TOTEM — ultimate (gdy pasek mocy pełny)',
-      'E — kapliczka, schody · łuk wokół przycisku — ładowanie',
+      'Dłoń — kapliczka, schody · łuk na guziku — ładowanie',
     ],
     /** Atak ręczny (dawny układ z przyciskiem ataku). */
     manualControls: [
@@ -135,7 +135,7 @@ export const PAUSE_CONFIG = {
       'Duże kółko — atak od razu, celuje sam',
       'przeciągnij od miejsca dotyku w stronę celu — celujesz ty',
       'STRZAŁ / WYRWA / SALWA — przeciągnij lub stuknij',
-      'ZRYW — dash · E — kapliczka, schody',
+      'ZRYW — dash · dłoń — kapliczka, schody',
       'SZAŁ / NOVA / TOTEM — ultimate (gdy pasek mocy pełny)',
       'Złoty łuk wokół ZRYWU i ultimate — ładowanie',
     ],

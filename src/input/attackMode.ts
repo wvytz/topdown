@@ -1,40 +1,43 @@
 /**
  * Sposób atakowania na telefonie (krok 227): tryb arcade (atak leci sam, domyślny) albo ręczny przycisk ataku.
- * Wybór w pauzie, na stronie „Sterowanie”; pamiętany w przeglądarce.
+ * Od kroku 231 osobno dla każdej postaci: suwak AUTO pod pauzą w grze albo pozycja w pauzie → Sterowanie.
  */
+import type { HeroId } from '@/core/heroTypes';
 import { browserLocalStorage } from '@/persistence/scopedStorage';
+import { parseManualHeroes, serializeManualHeroes, toggleManualHero } from '@/systems/attackModePrefs';
 
-export enum TouchAttackMode {
-  Auto = 'auto',
-  Manual = 'manual',
-}
-
-export const ATTACK_MODE_STORAGE_KEY = 'tower-crawler.touch-attack.v1';
+export const ATTACK_MODE_STORAGE_KEY = 'tower-crawler.touch-attack.v2';
+/** Wspólny wybór z kroku 227 — czytany, dopóki nie ma nowego wpisu. */
+const LEGACY_STORAGE_KEY = 'tower-crawler.touch-attack.v1';
 
 class AttackModeSetting {
-  private mode: TouchAttackMode | null = null;
+  private manual: ReadonlySet<HeroId> | null = null;
 
-  get current(): TouchAttackMode {
-    if (this.mode === null) {
+  private load(): ReadonlySet<HeroId> {
+    if (this.manual === null) {
       let stored: string | null = null;
+      let legacy: string | null = null;
       try {
-        stored = browserLocalStorage()?.getItem(ATTACK_MODE_STORAGE_KEY) ?? null;
+        const storage = browserLocalStorage();
+        stored = storage?.getItem(ATTACK_MODE_STORAGE_KEY) ?? null;
+        legacy = storage?.getItem(LEGACY_STORAGE_KEY) ?? null;
       } catch {
         // Zablokowany magazyn — tryb domyślny.
       }
-      this.mode = stored === TouchAttackMode.Manual ? TouchAttackMode.Manual : TouchAttackMode.Auto;
+      this.manual = parseManualHeroes(stored, legacy);
     }
-    return this.mode;
+    return this.manual;
   }
 
-  get auto(): boolean {
-    return this.current === TouchAttackMode.Auto;
+  /** Czy tej postaci atak leci sam. */
+  autoFor(hero: HeroId): boolean {
+    return !this.load().has(hero);
   }
 
-  toggle(): void {
-    this.mode = this.auto ? TouchAttackMode.Manual : TouchAttackMode.Auto;
+  toggle(hero: HeroId): void {
+    this.manual = toggleManualHero(this.load(), hero);
     try {
-      browserLocalStorage()?.setItem(ATTACK_MODE_STORAGE_KEY, this.mode);
+      browserLocalStorage()?.setItem(ATTACK_MODE_STORAGE_KEY, serializeManualHeroes(this.manual));
     } catch {
       // Zablokowany magazyn — wybór zostaje do końca sesji.
     }

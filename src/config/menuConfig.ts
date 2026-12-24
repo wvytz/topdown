@@ -105,13 +105,13 @@ export const MENU_TEXT = {
     'F9 — raport błędów',
   ],
   /** Telefon (krok 227); pełny opis przycisków w pauzie → Sterowanie. */
-  controlsTouch: (auto: boolean): readonly string[] => [
+  controlsTouch: [
     'Lewy kciuk — ruch',
-    auto ? 'Atak leci sam w oznaczony cel' : 'Duże kółko — atak',
-    'ZRYW — unik',
-    'STRZAŁ / WYRWA / SALWA — umiejętność',
-    'E — kapliczka, schody',
-    'Zmiana sposobu ataku: PAUZA → Sterowanie',
+    'Suwak AUTO pod pauzą — atak leci sam',
+    'albo dajesz go dużym guzikiem',
+    'Strzałki na guziku — zryw (unik)',
+    'Guzik w barwie postaci — umiejętność',
+    'Dłoń — kapliczka, schody',
   ],
   slotBack: 'WRÓĆ',
   // Podpowiedzi klawiszy i usuwania zapisu — zależne od urządzenia (krok U9c): `config/inputHintConfig.ts`.
