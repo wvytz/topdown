@@ -7215,3 +7215,13 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Testy i weryfikacja:** nowe `tests/systems/{SizePool,paintOps,viewCull}.test.ts`; `npm run build` zielony; `npm run smoke` solo i `--coop` (piętra 1–6, 1 seed) bez błędów; zrzuty z emulacji dotyku: gałka, przyciski po puszczeniu, plamy ognia, minimapa, komnata próby.
 
 **Czeka na ocenę** `#ocena`: czy na prawdziwym telefonie przycina mniej. Backlog, gdyby nadal przycinało: poświata pochodni na PC w co-opie (Wysoka) to reszta przełączeń bufora — można obniżyć automat w co-opie; ramki i paski HUD rysowane co klatkę (ok. 600 prostokątów).
+
+## Krok 235: poprawki telefonu z laboratorium w grze testerów `#sterowanie` `#wydajnosc` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel: „jak ta mobilna poprawka? do testowania pod standardowym linkiem?” i „nie no musisz wdrożyć tą poprawkę”.
+
+**Co trafiło z `lab` do `main`:** kroki 227 (tryb arcade i naprawy dotyku), 228 (guziki z ikonami), 231 (suwak AUTO dla każdej postaci) i 233 (płynność na telefonie i w co-opie). Reszta laboratorium (próby, cysterna, Komnaty Pułapek, czcionka, ekran nagrody) zostaje w `lab`.
+
+**Dopasowania przy przenoszeniu:** pauza i suwak AUTO mają tę samą szerokość co w `lab` (116), bo przy węższej napis „AUTO” dotykał krawędzi, a gałka wystawała; `TRIAL_SCENES` jest puste (sceny prób są tylko w `lab`); czas trzymania kierunku ucieczki to `TOUCH_ESCAPE.holdMs` (w `lab` z `dashTravelConfig`); poza kadrem nierysowany jest pokój zgniatacza; `public/lab.html` i `LightTrialView` nie istnieją na `main`. Wpisy kroków powyżej powstały w laboratorium.
+
+**Weryfikacja:** `npm run build` (3326 testów), `npm run smoke` solo i `--coop` bez błędów, zrzuty dotyku w emulacji (Pixel 7 i 667×375), suwak AUTO przełącza się i zapisuje. Na prawdziwym telefonie nie sprawdzone.
