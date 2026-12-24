@@ -1,5 +1,6 @@
 import { installPerfMeter } from '@/diagnostics/PerfMeter';
 import { installFrameHold } from '@/effects/FrameHold';
+import { installCaptureTargets } from '@/effects/CaptureTargets';
 import { screenFx } from '@/effects/ScreenFx';
 import { perfMeterWanted } from '@/systems/FrameStats';
 import Phaser from 'phaser';
@@ -101,6 +102,8 @@ export function startGame(options: GameStartOptions): Phaser.Game {
   installDiagnostics(game);
   // Jakość obrazu (krok U1): bez WebGL obowiązuje Niska.
   game.events.once(Phaser.Core.Events.READY, () => screenFx.bindRenderer(game));
+  // Krok 233: warstwy mroku i ognia bez tworzenia bufora od nowa co klatkę.
+  game.events.once(Phaser.Core.Events.READY, () => installCaptureTargets(game));
   // Licznik wydajności (krok U0): `?perf=1` — także w wersji produkcyjnej, do pomiaru na telefonie.
   if (perfMeterWanted(window.location.search)) installPerfMeter(game);
   diag.note('platform', { platform: options.platform });

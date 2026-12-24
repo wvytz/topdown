@@ -27,6 +27,7 @@ import { fadingAlpha, floorModifierNote, goldNote, objectiveHint, type Objective
 import { UiText, uiText } from '@/ui/UiText';
 import { drawBar, drawFrame, rampOf } from '@/ui/UiFrame';
 import { ItemSlotView } from '@/ui/ItemSlotView';
+import { MinimapTiles } from '@/ui/MinimapTiles';
 
 /**
  * Lewy górny panel (krok U7e, prośba właściciela): pasek zdrowia z ultimate obok, pod nim żywe wskaźniki klasy
@@ -111,6 +112,7 @@ export class HudScene extends Phaser.Scene {
   private deathScreen!: DeathScreen;
   /** Minimapa: tło i odkryte kafle rysujemy tylko przy zmianie, znaczniki co klatkę. */
   private minimapMap!: Phaser.GameObjects.Graphics;
+  private minimapTiles!: MinimapTiles;
   private minimapMarks!: Phaser.GameObjects.Graphics;
   private minimapDrawn: { explorer: MinimapExplorer; version: number } | null = null;
   private bossNameText!: UiText;
@@ -172,6 +174,7 @@ export class HudScene extends Phaser.Scene {
     this.hintText = uiText(this, BAR_X, 0, '', { size: t, color: C.dim });
 
     this.minimapMap = this.add.graphics();
+    this.minimapTiles = new MinimapTiles(this);
     this.minimapMarks = this.add.graphics();
     this.items = new ItemSlotView(this, { x: BAR_X, y: geo.itemY, size: L.itemSlot.size, gap: L.itemSlot.gap, iconScale: 1, capacity: ALL_ITEMS.length });
     this.modifierText = uiText(this, BAR_X, 0, '', { size: t, color: C.magic, wrap: L.noteWrap });
@@ -318,6 +321,7 @@ export class HudScene extends Phaser.Scene {
     this.minimapMarks.clear();
     if (!map) {
       this.minimapMap.clear();
+      this.minimapTiles.hide();
       this.minimapDrawn = null;
       return;
     }
@@ -333,13 +337,7 @@ export class HudScene extends Phaser.Scene {
       g.clear();
       // Krok U7: ramka jak reszta HUD-u, wnętrze dalej ledwie przyciemnione (krok 147: mapa nie zasłania gry).
       drawFrame(g, originX - 4, originY - 4, width * cfg.tilePx + 8, height * cfg.tilePx + 8, { fill: cfg.background.color, fillAlpha: cfg.background.alpha, bevel: null, rivets: P.gold });
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          if (!explorer.isRevealed(x, y)) continue;
-          const wall = explorer.floor.tiles[y * width + x] === 0;
-          g.fillStyle(wall ? cfg.colors.wall : cfg.colors.floor, wall ? cfg.wallAlpha : cfg.floorAlpha).fillRect(originX + x * cfg.tilePx, originY + y * cfg.tilePx, cfg.tilePx, cfg.tilePx);
-        }
-      }
+      this.minimapTiles.draw(explorer, originX, originY);
     }
 
     const marks = this.minimapMarks;

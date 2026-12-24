@@ -7184,3 +7184,34 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Testy i weryfikacja:** nowy `tests/systems/attackModePrefs.test.ts`, `npm run build` zielony; Chromium z emulacją dotyku 915×412, 667×375 i 1280×800: stuknięcie w suwak przełącza, po przeładowaniu łucznik ma AUTO, a barbarzyńca pamięta ręczny, pauza obok działa. Nie sprawdzono na prawdziwym telefonie.
 
 **Czeka na ocenę** `#ocena`: miejsce suwaka pod kciukiem, czy napis „AUTO” wystarcza.
+
+## Krok 233 (laboratorium, gałąź `lab`): płynność na telefonie i w co-opie `#wydajnosc` `#ocena`
+
+**Skąd (24.12.2026):** właściciel: „Mobilka działa lepiej. Może tak zostać chociaż gra lekko przycina - możesz sprawdzić optymalizację pod telefony i coopy.”
+
+**Co znalazł pomiar** (liczniki operacji graficznych w Chromium, emulacja Pixel 7 i co-op na PC):
+- warstwa sterowania dotykowego to płótno na cały ekran — czyszczone i rysowane od nowa w każdej klatce (ok. 2,1 mln pikseli);
+- każde światło w mroku było osobnym przejściem karty graficznej (telefon 18–56 przełączeń bufora na klatkę, co-op 51–84);
+- z płomieniami na posadzce karta w każdej klatce kasowała i tworzyła bufor od nowa (mrok i ogień mają różne rozmiary);
+- odkryta minimapa to ok. 3000 prostokątów liczonych co klatkę — im dalej na piętrze, tym wolniej;
+- komnata próby była rysowana także wtedy, gdy leżała daleko poza kadrem.
+
+**Zmiany (wygląd bez zmian):**
+- `TouchOverlay`: przerysowuje tylko po zmianie i czyści tylko miejsca zajęte poprzednio (`systems/paintOps.ts`);
+- `LightingOverlay`, `LightTrialView`: wszystkie światła jednym wycięciem (`beginDraw` / `endDraw`);
+- `effects/CaptureTargets.ts` + `systems/SizePool.ts`: trwały bufor dla każdego rozmiaru warstwy (podmienia `beginCapture`/`endCapture` Phasera 3.90 — przy zmianie wersji Phasera sprawdzić);
+- `ui/MinimapTiles.ts`: odkryte kafle jako jeden obrazek, przerysowywany po zmianie;
+- `effects/OffscreenCull.ts` + `systems/viewCull.ts`: komnata próby poza kadrem nie jest rysowana (logika działa);
+- puste warstwy ognia ukryte; napisy HUD nie przeliczają się, gdy nic się nie zmieniło.
+
+**Liczby przed → po** (na klatkę, piętra 1 / 4 / 7):
+- telefon: przełączenia bufora 18 / 56 / 21 → 9 / 21 / 9; tworzone bufory na piętrze 4: 1,4 → 0; czyszczone piksele warstwy dotyku 2,14 mln → ok. 20 tys.;
+- co-op (PC, jakość Wysoka): przełączenia bufora 51 / 84 / 65 → 25 / 45 / 25; na Niskiej 9;
+- minimapa w pełni odkryta: 19 277 poleceń rysowania → 77.
+- `npm run perf` (piętro 7, bez GPU, więc tylko porównanie): PC 20,6 → 25,3 i w nawale 17,4 → 21 FPS, co-op 17,9 → 22,1, telefon (CPU ×4) 15,6 → 22,2 i w nawale 17,6 → 21,1. Praca samej logiki w klatce na telefonie prawie bez zmian (p50 ok. 10–12 ms).
+
+**Czego emulacja nie mierzy:** prawdziwej karty graficznej telefonu, ekranów 90/120 Hz, grzania i dławienia po kilku minutach, baterii. Na telefonie: `?perf=1` pokazuje licznik w rogu.
+
+**Testy i weryfikacja:** nowe `tests/systems/{SizePool,paintOps,viewCull}.test.ts`; `npm run build` zielony; `npm run smoke` solo i `--coop` (piętra 1–6, 1 seed) bez błędów; zrzuty z emulacji dotyku: gałka, przyciski po puszczeniu, plamy ognia, minimapa, komnata próby.
+
+**Czeka na ocenę** `#ocena`: czy na prawdziwym telefonie przycina mniej. Backlog, gdyby nadal przycinało: poświata pochodni na PC w co-opie (Wysoka) to reszta przełączeń bufora — można obniżyć automat w co-opie; ramki i paski HUD rysowane co klatkę (ok. 600 prostokątów).

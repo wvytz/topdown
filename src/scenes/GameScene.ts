@@ -202,6 +202,7 @@ import { FloorLighting } from '@/effects/FloorLighting';
 import { StairsGlow } from '@/effects/StairsGlow';
 import { hexColor } from '@/effects/lightTextures';
 import { installSmoothPhysics } from '@/world/SmoothPhysics';
+import { cullWhenOffscreen } from '@/effects/OffscreenCull';
 import { TORCH_PLACEMENT } from '@/config/lightingConfig';
 import { planTorches } from '@/dungeon/LightPlanner';
 import type { TorchSpot } from '@/dungeon/LightPlanner';
@@ -604,7 +605,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     }
     this.setupSecretRoom();
     this.setupAmbush();
+    const beforeTrial = this.children.length;
     this.setupCrusher();
+    this.cullTrialArt(beforeTrial);
     this.createStairsPrompt();
     this.stairsGlow = new StairsGlow(this, this.dungeon.stairs, tileset.colors.ash.map(hexColor));
     this.inputController = createPlayerInput(this, this.coop?.devices[0]);
@@ -1431,6 +1434,14 @@ export class GameScene extends Phaser.Scene implements HudSource {
         this.stolenItem = item;
       },
     });
+  }
+
+  /** Krok 233: wszystko, co komnata próby dodała do sceny, rysujemy tylko, gdy komnata jest blisko kadru. */
+  private cullTrialArt(before: number): void {
+    const room = this.crusherRoomId === null ? undefined : this.dungeon.rooms[this.crusherRoomId];
+    const added = this.children.list.slice(before);
+    if (!room || added.length === 0) return;
+    cullWhenOffscreen(this, added, { x: room.x * TILE_SIZE, y: room.y * TILE_SIZE, width: room.width * TILE_SIZE, height: room.height * TILE_SIZE });
   }
 
   /** Ołtarz zgniatacza (krok 193): pokój z ołtarzem, kraty, ściany-tłoki i nagroda. */
