@@ -6867,6 +6867,16 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Czeka na ocenę:** tempo (3,0 → 1,75 s) i czas narastania, szerokość okna przy ścianie, czytelność czerwonych pasów w ciemnych piętrach, wygląd belki (rysowana w kodzie), hak kosy, wymiana płytek wstrzymania (2 s) w co-opie, czy 3 pasy wystarczą.
 
+## Krok 200 — Start gry nie pada, gdy przeglądarka nie pobierze arkusza kafli (poprawka błędu z testu Pochodni; laboratorium) `#ocena` `#diagnostyka`
+
+**Skąd:** właściciel 16.12.2026, po odpaleniu testu Pochodni na `/topdown/lab/` w przeglądarce, w której dawno nie grał: na ekranie startowym komunikat „TypeError: can't access property „groups", e is undefined” (Firefox).
+
+**Przyczyna:** to nie próba Pochodni. `BootScene.create` woła `registerTorchAnimation(…, this.cache.json.get(jsonKey))` dla arkuszy kafli wszystkich biomów. Gdy przeglądarka nie pobrała któregokolwiek JSON-a (np. zepsuty wpis w cache po wdrożeniach), Phaser kończył ładowanie normalnie, a `tileset` był `undefined` → `tileset.groups` (w Chromium: „Cannot read properties of undefined (reading 'groups')”). Błąd dotyczył więc każdego linku, także Zalewanej komnaty i Wahadeł, ale tylko w przeglądarce z uszkodzonym plikiem. W raportach D1 nie ma tego błędu (żaden tester go nie zgłosił).
+
+**Co weszło:** `core/assetRetry.ts` (czysto: co brakuje, adres z `?retry=N`, komunikat). `BootScene` po ładowaniu sprawdza arkusze kafli (JSON, PNG, klatki), brakujące pobiera ponownie (2 próby, z parametrem omijającym cache) i dopiero potem rzuca czytelny błąd „Nie udało się pobrać plików gry (…). Odśwież stronę z pominięciem cache (Ctrl+F5)”; do dziennika F9 trafia `tileset-missing`.
+
+**Testy:** `tests/core/assetRetry.test.ts`. W przeglądarce (Playwright, blokada `graveyard_tileset.json`): stary kod — `reading 'groups'` (odtworzone); nowy kod — 404 w cache na pierwszym żądaniu: gra startuje po ponowieniu; plik zablokowany na stałe: komunikat o odświeżeniu zamiast `groups`. Próby Pochodnie, Zalewana komnata i Wahadła przeszły w Chromium bez błędów strony.
+
 ## Krok 201b — Czarodziejka po przejściu gry (numer 201 dzielony z wpisem „Tablica wyników”; kolejność scalenia: Tablica 201, reset 202, Czarodziejka 201b): słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
 
 **Skąd:** właściciel (20.12.2026) przeszedł grę Czarodziejką (7 pięter, 886 zł, 22 przedmioty, 2 przemiany): „wydaje się zbyt silna, a jej superumiejętność jest bardzo niewidoczna i brakuje jej impactu”. Rdzeń klasy (ciągły promień + chód ze spowolnieniem) zostaje bez zmian (decyzja z kroku 180).
