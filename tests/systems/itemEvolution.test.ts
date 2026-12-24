@@ -44,7 +44,7 @@ describe('przemiany przedmiotów (krok 150)', () => {
       if (!evo) throw new Error(`brak przemiany: ${id}`);
       expect(evo.name.length).toBeGreaterThan(0);
       expect(evo.effect.length).toBeGreaterThan(0);
-      // Krok 235: każdy przedmiot mówi, co dają poziomy po przemianie.
+      // Krok 236: każdy przedmiot mówi, co dają poziomy po przemianie.
       expect(evo.after.length).toBeGreaterThan(0);
     }
   });
@@ -81,7 +81,7 @@ describe('przemiany przedmiotów (krok 150)', () => {
     expect(hp(5) - hp(4)).toBe(15);
   });
 
-  it('krok 235: każdy przedmiot kończy się na +5; dalsze kopie nic nie dają', () => {
+  it('krok 236: każdy przedmiot kończy się na +5; dalsze kopie nic nie dają', () => {
     for (const id of ALL_ITEM_IDS.filter((item) => ITEM_DEFINITIONS[item].kind !== ItemKind.Relic)) {
       expect(capItemCopies(many(id, 9), ITEM_EVOLUTION)).toHaveLength(ITEM_EVOLUTION.maxLevel);
       expect(JSON.stringify(loadout(many(id, 9)))).toBe(JSON.stringify(loadout(many(id, ITEM_EVOLUTION.maxLevel))));
@@ -91,7 +91,7 @@ describe('przemiany przedmiotów (krok 150)', () => {
     expect(loadout(many(ItemId.Blade, 5)).combat.meleeDamage).toBe(PLAYER_COMBAT.meleeDamage + 13);
   });
 
-  it('krok 235: poziomy +4 i +5 przemienionych przedmiotów coś dają', () => {
+  it('krok 236: poziomy +4 i +5 przemienionych przedmiotów coś dają', () => {
     for (const id of ALL_ITEM_IDS.filter((item) => ITEM_DEFINITIONS[item].kind !== ItemKind.Relic)) {
       for (const level of [4, 5]) {
         expect(JSON.stringify(loadout(many(id, level))), `${id} +${level}`).not.toBe(JSON.stringify(loadout(many(id, level - 1))));
@@ -132,7 +132,7 @@ describe('przemiany przedmiotów (krok 150)', () => {
 describe('karta nagrody i karta rozwoju (krok 150)', () => {
   const blade = ITEM_DEFINITIONS[ItemId.Blade];
 
-  it('krok 235: karta mówi „+N → +N+1” i na którym poziomie przemiana', () => {
+  it('krok 236: karta mówi „+N → +N+1” i na którym poziomie przemiana', () => {
     const fresh = describeRewardCard(blade, 0, ITEM_EVOLUTION);
     expect(fresh.kind).toBe('new');
     expect(fresh.subtitle).toBe('nowy przedmiot · +1');

@@ -23,7 +23,7 @@ export interface ChoiceVaultDeps {
   readonly rng: Rng;
   /** Bohater wziął przedmiot — scena piętra dodaje go do jego zestawu. */
   readonly grantItem: (hero: Player, itemId: ItemId) => void;
-  /** Krok 235: czy bohater ma na przedmiot miejsce albo poziom. */
+  /** Krok 236: czy bohater ma na przedmiot miejsce albo poziom. */
   readonly canTake: (hero: Player, itemId: ItemId) => boolean;
   /** Wszyscy żywi wzięli po jednym; reszta przedmiotów zniknęła. */
   readonly onDone?: () => void;

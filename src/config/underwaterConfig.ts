@@ -26,6 +26,9 @@ export const UNDERWATER_CONFIG: UnderwaterConfig = {
     stingRadiusPx: 18,
     damage: 12,
     knockbackPx: 220,
+    // Krok 235: meduzę da się zabić — 2 ciosy miecza albo 2 kule, 3 strzały.
+    hp: 24,
+    hitRadiusPx: 11,
   },
   octopi: {
     placement: { maxTotal: 3, roomChance: 0.5, minFromSpawnTiles: 10, minFromBreachTiles: 5 },

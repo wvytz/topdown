@@ -26,7 +26,7 @@ const PIP_PATTERN = ['...#...', '..###..', '.#####.', '#######', '.#####.', '..#
 
 /** Kropki postępu do przemiany jako romby z pełnych pikseli: wypełnione = kopie po wzięciu tej karty. */
 function drawPips(g: Phaser.GameObjects.Graphics, x: number, y: number, pips: { readonly filled: number; readonly total: number }, evolution: boolean): void {
-  // Krok 235: kropki to poziomy +1…+5; ta od przemiany (+3) ma złoty obrys także, gdy jest pusta.
+  // Krok 236: kropki to poziomy +1…+5; ta od przemiany (+3) ma złoty obrys także, gdy jest pusta.
   const evolveAt = ITEM_EFFECTS.evolution.copies - 1;
   const unit = 2;
   const size = PIP_PATTERN.length * unit;

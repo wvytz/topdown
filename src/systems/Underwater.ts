@@ -1,3 +1,5 @@
+import type { DamageResult, Hit } from '@/core/combatTypes';
+import type { MeleeTarget } from '@/systems/MeleeResolver';
 import type { DungeonFloor, Room, TilePoint } from '@/core/dungeonTypes';
 import { RoomKind, TileType } from '@/core/dungeonTypes';
 import { createRng } from '@/core/random';
@@ -64,6 +66,9 @@ export interface UnderwaterConfig {
     readonly stingRadiusPx: number;
     readonly damage: number;
     readonly knockbackPx: number;
+    /** Krok 235: życie i promień trafienia przez bohatera. */
+    readonly hp: number;
+    readonly hitRadiusPx: number;
   };
   readonly octopi: OctopusConfig;
   readonly decor: DecorConfig;
@@ -318,6 +323,43 @@ export function planUnderwater(source: DungeonFloor, tilePx: number, config: Und
 export function jellyPosition(jelly: Jellyfish, now: number): Vector2 {
   const offset = Math.sin((now / jelly.periodMs) * Math.PI * 2 + jelly.phase) * jelly.halfPx;
   return jelly.vertical ? { x: jelly.x, y: jelly.y + offset } : { x: jelly.x + offset, y: jelly.y };
+}
+
+/** Meduza jako cel ataków (krok 235): po utracie życia pęka; odrzut na nią nie działa (płynie po torze). */
+export class JellyBody implements MeleeTarget {
+  hp: number;
+  hurtAt = -Infinity;
+
+  constructor(
+    readonly jelly: Jellyfish,
+    hp: number,
+    readonly radius: number,
+    private readonly clock: () => number,
+    private readonly onHit: (body: JellyBody, died: boolean) => void,
+  ) {
+    this.hp = hp;
+  }
+
+  get dead(): boolean {
+    return this.hp <= 0;
+  }
+
+  get x(): number {
+    return jellyPosition(this.jelly, this.clock()).x;
+  }
+
+  get y(): number {
+    return jellyPosition(this.jelly, this.clock()).y;
+  }
+
+  takeHit(hit: Hit, now: number): DamageResult {
+    if (this.dead) return { dealt: 0, died: false };
+    const dealt = Math.min(this.hp, hit.damage);
+    this.hp -= dealt;
+    this.hurtAt = now;
+    this.onHit(this, this.dead);
+    return { dealt, died: this.dead };
+  }
 }
 
 /** Prędkość prądu w punkcie (px/s); strefy się sumują, siła maleje liniowo od środka do brzegu. */

@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { heroLoadout } from '@/combat/HeroCombat';
+import { TrialCombat } from '@/combat/TrialCombat';
+import { CombatEffects } from '@/effects/CombatEffects';
+import { FocusRing } from '@/effects/FocusRing';
+import { hasLineOfSight } from '@/dungeon/lineOfSight';
+import { arcadeReach } from '@/systems/arcadeAttack';
+import type { HeroId, HeroKit } from '@/core/heroTypes';
 import { FLOODED_WC_DRESSING } from '@/config/dressingConfig';
 import { FLOODED_WC_TILESET_ASSET } from '@/config/tilesetConfig';
 import { CAMERA_CONFIG, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE, getDungeonConfigForFloor } from '@/config/gameConfig';
@@ -30,6 +36,8 @@ import { decorTextureKey, ensureDecorTextures } from '@/effects/UnderwaterArt';
 import { planBiomeProps, tileKey } from '@/systems/BiomeProps';
 import type { BiomePropsPlan } from '@/systems/BiomeProps';
 import { OctopusBrain } from '@/systems/Octopus';
+import { inRect, partitionBody, planToiletHall } from '@/systems/FinalRoom';
+import type { FinalRoomPlan } from '@/systems/FinalRoom';
 import type { OctopusEvent } from '@/systems/Octopus';
 import { floorEffectsOf } from '@/systems/FloorModifiers';
 import { MinimapExplorer } from '@/systems/Minimap';
@@ -39,6 +47,7 @@ import {
   currentPushAt,
   inPocket,
   jellyPosition,
+  JellyBody,
   nearBreach,
   planUnderwater,
 } from '@/systems/Underwater';
@@ -113,7 +122,8 @@ interface Bubble {
 /**
  * Zatopiona cysterna (krok 222): podwodny poziom, do którego spada ekipa po porażce w Zalewanej komnacie.
  * Scena piętra jest tylko uśpiona (`scene.sleep`) — po wynurzeniu wyrwą wraca dokładnie taka, jaką ją zostawiono.
- * Pod wodą nie ma walki (broń zbyt ciężka): zostaje płynięcie i dash. Tlen, prądy, meduzy i skrzynie: `systems/Underwater.ts`.
+ * Od kroku 235 można bić meduzy i żyjątka (`TrialCombat`); ośmiornice są za duże. Tlen, prądy, meduzy i skrzynie:
+ * `systems/Underwater.ts`.
  */
 export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private dive!: DiveSceneData;
@@ -142,6 +152,20 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private kelp: Phaser.GameObjects.Image[] = [];
   private props: BiomePropsView | null = null;
   private lastOctoWarn = -Infinity;
+  /** Ataki bohaterów (krok 235) i meduzy jako cele. */
+  private combat!: TrialCombat;
+  private effects!: CombatEffects;
+  private jellies: JellyBody[] = [];
+  private focusRing: FocusRing | null = null;
+
+  /** Dla sterowania na telefonie (przyciski ataku jak na piętrze). */
+  get heroKit(): HeroKit['kind'] {
+    return HERO_DEFINITIONS[this.heroId].kit.kind;
+  }
+
+  get heroId(): HeroId {
+    return this.dive.heroes[0]!.hero;
+  }
 
   constructor() {
     super(SceneKey.Underwater);
@@ -167,6 +191,8 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     this.brains = [];
     this.kelp = [];
     this.lastOctoWarn = -Infinity;
+    this.jellies = [];
+    this.focusRing = null;
   }
 
   create(): void {
@@ -188,7 +214,10 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     installSmoothPhysics(this);
 
     this.spawnHeroes();
-    const props = this.planProps(seed);
+    // Sala z wyrwą (krok 235): wielka toaleta z biurem klozetowej za regipsem.
+    const hall = planToiletHall({ floor, tilePx: TILE_SIZE, exitTile: this.plan.breachTile, route: this.plan.route });
+    const props = this.planProps(seed, hall);
+    this.buildPartitions(hall);
     this.buildDecor(props);
     this.props = new BiomePropsView(this, {
       theme: 'underwater',
@@ -201,8 +230,22 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
       particleKey: BUBBLE_KEY,
       lite: screenFx.quality === RenderQuality.Low,
       highlight: UNDERWATER_PROPS.highlight,
+      partitions: hall?.partitions ?? [],
     });
-    this.brains = this.plan.octopi.map((spot) => new OctopusBrain(spot, C.octopi));
+    // Biuro klozetowej należy do niej: bez ośmiornic i meduz w środku.
+    const office = hall?.office;
+    this.brains = this.plan.octopi.filter((spot) => !office || !inRect(office, spot, TILE_SIZE)).map((spot) => new OctopusBrain(spot, C.octopi));
+    this.effects = new CombatEffects(this);
+    this.jellies = this.plan.jellies.filter((jelly) => !office || !inRect(office, jelly, jelly.halfPx)).map((jelly) => new JellyBody(jelly, C.jellies.hp, C.jellies.hitRadiusPx, () => this.time.now, (body, died) => this.onJellyHit(body, died)));
+    this.combat = new TrialCombat({
+      scene: this,
+      heroes: this.players.map((player, i) => ({ player, hero: this.dive.heroes[i]!.hero, items: this.dive.heroes[i]!.items })),
+      floorNumber,
+      floor,
+      walls: this.dungeonView.collisionLayer,
+      creatures: () => this.jellies.filter((j) => !j.dead),
+      critters: () => this.props?.critterTargets() ?? [],
+    });
     this.buildAtmosphere();
     this.gfx = this.add.graphics().setDepth(RENDER_DEPTH.overhead + 0.85);
     this.status = uiText(this, 0, 0, '', { color: V.colors.arrive, align: 'center' }).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.worldText).setVisible(false);
@@ -257,7 +300,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   }
 
   /** Wystrój (kroki 232 i 234): kabiny, umywalki i biurowe graty, z dala od lądowiska, wyrwy, baniek, skrzyń i ośmiornic. */
-  private planProps(seed: number): BiomePropsPlan {
+  private planProps(seed: number, hall: FinalRoomPlan | null): BiomePropsPlan {
     const { floor, spawn, breach, pockets, caches, octopi, route } = this.plan;
     const reserved = new Set<string>();
     const reserve = (at: Vector2, radiusPx: number): void => {
@@ -271,7 +314,19 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     for (const pocket of pockets) reserve(pocket, pocket.radius);
     for (const cache of caches) reserve(cache, TILE_SIZE / 2);
     for (const spot of octopi) reserve(spot, TILE_SIZE);
-    return planBiomeProps({ floor, tilePx: TILE_SIZE, reserved, route }, UNDERWATER_PROPS, createRng(deriveSeed(seed, UNDERWATER_PROPS.seedSalt)));
+    for (const key of hall?.reserved ?? []) reserved.add(key);
+    const plan = planBiomeProps({ floor, tilePx: TILE_SIZE, reserved, route }, UNDERWATER_PROPS, createRng(deriveSeed(seed, UNDERWATER_PROPS.seedSalt)));
+    return hall ? { props: [...plan.props, ...hall.props], clutter: plan.clutter, faces: [...plan.faces, ...hall.faces] } : plan;
+  }
+
+  /** Ścianki biura: niewidzialne prostokąty kolizji pod rysunkiem z `BiomePropsView`. */
+  private buildPartitions(hall: FinalRoomPlan | null): void {
+    for (const partition of hall?.partitions ?? []) {
+      const r = partitionBody(partition);
+      const zone = this.add.zone(r.x + r.width / 2, r.y + r.height / 2, r.width, r.height);
+      this.physics.add.existing(zone, true);
+      for (const player of this.players) this.physics.add.collider(player, zone);
+    }
   }
 
   /** Detale dna (kroki 225 i 234): zmarszczki, okruchy płytek, beczki, rury i grzyb na licach murów. */
@@ -362,6 +417,8 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
       hp: ready ? Math.round(hero!.health.value) : 0,
       maxHp: ready ? Math.round(hero!.health.max) : base.maxHp,
       dashReadiness: ready ? hero!.dashReadiness(now) : 1,
+      ranged: ready ? hero!.rangedStatus(now) : base.ranged,
+      beam: ready ? hero!.beamStatus(now) : null,
       enemiesAlive: 0,
       stairsUnlocked: false,
       onStairs: false,
@@ -431,12 +488,17 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
         this.drowning[i] = false;
         return;
       }
-      const actions = this.inputs[i]!.getActions({ origin: { x: player.x, y: player.y }, targets: () => [] });
-      // Broń jest zbyt ciężka w wodzie: zostaje płynięcie i dash.
+      const actions = this.inputs[i]!.getActions({
+        origin: { x: player.x, y: player.y },
+        targets: () => this.jellies.filter((j) => !j.dead),
+        canSee: (point) => hasLineOfSight(plan.floor, player, point, TILE_SIZE),
+        attackRange: arcadeReach(HERO_DEFINITIONS[this.dive.heroes[i]!.hero].kit.kind, player.combatConfig.meleeRange),
+        hero: this.dive.heroes[i]!.hero,
+      });
       player.applyTerrainSlow({ pct: C.swim.slowPct, durationMs: C.swim.durationMs }, time);
       const current = currentPushAt(plan.currents, player);
       player.setWindPush({ x: current.x + pulls[i]!.x, y: current.y + pulls[i]!.y });
-      player.tick({ ...actions, attack: false, shoot: false, interact: false, ultimate: false }, time);
+      this.combat.tick(i, actions, time);
 
       const step = this.oxygen[i]!.update(dt, inPocket(plan.pockets, player));
       this.drowning[i] = step.empty;
@@ -448,8 +510,9 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
         this.say(V.text.low, 2600);
       }
 
-      for (const jelly of plan.jellies) {
-        const at = jellyPosition(jelly, time);
+      for (const body of this.jellies) {
+        if (body.dead) continue;
+        const at = jellyPosition(body.jelly, time);
         const d = Math.hypot(player.x - at.x, player.y - at.y);
         if (d > C.jellies.stingRadiusPx + 10) continue;
         const nx = d > 0 ? (player.x - at.x) / d : 1;
@@ -465,9 +528,21 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
       });
       if (nearBreach(plan, player, C.breach.radiusPx)) surfaced = true;
     });
+    this.combat.update(time);
+    const focusInput = this.inputs[0];
+    if (focusInput?.focus) (this.focusRing ??= new FocusRing(this)).draw(this.players[0]!.isDead ? null : focusInput.focus());
     // Zwarcie drużyny: ktoś dopłynął do wyrwy — wszyscy żywi wypływają razem.
     if (this.players.every((p) => p.isDead)) this.beginLost(time);
     else if (surfaced) this.beginSurfacing(time);
+  }
+
+  /** Meduza trafiona (krok 235): błysk rysuje `drawWorld`; zabita pęka w barwny obłoczek. */
+  private onJellyHit(body: JellyBody, died: boolean): void {
+    const at = { x: body.x, y: body.y };
+    sound.play(died ? SoundCue.Splash : SoundCue.Impact, at);
+    if (!died) return;
+    this.effects.deathBurst(at.x, at.y, V.jelly.body, body.radius);
+    diag.note('dive-kill', { floor: this.dive.floorNumber });
   }
 
   private onOctopusEvent(brain: OctopusBrain, event: OctopusEvent, time: number): void {
@@ -615,12 +690,13 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     });
 
     // Meduzy: dzwon, macki, poświata.
-    for (const jelly of plan.jellies) {
+    for (const { jelly, hurtAt, dead } of this.jellies) {
+      if (dead) continue;
       const at = jellyPosition(jelly, time);
       if (!near(at.x, at.y, 24)) continue;
       const bob = Math.sin(time / 260 + jelly.phase) * 1.5;
       g.fillStyle(V.jelly.glow, 0.14).fillCircle(at.x, at.y + bob, 20);
-      g.fillStyle(V.jelly.body, 0.95).fillEllipse(at.x, at.y + bob - 2, 20, 14);
+      g.fillStyle(time - hurtAt < 90 ? 0xffffff : V.jelly.body, 0.95).fillEllipse(at.x, at.y + bob - 2, 20, 14);
       g.fillStyle(V.jelly.sting, 0.9).fillRect(at.x - 5, at.y + bob - 6, 4, 2);
       g.lineStyle(2, V.jelly.body, 0.9);
       for (let t = -2; t <= 2; t++) {

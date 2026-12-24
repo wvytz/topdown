@@ -43,7 +43,7 @@ function applyKitModifiers(kit: HeroKit, mods: StatModifiers, limits: StatLimits
   }
 }
 
-/** Sumuje modyfikatory wszystkich posiadanych przedmiotów według ich poziomu (krok 235). */
+/** Sumuje modyfikatory wszystkich posiadanych przedmiotów według ich poziomu (krok 236). */
 export function sumModifiers(
   itemIds: readonly ItemId[],
   definitions: Readonly<Record<ItemId, ItemDefinition>>,
@@ -68,7 +68,7 @@ export function computeLoadout(
   /** Krok 150, Rozpęd: chwilowe tempo ataku ponad przedmioty (w tym samym limicie). */
   extraAttackSpeedPct = 0,
 ): PlayerLoadout {
-  // Krok 235: kopie ponad najwyższy poziom nic nie dają (łupy, karty i kapliczka ich nie proponują).
+  // Krok 236: kopie ponad najwyższy poziom nic nie dają (łupy, karty i kapliczka ich nie proponują).
   const items = capItemCopies(itemIds, effectsConfig.evolution);
   const counts = countItems(items);
   const evolved = (id: ItemId): boolean => isItemEvolved(id, counts.get(id) ?? 0, effectsConfig.evolution);

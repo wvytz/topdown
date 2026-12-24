@@ -1645,7 +1645,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       walls: this.dungeonView.collisionLayer,
       party: this.party,
       // Mikstury zostają na ziemi, dopóki gracz ma pełne HP — można po nie wrócić.
-      // Krok 235: przedmiot bierze tylko ten, kto ma na niego miejsce albo poziom (w co-opie drugi zostawia go partnerowi).
+      // Krok 236: przedmiot bierze tylko ten, kto ma na niego miejsce albo poziom (w co-opie drugi zostawia go partnerowi).
       canCollect: (drop, collector) =>
         (drop.kind !== PickupKind.Health || !collector.health.isFull) &&
         (drop.kind !== PickupKind.Item || canTakeItem(this.itemsOf(collector), drop.itemId, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution)) &&
@@ -1724,7 +1724,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.loot.spawn(position, rollLoot(table, this.floorNumber, LOOT_SCALING, this.dropPool(), this.lootRng));
   }
 
-  /** Krok 235: z wrogów i urn wypada tylko to, co ktoś z drużyny może wziąć. */
+  /** Krok 236: z wrogów i urn wypada tylko to, co ktoś z drużyny może wziąć. */
   private dropPool(): ItemDefinition[] {
     return takeableByAny(ITEM_POOL, this.party.members.map((hero) => this.itemsOf(hero)), ITEM_DEFINITIONS, ITEM_EFFECTS.evolution);
   }

@@ -15,7 +15,7 @@ export function countItems(items: readonly ItemId[]): Map<ItemId, number> {
   return counts;
 }
 
-/** Kopie ponad najwyższy poziom (krok 235) nic nie dają — odrzucamy je przed liczeniem statystyk. */
+/** Kopie ponad najwyższy poziom (krok 236) nic nie dają — odrzucamy je przed liczeniem statystyk. */
 export function capItemCopies(items: readonly ItemId[], config: ItemEvolutionConfig): ItemId[] {
   const seen = new Map<ItemId, number>();
   return items.filter((id) => {
@@ -59,7 +59,7 @@ export interface RewardCardInfo {
 
 /**
  * Opis karty przedmiotu (krok 150, prośba właściciela i testera: karta rozwoju była niejasna). Karta mówi wprost:
- * z którego poziomu na który (krok 235: „+2 → +3”), co da ten poziom i kiedy przemiana.
+ * z którego poziomu na który (krok 236: „+2 → +3”), co da ten poziom i kiedy przemiana.
  */
 export function describeRewardCard(item: ItemDefinition, owned: number, config: ItemEvolutionConfig): RewardCardInfo {
   // Krok 170: relikwia bossa — jedna sztuka, bez poziomów i przemiany.
@@ -117,7 +117,7 @@ export interface RewardRoll {
  * Karty za bossa z kartą rozwoju (krok 150): `count` różnych przedmiotów z wagami, a gdy bohater ma przedmiot
  * do ulepszenia, jedna karta zawsze jest takim przedmiotem — przemianę i poziomy da się budować świadomie.
  * Przedmiot o krok od przemiany (+2) ma podwójną wagę. Pula z góry bez przedmiotów, których nie da się już
- * wziąć (`takeableItems`, krok 235).
+ * wziąć (`takeableItems`, krok 236).
  */
 export function rollRewardChoices(
   pool: readonly ItemDefinition[],

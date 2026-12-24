@@ -8,7 +8,7 @@ import { computeHeroLoadout } from '@/systems/PlayerLoadout';
  * już nic nie zmieni (statystyka na limicie), nie trafia na karty za bossa ani do kapliczki — w jego miejsce
  * losuje się coś, co działa. Gdy nic nie zostanie, wraca pula tego, co bohater może wziąć.
  *
- * Krok 235: najpierw odpadają przedmioty, których nie da się wziąć (najwyższy poziom, brak miejsca) — pula
+ * Krok 236: najpierw odpadają przedmioty, których nie da się wziąć (najwyższy poziom, brak miejsca) — pula
  * może wtedy wyjść pusta (wywołujący daje złoto albo samą relikwię).
  */
 export function usefulItemPool(

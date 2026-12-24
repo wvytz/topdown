@@ -88,7 +88,6 @@ export const UNDERWATER_PROPS: BiomePropsConfig = {
     { frame: 'stalls', w: 3, h: 1, tallPx: 62, spot: 'north', max: 3 },
     { frame: 'sinks', w: 3, h: 1, tallPx: 58, spot: 'north', max: 2 },
     { frame: 'urinals', w: 3, h: 1, tallPx: 44, spot: 'north', max: 1 },
-    { frame: 'desk', w: 2, h: 1, tallPx: 46, spot: 'open', max: 2, glow: { color: GLOW_COLD, radius: 40, alpha: 0.4, dy: -34 } },
     { frame: 'copier', w: 2, h: 1, tallPx: 44, spot: 'wall', max: 1, glow: { color: GLOW_COLD, radius: 44, alpha: 0.45, dy: -28 } },
     { frame: 'cart', w: 2, h: 1, tallPx: 48, spot: 'wall', max: 1 },
   ],

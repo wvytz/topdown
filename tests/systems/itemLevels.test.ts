@@ -13,7 +13,7 @@ const many = (id: ItemId, n: number): ItemId[] => Array.from({ length: n }, () =
 const FIVE = [ItemId.Blade, ItemId.Heart, ItemId.Boots, ItemId.Gloves, ItemId.Hourglass];
 const take = (items: ItemId[], id: ItemId) => canTakeItem(items, id, ITEM_DEFINITIONS, ITEM_EVOLUTION);
 
-describe('poziomy przedmiotów (krok 235)', () => {
+describe('poziomy przedmiotów (krok 236)', () => {
   it('reguły: +5 to najwyższy poziom, 5 miejsc, przemiana na +3', () => {
     expect(ITEM_EVOLUTION).toMatchObject({ copies: 3, maxLevel: 5, slots: 5 });
   });

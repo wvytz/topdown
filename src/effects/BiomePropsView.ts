@@ -12,6 +12,9 @@ import { planCritterGroups } from '@/systems/BiomeProps';
 import type { BiomePropsPlan, PlacedFace, PlacedProp } from '@/systems/BiomeProps';
 import { fishTarget, stepFish } from '@/systems/FishSchool';
 import type { FishState } from '@/systems/FishSchool';
+import { CritterBody } from '@/systems/CritterBody';
+import { DRYWALL } from '@/config/finalRoomConfig';
+import type { Partition } from '@/systems/FinalRoom';
 
 /**
  * Rysuje wystrój zatopionych toalet i Komnat Pułapek (kroki 232 i 234). Plan i ruch liczą czyste funkcje; tu tylko sprite'y.
@@ -48,6 +51,8 @@ export interface BiomePropsViewOptions {
   readonly lite: boolean;
   /** Jasność addytywnej kopii rzeczy nad nakładką koloru sceny (0 — bez). */
   readonly highlight?: number;
+  /** Ścianki z regipsu biura klozetowej (krok 235); kolizję robi scena. */
+  readonly partitions?: readonly Partition[];
   /** Filary z kolizją (Komnaty): przykrywane posągami. */
   readonly pillars?: readonly (TilePoint & { readonly kind: 'pillar' | 'stub' })[];
 }
@@ -77,6 +82,8 @@ interface Fish {
   readonly seed: number;
   readonly color: number;
   state: FishState;
+  /** Cel ciosu (krok 235). */
+  body: CritterBody | null;
 }
 
 interface Scuttler {
@@ -87,6 +94,7 @@ interface Scuttler {
   /** Rysunek patrzy w prawo (obracamy zgodnie z biegiem); żaby skaczą i się nie obracają. */
   readonly turns: boolean;
   state: ScuttlerState;
+  body: CritterBody | null;
 }
 
 interface Drop {
@@ -110,6 +118,8 @@ const DEPTH_FACE = RENDER_DEPTH.wallDecor + 0.02;
 const DEPTH_PILLAR = RENDER_DEPTH.overhead + 0.1;
 const DEPTH_GLOW = RENDER_DEPTH.overhead + 0.95;
 const DEPTH_RAY = RENDER_DEPTH.overhead + 0.92;
+/** Promienie trafienia żyjątek (px). */
+const CRITTER_RADIUS = { fish: 5, frog: 7, scarab: 5, snake: 8 } as const;
 
 /** Miękki słup światła z góry (ukośny), rysowany raz. */
 function ensureRayTexture(scene: Phaser.Scene, key: string): void {
@@ -157,6 +167,7 @@ export class BiomePropsView {
     this.buildFaces();
     this.buildPillars();
     this.buildCritters();
+    this.buildPartitions();
     if (!options.lite) this.buildRays();
   }
 
@@ -198,6 +209,53 @@ export class BiomePropsView {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(DEPTH_GLOW - 0.02);
     return this.track(copy, source.x, y);
+  }
+
+  /** Regips w rzucie 3/4: jasny grzbiet, pod poziomą ścianką lico z łączeniami płyt, przy drzwiach drewniane słupki. */
+  private buildPartitions(): void {
+    const parts = this.options.partitions ?? [];
+    if (parts.length === 0) return;
+    const { thicknessPx: t, facePx, panelPx, panel, panelRim, cap, face, shade, seam, outline, frame } = DRYWALL;
+    const half = t / 2;
+    const g = this.scene.add.graphics().setDepth(DEPTH_STAND - 0.01);
+    for (const p of parts) {
+      if (p.vertical) {
+        g.fillStyle(outline, 1).fillRect(p.x - half - 1, p.y - 1, t + 2, p.length + facePx + 2);
+        g.fillStyle(cap, 1).fillRect(p.x - half, p.y, t, p.length);
+        g.fillStyle(shade, 1).fillRect(p.x + half - 2, p.y, 2, p.length);
+        g.fillStyle(face, 1).fillRect(p.x - half, p.y + p.length, t, facePx);
+        g.fillStyle(panel, 1).fillRect(p.x - half, p.y + p.length + facePx - panelPx, t, panelPx);
+        continue;
+      }
+      g.fillStyle(0x000000, 0.25).fillRect(p.x, p.y + half + facePx, p.length, 4);
+      g.fillStyle(outline, 1).fillRect(p.x - 1, p.y - half - 1, p.length + 2, t + facePx + 2);
+      g.fillStyle(cap, 1).fillRect(p.x, p.y - half, p.length, t);
+      g.fillStyle(face, 1).fillRect(p.x, p.y + half, p.length, facePx);
+      g.fillStyle(panel, 1).fillRect(p.x, p.y + half + facePx - panelPx, p.length, panelPx);
+      g.fillStyle(panelRim, 1).fillRect(p.x, p.y + half + facePx - panelPx, p.length, 2);
+      g.fillStyle(shade, 1).fillRect(p.x, p.y + half + facePx - 3, p.length, 3);
+      for (let x = p.x + 40; x < p.x + p.length - 6; x += 40) g.fillStyle(seam, 1).fillRect(x, p.y + half + 1, 1, facePx - panelPx - 2);
+      // Kalendarz klozetowej na najdłuższym kawałku regipsu.
+      if (p.length >= 56) {
+        const x = p.x + 10;
+        g.fillStyle(outline, 1).fillRect(x - 1, p.y + half, 13, 15);
+        g.fillStyle(DRYWALL.calendar.paper, 1).fillRect(x, p.y + half + 1, 11, 13);
+        g.fillStyle(DRYWALL.calendar.header, 1).fillRect(x, p.y + half + 1, 11, 4);
+        g.fillStyle(outline, 1);
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) g.fillRect(x + 1 + col * 3, p.y + half + 7 + row * 2, 1, 1);
+      }
+    }
+    // Ościeżnica: słupki po obu stronach przerwy między dwoma poziomymi odcinkami.
+    const rows = parts.filter((p) => !p.vertical).sort((a, b) => a.y - b.y || a.x - b.x);
+    for (let i = 1; i < rows.length; i++) {
+      const before = rows[i - 1]!;
+      const after = rows[i]!;
+      if (before.y !== after.y) continue;
+      for (const x of [before.x + before.length - 3, after.x]) {
+        g.fillStyle(outline, 1).fillRect(x - 1, after.y - half - 5, 5, t + facePx + 6);
+        g.fillStyle(frame, 1).fillRect(x, after.y - half - 4, 3, t + facePx + 4);
+      }
+    }
   }
 
   private buildClutter(): void {
@@ -273,13 +331,43 @@ export class BiomePropsView {
           const home = { x: group.x, y: group.y };
           const at = fishTarget(home, i, groupSeed, 0, cfg);
           const image = this.scene.add.image(at.x, at.y, this.atlas, `fish${color}_0`).setDepth(RENDER_DEPTH.enemy - 0.5);
-          this.fish.push({ image, home, index: i, seed: groupSeed, color, state: { x: at.x, y: at.y, vx: 0, vy: 0, heading: 0 } });
+          const fish: Fish = { image, home, index: i, seed: groupSeed, color, state: { x: at.x, y: at.y, vx: 0, vy: 0, heading: 0 }, body: null };
+          fish.body = new CritterBody(CRITTER_RADIUS.fish, () => fish.state, () => this.kill(this.fish, fish));
+          this.fish.push(fish);
         }
       }
-      this.spawnScuttlers(BIOME_CRITTERS.frogs, ['frog_0', 'frog_1'], false, half, rng);
+      this.spawnScuttlers(BIOME_CRITTERS.frogs, ['frog_0', 'frog_1'], false, CRITTER_RADIUS.frog, half, rng);
     } else {
-      this.spawnScuttlers(BIOME_CRITTERS.scarabs, ['scarab_0', 'scarab_1'], true, half, rng);
-      this.spawnScuttlers(BIOME_CRITTERS.snakes, ['snake_0', 'snake_1', 'snake_2'], true, half, rng);
+      this.spawnScuttlers(BIOME_CRITTERS.scarabs, ['scarab_0', 'scarab_1'], true, CRITTER_RADIUS.scarab, half, rng);
+      this.spawnScuttlers(BIOME_CRITTERS.snakes, ['snake_0', 'snake_1', 'snake_2'], true, CRITTER_RADIUS.snake, half, rng);
+    }
+  }
+
+  /** Żyjątka w kadrze jako cele ataków (krok 235); ukryty w szczelinie wąż jest poza zasięgiem. */
+  critterTargets(): CritterBody[] {
+    const out: CritterBody[] = [];
+    for (const fish of this.fish) if (fish.body && fish.image.visible) out.push(fish.body);
+    for (const s of this.scuttlers) if (s.body && s.image.visible && s.state.phase !== ScuttlePhase.Hidden) out.push(s.body);
+    return out;
+  }
+
+  /** Trafione żyjątko znika: w wodzie w bąbelkach, w krypcie w obłoczku piasku (bez krwi). */
+  private kill<T extends { readonly image: Phaser.GameObjects.Image }>(list: T[], item: T): void {
+    const index = list.indexOf(item);
+    if (index < 0) return;
+    list.splice(index, 1);
+    const { x, y } = item.image;
+    item.image.destroy();
+    for (let i = 0; i < 5; i++) {
+      const bit = this.scene.add.image(x, y, this.options.particleKey).setScale(0.5 + Math.random() * 0.5).setDepth(DEPTH_GLOW);
+      this.scene.tweens.add({
+        targets: bit,
+        x: x + (Math.random() - 0.5) * 24,
+        y: y + (this.options.theme === 'underwater' ? -10 - Math.random() * 22 : (Math.random() - 0.5) * 18),
+        alpha: 0,
+        duration: 380 + Math.random() * 240,
+        onComplete: () => bit.destroy(),
+      });
     }
   }
 
@@ -287,6 +375,7 @@ export class BiomePropsView {
     cfg: { readonly groups: number; readonly perGroup: { readonly min: number; readonly max: number }; readonly scuttle: ScuttlerConfig },
     frames: readonly string[],
     turns: boolean,
+    radius: number,
     half: (n: number) => number,
     rng: ReturnType<typeof createRng>,
   ): void {
@@ -301,7 +390,9 @@ export class BiomePropsView {
         const angle = rng.next() * Math.PI * 2;
         const image = this.scene.add.image(x, y, this.atlas, frames[0]).setDepth(RENDER_DEPTH.ambientCritter);
         if (turns) image.setRotation(angle);
-        this.scuttlers.push({ image, frames, config: cfg.scuttle, bounds, turns, state: initialScuttler(x, y, Math.cos(angle), Math.sin(angle)) });
+        const scuttler: Scuttler = { image, frames, config: cfg.scuttle, bounds, turns, state: initialScuttler(x, y, Math.cos(angle), Math.sin(angle)), body: null };
+        scuttler.body = new CritterBody(radius, () => scuttler.state, () => this.kill(this.scuttlers, scuttler));
+        this.scuttlers.push(scuttler);
       }
     }
   }

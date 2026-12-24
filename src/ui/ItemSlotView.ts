@@ -18,7 +18,7 @@ export function itemFrameColor(item: Pick<HudItem, 'evolved' | 'relic' | 'rare'>
   return item.evolved ? ITEM_FRAME_COLORS.evolved : item.relic ? ITEM_FRAME_COLORS.relic : item.rare ? ITEM_FRAME_COLORS.rare : ITEM_FRAME_COLORS.common;
 }
 
-/** Poziom przedmiotu pod slotem (krok 235): +1 … +5; relikwie nie mają poziomów. */
+/** Poziom przedmiotu pod slotem (krok 236): +1 … +5; relikwie nie mają poziomów. */
 export function itemCountLabel(item: Pick<HudItem, 'count' | 'relic'>): string {
   return item.relic ? '' : `+${item.count}`;
 }
@@ -33,7 +33,7 @@ export interface ItemSlotLayout {
   readonly capacity: number;
   /** Ile slotów w rzędzie (domyślnie wszystkie w jednym). */
   readonly perRow?: number;
-  /** Krok 235 (HUD): tyle miejsc na przedmioty — wolne rysowane jako puste ramki, relikwie za nimi. */
+  /** Krok 236 (HUD): tyle miejsc na przedmioty — wolne rysowane jako puste ramki, relikwie za nimi. */
   readonly slots?: number;
 }
 

@@ -60,7 +60,7 @@ export interface StatModifiers {
 }
 
 /**
- * Krok 235: modyfikatory przedmiotu według poziomu — kolejne wartości to suma na +1, +2, …; poziom powyżej
+ * Krok 236: modyfikatory przedmiotu według poziomu — kolejne wartości to suma na +1, +2, …; poziom powyżej
  * długości tablicy trzyma ostatnią (relikwie mają jedną).
  */
 export type ItemModifiers = Partial<Record<keyof StatModifiers, readonly number[]>>;
@@ -105,7 +105,7 @@ export interface StatLimits {
 }
 
 /**
- * Siła efektów przedmiotów według poziomu (krok 235): tablice to wartości na +1, +2, …; ostatnia zostaje dla wyższych.
+ * Siła efektów przedmiotów według poziomu (krok 236): tablice to wartości na +1, +2, …; ostatnia zostaje dla wyższych.
  * Liczby trzymamy w config/lootConfig.ts.
  */
 export interface ItemEffectsConfig {
@@ -178,7 +178,7 @@ export interface ItemEvolutionText {
   readonly name: string;
   /** Co daje przemiana — tekst karty „PRZEMIANA”. */
   readonly effect: string;
-  /** Co daje poziom +2 (krok 235); brak = to samo co +1 (`ItemDefinition.effect`). */
+  /** Co daje poziom +2 (krok 236); brak = to samo co +1 (`ItemDefinition.effect`). */
   readonly next?: string;
   /** Co daje każdy poziom po przemianie (+4, +5). */
   readonly after: string;
@@ -186,7 +186,7 @@ export interface ItemEvolutionText {
 
 /**
  * Krok 150 (decyzja właściciela): 3. kopia przedmiotu to przemiana — nowa mechanika zamiast samej liczby.
- * Krok 235 (decyzja właściciela 24.12): kopie to poziomy +1…+5, a bohater nosi najwyżej `slots` różnych przedmiotów.
+ * Krok 236 (decyzja właściciela 24.12): kopie to poziomy +1…+5, a bohater nosi najwyżej `slots` różnych przedmiotów.
  * Tablice po przemianie zaczynają się od +3 (indeks 0), ostatnia wartość zostaje dla wyższych.
  * Liczby w `config/itemEvolutionConfig.ts`.
  */
