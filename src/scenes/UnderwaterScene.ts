@@ -8,6 +8,8 @@ import { COOP_CONFIG } from '@/config/coopConfig';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import { MINIMAP_CONFIG } from '@/config/minimapConfig';
 import { UNDERWATER_CONFIG as C, UNDERWATER_VISUAL as V } from '@/config/underwaterConfig';
+import { UNDERWATER_PROPS } from '@/config/biomePropsConfig';
+import { RenderQuality } from '@/core/displayTypes';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import { createRng, deriveSeed } from '@/core/random';
 import type { HudData, HudSource, MinimapHudData, Vector2 } from '@/core/types';
@@ -21,7 +23,11 @@ import { Player } from '@/entities/Player';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
 import { createPlayerInput } from '@/input/playerInput';
 import type { PlayerInput } from '@/input/playerInput';
+import { BiomePropsView } from '@/effects/BiomePropsView';
+import { screenFx } from '@/effects/ScreenFx';
 import { decorTextureKey, ensureDecorTextures } from '@/effects/UnderwaterArt';
+import { planBiomeProps, tileKey } from '@/systems/BiomeProps';
+import type { BiomePropsPlan } from '@/systems/BiomeProps';
 import { OctopusBrain } from '@/systems/Octopus';
 import type { OctopusEvent } from '@/systems/Octopus';
 import { floorEffectsOf } from '@/systems/FloorModifiers';
@@ -133,6 +139,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
   private lastLowWarn = -Infinity;
   private brains: OctopusBrain[] = [];
   private kelp: Phaser.GameObjects.Image[] = [];
+  private props: BiomePropsView | null = null;
   private lastOctoWarn = -Infinity;
 
   constructor() {
@@ -180,7 +187,20 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     installSmoothPhysics(this);
 
     this.spawnHeroes();
-    this.buildDecor();
+    const props = this.planProps(seed);
+    this.buildDecor(props);
+    this.props = new BiomePropsView(this, {
+      theme: 'underwater',
+      floor,
+      tilePx: TILE_SIZE,
+      plan: props,
+      spawn: this.plan.spawn,
+      seed,
+      lightKey: LIGHT_KEY,
+      particleKey: BUBBLE_KEY,
+      lite: screenFx.quality === RenderQuality.Low,
+      highlight: UNDERWATER_PROPS.highlight,
+    });
     this.brains = this.plan.octopi.map((spot) => new OctopusBrain(spot, C.octopi));
     this.buildAtmosphere();
     this.gfx = this.add.graphics().setDepth(RENDER_DEPTH.overhead + 0.85);
@@ -235,10 +255,36 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     });
   }
 
+  /** Wystrój (krok 232): znaleziska i wyposażenie sal, z dala od lądowiska, wyrwy, baniek, skrzyń i ośmiornic. */
+  private planProps(seed: number): BiomePropsPlan {
+    const { floor, spawn, breach, pockets, caches, octopi, route } = this.plan;
+    const reserved = new Set<string>();
+    const reserve = (at: Vector2, radiusPx: number): void => {
+      const r = Math.ceil(radiusPx / TILE_SIZE);
+      const cx = Math.floor(at.x / TILE_SIZE);
+      const cy = Math.floor(at.y / TILE_SIZE);
+      for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) reserved.add(tileKey(x, y));
+    };
+    reserve(spawn, TILE_SIZE);
+    reserve(breach, TILE_SIZE * 2);
+    for (const pocket of pockets) reserve(pocket, pocket.radius);
+    for (const cache of caches) reserve(cache, TILE_SIZE / 2);
+    for (const spot of octopi) reserve(spot, TILE_SIZE);
+    return planBiomeProps({ floor, tilePx: TILE_SIZE, reserved, route }, UNDERWATER_PROPS, createRng(deriveSeed(seed, UNDERWATER_PROPS.seedSalt)));
+  }
+
   /** Detale dna (krok 225): zmarszczki, kamyki, koralowce, wodorosty, rekwizyty i glony na licach murów. */
-  private buildDecor(): void {
+  private buildDecor(props: BiomePropsPlan): void {
     ensureDecorTextures(this, C.decor.variants);
+    // Drobne detale pod dużym wystrojem znikają, żeby się nie nakładały.
+    const covered = (x: number, y: number): boolean =>
+      props.props.some((p) => {
+        const left = p.tile.x * TILE_SIZE - 6;
+        const top = p.tile.y * TILE_SIZE - 6;
+        return x > left && x < left + p.def.w * TILE_SIZE + 12 && y > top && y < top + p.def.h * TILE_SIZE + 12;
+      });
     for (const item of this.plan.decor) {
+      if (item.kind !== 'algae' && item.kind !== 'ripple' && covered(item.x, item.y)) continue;
       const image = this.add.image(item.x, item.y, decorTextureKey(item.kind, item.variant)).setFlipX(item.flip);
       switch (item.kind) {
         case 'ripple':
@@ -356,6 +402,11 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     this.updateFocus();
     this.drawWorld(time);
     this.updateAtmosphere(time, dt);
+    this.props?.update(
+      time,
+      dt,
+      this.players.map((p) => ({ x: p.x, y: p.y, active: !p.isDead, dashing: p.isDashing(time) })),
+    );
   }
 
   private updateDiving(time: number, dt: number): void {
