@@ -47,6 +47,8 @@ export const RENDER_QUALITY_CONFIG = {
    * Do kadrów „przed | po” (`npm run shots`) i do porównań na telefonie.
    */
   param: 'gfx',
+  /** Krok 233: ile rozmiarów warstw `RenderTexture` ma naraz własny bufor pośredni (mrok, ogień, próba Pochodni, zapas). */
+  captureTargets: 4,
 } as const;
 
 export const RENDER_QUALITY_TEXT = {

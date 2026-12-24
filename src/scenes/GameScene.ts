@@ -222,6 +222,7 @@ import { FloorLighting } from '@/effects/FloorLighting';
 import { StairsGlow } from '@/effects/StairsGlow';
 import { hexColor } from '@/effects/lightTextures';
 import { installSmoothPhysics } from '@/world/SmoothPhysics';
+import { cullWhenOffscreen } from '@/effects/OffscreenCull';
 import { TORCH_PLACEMENT } from '@/config/lightingConfig';
 import { planTorches } from '@/dungeon/LightPlanner';
 import type { TorchSpot } from '@/dungeon/LightPlanner';
@@ -655,7 +656,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     }
     this.setupSecretRoom();
     this.setupAmbush();
+    const beforeTrial = this.children.length;
     this.setupTrial();
+    this.cullTrialArt(beforeTrial);
     this.createStairsPrompt();
     this.stairsGlow = new StairsGlow(this, this.dungeon.stairs, tileset.colors.ash.map(hexColor));
     this.inputController = createPlayerInput(this, this.coop?.devices[0]);
@@ -824,6 +827,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       canSee: (point) => hasLineOfSight(this.dungeon, this.player, point, TILE_SIZE),
       breakables: () => [...(this.breakables?.targets() ?? []), ...(this.secretRoom?.targets() ?? [])],
       attackRange: arcadeReach(this.heroKit, this.player.combatConfig.meleeRange),
+      hero: this.run.hero,
     });
     diag.recordInput(actions, time);
     return actions;
@@ -1497,6 +1501,14 @@ export class GameScene extends Phaser.Scene implements HudSource {
   }
 
   /** Zabójcza próba piętra (kroki 193, 195): pokój z ołtarzem, kraty i mechanika wybranej próby. */
+  /** Krok 233: wszystko, co komnata próby dodała do sceny, rysujemy tylko, gdy komnata jest blisko kadru. */
+  private cullTrialArt(before: number): void {
+    const room = this.trialRoomId === null ? undefined : this.dungeon.rooms[this.trialRoomId];
+    const added = this.children.list.slice(before);
+    if (!room || added.length === 0) return;
+    cullWhenOffscreen(this, added, { x: room.x * TILE_SIZE, y: room.y * TILE_SIZE, width: room.width * TILE_SIZE, height: room.height * TILE_SIZE });
+  }
+
   private setupTrial(): void {
     const room = this.trialRoomId === null ? undefined : this.dungeon.rooms[this.trialRoomId];
     if (!room || this.trialKind === null) return;
@@ -1873,6 +1885,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       onQuit: () => this.quitToMenu(),
       ...(openFeedback && { openFeedback: true }),
       build: this.buildSections(),
+      hero: this.run.hero,
     };
     this.scene.pause();
     this.scene.launch(SceneKey.Pause, data);
@@ -2303,6 +2316,11 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Broń bohatera — przycisk strzału na dotyku nazywa się STRZAŁ, PROMIEŃ albo SALWA (krok 96). */
   get heroKit(): HeroKit['kind'] {
     return this.hero.kit.kind;
+  }
+
+  /** Postać gracza — atak automatyczny na dotyku włącza się osobno dla każdej (krok 231). */
+  get heroId(): HeroId {
+    return this.run.hero;
   }
 
   /** Pauza z przycisku na ekranie (krok 96, dotyk) — jak Esc. */

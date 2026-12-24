@@ -134,7 +134,7 @@ export class HeroSelectScene extends Phaser.Scene {
     const stats = uiTextFromStyle(this, centerX, top + L.stats.offsetY, heroStatLine(def), { ...style, fontSize: `${L.stats.fontSize}px`, color: P.input })
       .setOrigin(0.5, 0);
     const attacks = def.attacks.map((attack, i) =>
-      uiTextFromStyle(this, centerX, top + L.attacks.offsetY + i * L.attacks.step, attackLine(attack.input, attack.text, def.kit.kind, lastDevice.current, attackMode.auto), {
+      uiTextFromStyle(this, centerX, top + L.attacks.offsetY + i * L.attacks.step, attackLine(attack.input, attack.text, def.kit.kind, lastDevice.current, attackMode.autoFor(hero)), {
           ...style,
           fontSize: `${L.attacks.fontSize}px`,
         })

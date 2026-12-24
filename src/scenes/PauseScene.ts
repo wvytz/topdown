@@ -12,6 +12,7 @@ import { NAME_BOX_TEXT } from '@/config/nameFilterConfig';
 import { saveSummary } from '@/systems/SaveGame';
 import { MenuCommand } from '@/systems/gamepadInput';
 import { currentPlatform } from '@/core/platform';
+import type { HeroId } from '@/core/heroTypes';
 import { attackMode } from '@/input/attackMode';
 import { bindPadMenu } from '@/input/PadMenuInput';
 import { SoundCue, sound } from '@/audio/SoundBoard';
@@ -48,6 +49,8 @@ export interface PauseSceneData {
   readonly openFeedback?: boolean;
   /** Krok 162: zebrane przedmioty do strony „Moje przedmioty” — jedna sekcja na bohatera (co-op: dwie). */
   readonly build?: readonly BuildSection[];
+  /** Postać gracza (krok 231): pozycja „Atak” na dotyku dotyczy tylko jej. */
+  readonly hero: HeroId;
 }
 
 /** Przedmioty jednego bohatera na stronie „Moje przedmioty”. */
@@ -320,7 +323,7 @@ export class PauseScene extends Phaser.Scene {
         this.openFeedback(false);
         break;
       case PauseItem.AttackMode:
-        attackMode.toggle();
+        attackMode.toggle(this.pauseData.hero);
         sound.play(SoundCue.UiMove);
         // Cała strona od nowa — opis sterowania zależy od trybu.
         this.pendingPage = { page: PausePage.Controls, cursor: null };
@@ -380,7 +383,7 @@ export class PauseScene extends Phaser.Scene {
       add(uiTextFromStyle(this, cx, L.subtitleY, subtitle, { ...this.style, fontSize: '14px', color: unavailable ? COLORS.error : '#d8c0ff' }).setOrigin(0.5));
     }
     if (page === PausePage.Controls) {
-      const mobileLines = attackMode.auto ? PAUSE_CONFIG.mobile.controls : PAUSE_CONFIG.mobile.manualControls;
+      const mobileLines = attackMode.autoFor(this.pauseData.hero) ? PAUSE_CONFIG.mobile.controls : PAUSE_CONFIG.mobile.manualControls;
       const lines = this.mobile ? mobileLines : PAUSE_CONFIG.controls;
       add(
         uiTextFromStyle(this, cx, L.controlsY, lines.join('\n'), { ...this.style, fontSize: '13px', color: '#c8c8d8', align: 'center', lineSpacing: 4 })
@@ -482,7 +485,7 @@ export class PauseScene extends Phaser.Scene {
       case PauseItem.PlayerName:
         return NAME_BOX_TEXT.pauseItem(this.playerName.load());
       case PauseItem.AttackMode:
-        return PAUSE_CONFIG.mobile.attackMode(attackMode.auto);
+        return PAUSE_CONFIG.mobile.attackMode(attackMode.autoFor(this.pauseData.hero));
       default:
         return T[item as keyof typeof T] as string;
     }

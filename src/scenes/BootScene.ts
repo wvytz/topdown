@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { loadArenaArt } from '@/effects/ArenaConditionArt';
 import { loadSpiderVaultArt, registerSpiderVaultAnimations } from '@/effects/SpiderVaultView';
+import { loadBiomePropAtlases } from '@/effects/BiomePropsView';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import type { FloorSceneData } from '@/core/types';
 import type { SplashSceneData } from '@/scenes/SplashScene';
@@ -45,6 +46,8 @@ export class BootScene extends Phaser.Scene {
     loadArenaArt(this);
     // Skarbiec pająków w ukrytej komnacie Grzybni (krok U4f, tools/spider_vault_sprites.py).
     loadSpiderVaultArt(this);
+    // Wystrój Zatopionej cysterny i Komnat Pułapek (krok 232, tools/biome_props.py).
+    loadBiomePropAtlases(this);
     // Arkusze kafli wszystkich biomów (krok 23a) — piętro wybiera swój w GameScene.
     for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET]) {
       this.load.image(tileset.imageKey, tileset.imageUrl);

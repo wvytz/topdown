@@ -9,7 +9,7 @@ Dokumentacja zmian i procesu tworzenia gry. Aktualizowana po każdym kroku.
 - **Znaczniki do wyszukiwania** (Ctrl+F albo `grep`):
   - `#ocena` — oceny i feedback właściciela po testach w grze;
   - `#decyzja` — decyzje projektowe właściciela;
-  - temat, np. `#matka-pajakow`, `#pajecze-leze`, `#grzybnia`, `#krol-pajakow`, `#mrok`, `#cmentarzysko`, `#wampirzy-lord`, `#grzybowy-pozeracz`, `#ekran-startowy`, `#ekran-smierci`, `#czarodziejka`, `#lucznik`, `#pieklo`, `#kat-otchlani`, `#palacz`, `#baron-dymu`, `#zadymiona-palarnia`, `#nazwa`, `#upgrade`, `#przemiany`, `#elity`, `#wieza`, `#ruiny`, `#zasadzka`, `#hud`, `#areny-bossow`, `#areny-zmienne`, `#balans`, `#sterowanie`, `#coop`, `#wydajnosc`, `#dzwiek`, `#obraz`, `#gniazdownik`, `#czyhacz`, `#sprzataczki`, `#lustrzana-komnata`, `#feedback`, `#ikonka`, `#brudna-wiedzma`, `#bociani-ogrod`, `#przegladarki`, `#mieszkanie-gracza`, `#minimapa`, `#bot-partner`, `#krol-szlamu`, `#lore`, `#zywe-otoczenie`, `#zaduch`, `#ukryta-komnata` — wszystko o danym bossie albo biomie (łącz z `#ocena`).
+  - temat, np. `#matka-pajakow`, `#pajecze-leze`, `#grzybnia`, `#krol-pajakow`, `#mrok`, `#cmentarzysko`, `#wampirzy-lord`, `#grzybowy-pozeracz`, `#ekran-startowy`, `#ekran-smierci`, `#czarodziejka`, `#lucznik`, `#pieklo`, `#kat-otchlani`, `#palacz`, `#baron-dymu`, `#zadymiona-palarnia`, `#nazwa`, `#upgrade`, `#przemiany`, `#elity`, `#wieza`, `#ruiny`, `#zasadzka`, `#hud`, `#areny-bossow`, `#areny-zmienne`, `#balans`, `#sterowanie`, `#coop`, `#wydajnosc`, `#dzwiek`, `#obraz`, `#gniazdownik`, `#czyhacz`, `#sprzataczki`, `#lustrzana-komnata`, `#feedback`, `#ikonka`, `#brudna-wiedzma`, `#bociani-ogrod`, `#przegladarki`, `#mieszkanie-gracza`, `#minimapa`, `#bot-partner`, `#krol-szlamu`, `#lore`, `#zywe-otoczenie`, `#zaduch`, `#ukryta-komnata`, `#zatopiona-cysterna`, `#komnaty-pulapek`, `#wystroj-biomow` — wszystko o danym bossie albo biomie (łącz z `#ocena`).
 
 ---
 
@@ -7604,3 +7604,64 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Układ:** wersalik ma nadal 7 pikseli, litery są ok. 15% szersze — odstęp liter zmniejszony do 1 piksela fontu (`extraGapFraction: 0`), szersze panele menu głównego i karty wyboru bohatera, łamanie długich komunikatów u góry ekranu. Bez zmian: logo TOP DOWN i napisy POLEGŁEŚ / ZWYCIĘSTWO (osobne litery w `core/pixelArt.ts`) oraz okienka HTML (imię, „Napisz do autora”, F9).
 
 **Czeka na ocenę** `#ocena`: wybór kroju (A / B / C).
+
+## Krok 231 (laboratorium, gałąź `lab`): telefon — suwak AUTO osobno dla każdej postaci `#sterowanie` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** właściciel po kroku 228: „Może dodać każdej postaci na mobilce suwak do włącz/wyłącz auto attack? Wydaje się to rozsądne i wygodne gdy ktoś będzie chciał chwilkę zagrać siedząc w tramwaju.”
+
+**Co powstało:** suwak „AUTO” na ekranie gry, pod przyciskiem PAUZA. Włączony: atak leci sam (tryb arcade, domyślnie jak dotąd). Wyłączony: wraca duży guzik ataku, od razu w trakcie walki; ruch lewą gałką się nie przerywa. Wybór jest pamiętany osobno dla każdej postaci (`tower-crawler.touch-attack.v2`, lista postaci z atakiem ręcznym; dawne wspólne „ręczny” przechodzi na wszystkie). Pozycja w pauzie → Sterowanie przełącza tę samą rzecz dla bieżącej postaci, karta bohatera pokazuje jej ustawienie. Na małym telefonie suwak stoi tuż nad umiejętnością, więc narysowane kółko ma pierwszeństwo przed suwakiem (kciuk w walce go nie przełączy). Przy okazji teksty pomocy mówią o guzikach z ikonami.
+
+**Kod:** `systems/attackModePrefs.ts` (czysta logika), `input/attackMode.ts`, `PlayerInputContext.hero`, `TouchScene` (rysunek i dotyk), `TOUCH_BUTTONS.autoSwitch`.
+
+**Testy i weryfikacja:** nowy `tests/systems/attackModePrefs.test.ts`, `npm run build` zielony; Chromium z emulacją dotyku 915×412, 667×375 i 1280×800: stuknięcie w suwak przełącza, po przeładowaniu łucznik ma AUTO, a barbarzyńca pamięta ręczny, pauza obok działa. Nie sprawdzono na prawdziwym telefonie.
+
+**Czeka na ocenę** `#ocena`: miejsce suwaka pod kciukiem, czy napis „AUTO” wystarcza.
+
+## Krok 232 (laboratorium, gałąź `lab`): wystrój Zatopionej cysterny i Komnat Pułapek `#wystroj-biomow` `#zatopiona-cysterna` `#komnaty-pulapek` `#grafika` `#ocena`
+
+**Skąd (24.12.2026, w nocy):** właściciel: „chciałbym żebyś dodał przez noc dodatkowe przedmioty do uatrakcyjnienia wnętrz biomu podwodnego I pustynnego. Niech Cię poniesie fantazja twórcza.”
+
+**Co powstało.** Wszystko jest samym wyglądem: bez kolizji, bez wpływu na rozgrywkę, z seeda poziomu.
+- **Cysterna — co zatopiło się razem z wieżą:** obalony posąg (wizytówka, prawie na każdym poziomie), łódź, wrak auta ze świecącą lampą, pianino z bąblami, dzwon, kotwica, przewrócona kolumna, automat z napojami, latarnia uliczna, telewizory, nurek w mosiężnym hełmie, amfory, koralowe „mózgi”, ukwiały, muszle z perłą otwierające się, gdy ktoś podpłynie, opona, łańcuchy na murach, rozgwiazdy, jeżowce, gumowe kaczki; żywe: ławice ryb (rozpierzchają się), kraby; z góry promienie światła i co kilkanaście sekund cień wielkiej ryby.
+- **Komnaty Pułapek — krypta:** szkielet olbrzymiego węża zasypany piaskiem, kamienna dłoń z zieloną kulą, sarkofagi (jeden uchylony, ze świecącymi oczami), posągi szakali i kotów, obeliski, urny i dzbany kanopskie, dywany, obóz poprzedniego śmiałka z lampą, kosze z ogniem, malowidła, chorągwie, korzenie i strużki piasku sypiące się z murów; filary z kolizją dostały posągi (góra blednie, gdy stoi się za nimi); żywe: skarabeusze i węże uciekające przed bohaterem; z góry słupy światła.
+
+**Decyzje.** Rzeczy omijają pułapki, linie strzałek, skrzynie, start, wyjście, bańki powietrza i ośmiornice; stojące trzymają się murów, żeby nie udawały przeszkód; wysokie przy północnym murze mają za sobą dość ściany. Pod turkusową nakładką cysterny rzeczy dostają lekką rozjaśnioną kopię (inaczej ginęły).
+
+**Kod:** `tools/biome_props.py` → `public/assets/sprites/biomes/{uw,vault}-props.{png,json}`; `config/biomePropsConfig.ts`, `systems/BiomeProps.ts` (rozmieszczenie), `systems/FishSchool.ts`, `systems/VaultPropSpace.ts`, `effects/BiomePropsView.ts`; sceny `UnderwaterScene`, `TrapVaultScene`.
+
+**Wydajność:** jeden atlas na biom, rzeczy poza kadrem są niewidoczne, na niskiej jakości bez promieni i z połową stworków. Pomiar na emulowanym Pixel 7 (procesor ×4 wolniejszy, bez GPU): praca gry w klatce +1 do +1,4 ms w cysternie i +0,6 do +1 ms w krypcie, liczba klatek bez zmian. Nie sprawdzono na prawdziwym telefonie.
+
+**Testy i weryfikacja:** nowe `tests/systems/biomeProps.test.ts`, `tests/systems/fishSchool.test.ts`, `tests/assets/biomeProps.test.ts`; `npm run build` zielony (3686 testów w chwili kroku), smoke 3 piętra trzema bohaterami bez błędów, obie sceny w Chromium bez błędów konsoli.
+
+**Czeka na ocenę** `#ocena`: gęstość (czy nie za dużo), które rzeczy wyrzucić albo powtórzyć, czy kosze z ogniem nie mylą się z pułapkami.
+
+## Krok 233 (laboratorium, gałąź `lab`): płynność na telefonie i w co-opie `#wydajnosc` `#ocena`
+
+**Skąd (24.12.2026):** właściciel: „Mobilka działa lepiej. Może tak zostać chociaż gra lekko przycina - możesz sprawdzić optymalizację pod telefony i coopy.”
+
+**Co znalazł pomiar** (liczniki operacji graficznych w Chromium, emulacja Pixel 7 i co-op na PC):
+- warstwa sterowania dotykowego to płótno na cały ekran — czyszczone i rysowane od nowa w każdej klatce (ok. 2,1 mln pikseli);
+- każde światło w mroku było osobnym przejściem karty graficznej (telefon 18–56 przełączeń bufora na klatkę, co-op 51–84);
+- z płomieniami na posadzce karta w każdej klatce kasowała i tworzyła bufor od nowa (mrok i ogień mają różne rozmiary);
+- odkryta minimapa to ok. 3000 prostokątów liczonych co klatkę — im dalej na piętrze, tym wolniej;
+- komnata próby była rysowana także wtedy, gdy leżała daleko poza kadrem.
+
+**Zmiany (wygląd bez zmian):**
+- `TouchOverlay`: przerysowuje tylko po zmianie i czyści tylko miejsca zajęte poprzednio (`systems/paintOps.ts`);
+- `LightingOverlay`, `LightTrialView`: wszystkie światła jednym wycięciem (`beginDraw` / `endDraw`);
+- `effects/CaptureTargets.ts` + `systems/SizePool.ts`: trwały bufor dla każdego rozmiaru warstwy (podmienia `beginCapture`/`endCapture` Phasera 3.90 — przy zmianie wersji Phasera sprawdzić);
+- `ui/MinimapTiles.ts`: odkryte kafle jako jeden obrazek, przerysowywany po zmianie;
+- `effects/OffscreenCull.ts` + `systems/viewCull.ts`: komnata próby poza kadrem nie jest rysowana (logika działa);
+- puste warstwy ognia ukryte; napisy HUD nie przeliczają się, gdy nic się nie zmieniło.
+
+**Liczby przed → po** (na klatkę, piętra 1 / 4 / 7):
+- telefon: przełączenia bufora 18 / 56 / 21 → 9 / 21 / 9; tworzone bufory na piętrze 4: 1,4 → 0; czyszczone piksele warstwy dotyku 2,14 mln → ok. 20 tys.;
+- co-op (PC, jakość Wysoka): przełączenia bufora 51 / 84 / 65 → 25 / 45 / 25; na Niskiej 9;
+- minimapa w pełni odkryta: 19 277 poleceń rysowania → 77.
+- `npm run perf` (piętro 7, bez GPU, więc tylko porównanie): PC 20,6 → 25,3 i w nawale 17,4 → 21 FPS, co-op 17,9 → 22,1, telefon (CPU ×4) 15,6 → 22,2 i w nawale 17,6 → 21,1. Praca samej logiki w klatce na telefonie prawie bez zmian (p50 ok. 10–12 ms).
+
+**Czego emulacja nie mierzy:** prawdziwej karty graficznej telefonu, ekranów 90/120 Hz, grzania i dławienia po kilku minutach, baterii. Na telefonie: `?perf=1` pokazuje licznik w rogu.
+
+**Testy i weryfikacja:** nowe `tests/systems/{SizePool,paintOps,viewCull}.test.ts`; `npm run build` zielony; `npm run smoke` solo i `--coop` (piętra 1–6, 1 seed) bez błędów; zrzuty z emulacji dotyku: gałka, przyciski po puszczeniu, plamy ognia, minimapa, komnata próby.
+
+**Czeka na ocenę** `#ocena`: czy na prawdziwym telefonie przycina mniej. Backlog, gdyby nadal przycinało: poświata pochodni na PC w co-opie (Wysoka) to reszta przełączeń bufora — można obniżyć automat w co-opie; ramki i paski HUD rysowane co klatkę (ok. 600 prostokątów).
