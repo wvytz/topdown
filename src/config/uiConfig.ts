@@ -134,6 +134,9 @@ export const UI_FONT_LOOK = {
    */
   ramp: [0.62, 0.42, 0.2, 0, -0.16, -0.32, -0.46, -0.56],
   lightTone: 0xfff4d8,
-  /** Dodatkowy odstęp między literami: ułamek piksela fontu (POLEGŁEŚ: odstęp 2 piksele fontu zamiast 1). */
-  extraGapFraction: 0.5,
+  /**
+   * Dodatkowy odstęp między literami: ułamek piksela fontu. Krój z lat 80 (krok 228) jest szeroki i gruby —
+   * zostaje odstęp 1 piksela fontu, jak w automatach; większy rozpychał napisy poza ramki.
+   */
+  extraGapFraction: 0,
 } as const;

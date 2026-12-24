@@ -188,7 +188,7 @@ export class HudScene extends Phaser.Scene {
     this.modifierText = uiText(this, BAR_X, 0, '', { size: t, color: C.magic, wrap: L.noteWrap });
     this.itemNoticeText = uiText(this, BAR_X, 0, '', { size: t, color: C.gold, wrap: L.noteWrap }).setAlpha(0);
     this.layoutPanel();
-    this.toastText = uiText(this, this.scale.width / 2, 70, '', { size: 2, color: '#ffe08a', align: 'center' }).setOrigin(0.5);
+    this.toastText = uiText(this, this.scale.width / 2, 70, '', { size: 2, color: '#ffe08a', align: 'center', wrap: this.scale.width - 40 }).setOrigin(0.5);
 
     this.boss = currentPlatform() === 'mobile' ? L.bossBarMobile : L.bossBar;
     this.duetBarWidth = (this.boss.width - this.boss.duetGap) / 2;

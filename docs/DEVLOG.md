@@ -7569,3 +7569,15 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Czeka na ocenę** `#ocena`: wygoda pod kciukami, czy tryb arcade nie jest za łatwy, czy łucznik (chód ×0,8 przy ostrzale) nie jest za wolny, gdy strzela sam, zasięgi automatycznego ataku. Dalej z planu: czytelność menu i kart (etap 2), porządki co-opu (etap 3).
 
+
+## Krok 229 (laboratorium, gałąź `lab`): czcionka gry na lata 80 `#grafika` `#interfejs` `#ocena`
+
+**Skąd (24.12.2026):** właściciel: „czcionka której używamy jako naszej głównej musi zostać zmieniona na jakąś wersję pasującą do lat 80”.
+
+**Kandydaci** (porównanie na prawdziwych ekranach: `screens/krok229-czcionka/`): **A „Automat”** (Press Start 2P, salony gier) — wybrany i wdrożony; B „Terminal” (VT323); C „Synth” (Audiowide). A ma najgrubsze kreski i najlepiej czyta się w drobnym rozmiarze; B zlewa W z M i Z z 2; C jest cienki.
+
+**Jak:** gra dalej nie ładuje pliku fontu. `tools/pixel_font.py <automat|terminal|synth> <katalog z .woff>` przerabia font (paczka `@fontsource/…`, SIL OFL 1.1) na siatkę pikseli w `core/pixelFontData.ts`; `core/pixelFont.ts` dokłada polskie akcenty nad pełną literą (ogonek pod nią) i ręczne symbole (strzałki, gwiazdki…). Obrys, cień i rampa bez zmian, więc nowy krój działa od razu na PC i telefonie. Zmiana kroju na B albo C to jedno polecenie. Licencja: `public/licenses/OFL-PressStart2P.txt`.
+
+**Układ:** wersalik ma nadal 7 pikseli, litery są ok. 15% szersze — odstęp liter zmniejszony do 1 piksela fontu (`extraGapFraction: 0`), szersze panele menu głównego i karty wyboru bohatera, łamanie długich komunikatów u góry ekranu. Bez zmian: logo TOP DOWN i napisy POLEGŁEŚ / ZWYCIĘSTWO (osobne litery w `core/pixelArt.ts`) oraz okienka HTML (imię, „Napisz do autora”, F9).
+
+**Czeka na ocenę** `#ocena`: wybór kroju (A / B / C).
