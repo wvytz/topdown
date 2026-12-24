@@ -46,3 +46,51 @@ export function flybyPoint(pass: HolidayPass, atMs: number): { readonly x: numbe
     y: pass.fromY + (pass.toY - pass.fromY) * p + pass.amplitude * Math.sin(p * pass.waves * Math.PI * 2),
   };
 }
+
+/** Siatka obrócona o ćwierć w prawo (wiersze równej długości). */
+export function rotateGrid(rows: readonly string[]): string[] {
+  const width = rows[0]?.length ?? 0;
+  return Array.from({ length: width }, (_, x) => rows.map((row) => row[x] ?? '.').reverse().join(''));
+}
+
+export interface PresentDrops {
+  readonly firstMs: number;
+  readonly everyMs: number;
+  readonly from: { readonly x: number; readonly y: number };
+  readonly minX: number;
+  readonly maxX: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly gravity: number;
+  readonly floorY: number;
+  readonly tumbleMs: number;
+  /** Liczba klatek koziołkowania. */
+  readonly turns: number;
+  readonly boxes: readonly string[];
+}
+
+export interface FallingPresent {
+  readonly x: number;
+  readonly y: number;
+  /** Barwa pudełka (indeks w `boxes`) i klatka koziołkowania. */
+  readonly box: number;
+  readonly frame: number;
+}
+
+/**
+ * Prezenty w powietrzu po `atMs` przelotu (krok 238): co `everyMs` jeden wypada z sań i spada po paraboli.
+ * Liczone wprost z czasu — bez stanu i losowania.
+ */
+export function presentsAt(pass: HolidayPass, atMs: number, drops: PresentDrops): readonly FallingPresent[] {
+  const falling: FallingPresent[] = [];
+  for (let k = 0, droppedAt = drops.firstMs; droppedAt <= atMs; k++, droppedAt += drops.everyMs) {
+    const sleigh = flybyPoint(pass, droppedAt);
+    const x = sleigh.x + drops.from.x;
+    if (x < drops.minX || x > drops.maxX) continue;
+    const t = atMs - droppedAt;
+    const y = sleigh.y + drops.from.y + drops.vy * t + (drops.gravity * t * t) / 2;
+    if (y > drops.floorY) continue;
+    falling.push({ x: x + drops.vx * t, y, box: k % drops.boxes.length, frame: (Math.floor(t / drops.tumbleMs) + k) % drops.turns });
+  }
+  return falling;
+}

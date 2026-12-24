@@ -54,6 +54,11 @@ describe('ikony nad bohaterem', () => {
     expect(itemStatuses([])).toEqual([]);
   });
 
+  it('nad postacią zostają tylko przedmioty od +3', () => {
+    const items = [ItemId.Boots, ItemId.Heart, ItemId.Boots, ItemId.FireFist, ItemId.Boots, ItemId.Heart, ItemId.StorkFeather];
+    expect(itemStatuses(items, STATUS_ICON_VISUAL.hero.itemMinLevel)).toEqual([StatusId.Haste]);
+  });
+
   it('pokazuje to, co właśnie działa na bohatera', () => {
     expect(heroEffectStatuses(CALM)).toEqual([]);
     expect(heroEffectStatuses({ ...CALM, poisoned: true, rooted: true, shielded: true })).toEqual([StatusId.Root, StatusId.Poison, StatusId.Shield]);

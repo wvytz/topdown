@@ -18,8 +18,9 @@ export interface HeroOverheadOwner extends Phaser.GameObjects.Sprite {
 }
 
 /**
- * Nad bohaterem (krok 238): pasek zdrowia, nad nim pulsujące efekty, które właśnie na niego działają, a wyżej ikony
- * statusów z przedmiotów. Pasek i ikony wyłącza się w pauzie → „Dźwięk i obraz” (dwa checkboxy).
+ * Nad bohaterem (krok 238): pasek zdrowia, nad nim pulsujące efekty, które właśnie na niego działają, a wyżej
+ * powiększone, przygaszone ikony statusów z przedmiotów od +3 (krok 239).
+ * Pasek i ikony wyłącza się w pauzie → „Dźwięk i obraz” (dwa checkboxy).
  */
 export function attachHeroOverhead(owner: HeroOverheadOwner): void {
   const scene = owner.scene;
@@ -52,27 +53,29 @@ export function attachHeroOverhead(owner: HeroOverheadOwner): void {
     }
 
     let used = 0;
-    const row = (ids: readonly StatusId[], active: boolean, alpha: number): void => {
+    const row = (ids: readonly StatusId[], active: boolean, alpha: number, scale: number): void => {
+      const side = size * scale;
       for (let start = 0; start < ids.length; start += H.perRow) {
         const part = ids.slice(start, start + H.perRow);
-        const offsets = iconRowOffsets(part.length, size, gap);
+        const offsets = iconRowOffsets(part.length, side, gap);
         part.forEach((id, i) => {
           const key = statusBadgeTexture(scene, id, active);
           const icon = (pool[used] ??= scene.add.image(0, 0, key).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.worldText - 0.5));
           used += 1;
-          icon.setTexture(key).setPosition(Math.round(x + offsets[i]! - size / 2) + size / 2, bottom).setAlpha(alpha).setVisible(true);
+          const left = Math.round(x + offsets[i]! - side / 2);
+          icon.setTexture(key).setScale(scale).setPosition(left + side / 2, bottom).setAlpha(alpha).setVisible(true);
         });
-        bottom -= size + gap;
+        bottom -= side + gap;
       }
     };
     if (shown && overheadIcons) {
       const pulse = H.pulseMin + (1 - H.pulseMin) * Math.abs(Math.sin((now / H.pulseMs) * Math.PI));
-      row(heroEffectStatuses(owner.afflictions(now)), true, pulse);
+      row(heroEffectStatuses(owner.afflictions(now)), true, pulse, 1);
       if (owner.heldItems !== itemsSeen) {
         itemsSeen = owner.heldItems;
-        itemIds = itemStatuses(itemsSeen);
+        itemIds = itemStatuses(itemsSeen, H.itemMinLevel);
       }
-      row(itemIds, false, H.alpha);
+      row(itemIds, false, H.itemAlpha, H.itemScale);
     }
     for (let i = used; i < pool.length; i += 1) pool[i]!.setVisible(false);
   };

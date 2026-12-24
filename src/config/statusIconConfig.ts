@@ -244,8 +244,12 @@ export const STATUS_ICON_VISUAL = {
     barWidth: 22,
     barHeight: 3,
     /** Ikon w rzędzie; więcej — następny rząd wyżej. */
-    perRow: 6,
-    alpha: 0.95,
+    perRow: 5,
+    /** Ikony z przedmiotów (krok 239): powiększone i przygaszone — widać, że są, ale nie wychodzą na pierwszy plan. */
+    itemScale: 1.5,
+    itemAlpha: 0.4,
+    /** Nad postacią tylko przedmioty od tego poziomu (kopie tego samego); niższe zostają w HUD i w pauzie. */
+    itemMinLevel: 3,
     /** Efekt działający na bohatera (trucizna, spowolnienie…) pulsuje: okres i najsłabsza alfa. */
     pulseMs: 600,
     pulseMin: 0.55,

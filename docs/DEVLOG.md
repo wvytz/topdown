@@ -7783,3 +7783,28 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Czeka na ocenę** `#ocena`: wielkość i gęstość ikon nad postacią, czytelność znaków, podział na kategorie. Backlog: ikony u bossów i zwykłych wrogów, podpis ikony po najechaniu / dotknięciu.
 
+
+## Krok 238: poprawki ekranu głównego i śpiący Mikołaj `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem: „trochę rozjeżdża nam się na prawym panelu 'rozpoczęta wspinaczka' dopasuj lepiej czcionkę i jej rozmiar. przywróć do ekranu startowego opcję gry areny bossów. do tej animacji z lecącym mikołajem dodaj drugą opcję że leci ale śpi odchylony do tylu a prezenty same spadają. zapisz te grafiki w #studio”.
+
+**Panel opisu:** po zmianie kroju (krok 230) długie tytuły wychodziły za ramkę. Tytuł łamie się teraz na dwa wiersze (ten sam rozmiar, bez ułamkowego skalowania pikseli), a opis zjeżdża pod niego. Dotyczy też „Co-op · dwóch graczy”.
+
+**Areny bossów:** wróciły jako czwarta pozycja menu (podpis bez „· TEST”, żeby się mieścił; zakładka na wyborze bohatera bez zmian).
+
+**Śpiący Mikołaj:** drugi wariant zaprzęgu w kolejce przelotów (Mikołaj, śpiący, gwiazda): głowa odchylona, zamknięte oko, „Z z z”, z tyłu sań wypadają koziołkujące prezenty. Tor i prezenty w `systems/holidayFlyby.ts` (`presentsAt`, bez stanu i losowania), grafika w `config/holidayConfig.ts`.
+
+**Studio:** grafiki wyeksportowane z gry do plików projektu (`ekran-glowny/sprite/`); publikuje je wątek od TOP DOWN Studio.
+
+**Testy i weryfikacja:** rozszerzone `tests/systems/{holidayFlyby,mainMenu}.test.ts`; `npm run build` i smoke zielone; Chromium: PC (panel przy zapisie z piętra 28, klik „Areny bossów”, film przelotu) i emulacja Pixel 7. Na prawdziwym telefonie nie sprawdzone.
+
+## Krok 239 (laboratorium, gałąź `lab`): przygaszone, większe ikony przedmiotów od +3 `#hud` `#przedmioty` `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel po kroku 238, ze zrzutem: „te itemy nad nami miałyby być tylko ledwie widoczne takie wytłumione nie rzucające się na pierwszy plan ale wiesz, że są; zrób większe miniaturki i pokazuj tylko od itemów +3”.
+
+**Zmiana:** ikony z przedmiotów nad bohaterem mają skalę 1,5, alfę 0,4 i pokazują się od poziomu +3 (`STATUS_ICON_VISUAL.hero.itemScale`, `itemAlpha`, `itemMinLevel`). Relikwie nie mają poziomów, więc nad postacią ich nie ma. Pulsujące efekty (trucizna, spowolnienie…), pasek HP i ikony elit bez zmian; „Moje przedmioty” pokazuje wszystko jak dotąd.
+
+**Czytanie prośby:** „miniaturki” to powiększone ikony statusów (nie rysunki przedmiotów). Wariant z rysunkami przedmiotów pokazany właścicielowi tylko na zrzucie.
+
+**Testy i weryfikacja:** nowy przypadek w `tests/systems/statusIcons.test.ts`; `npm run build`, `npm run smoke`; zrzuty z Chromium.
+
