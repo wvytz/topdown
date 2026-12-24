@@ -68,8 +68,14 @@ describe('poziomy przedmiotów (krok 236)', () => {
     expect(replacementDrop(drop, input([FIVE.flatMap((id) => many(id, 5))]))).toEqual({ kind: PickupKind.Gold, amount: 10 });
   });
 
-  it('HUD: puste miejsca przed relikwiami', () => {
-    const row = slotRow([{ relic: false }, { relic: true }, { relic: false }], 5);
-    expect(row.map((i) => (i ? (i.relic ? 'R' : 'P') : '-')).join('')).toBe('PP---R');
+  it('HUD: kolejność znalezienia (relikwia w środku), wolne miejsca na końcu', () => {
+    const found = [{ id: 'a' }, { id: 'relikwia', relic: true }, { id: 'b' }];
+    const row = slotRow<{ id: string; relic?: boolean }>(found, 5);
+    expect(row.map((i) => i?.id ?? '-')).toEqual(['a', 'relikwia', 'b', '-', '-', '-']);
+  });
+
+  it('HUD: relikwie nie zajmują miejsc — przy pełnych miejscach nie ma pustych ramek', () => {
+    const found = [{ relic: true }, ...Array.from({ length: 5 }, () => ({ relic: false }))];
+    expect(slotRow(found, 5)).toEqual(found);
   });
 });
