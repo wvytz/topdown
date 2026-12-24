@@ -33,7 +33,7 @@ describe('HealBudget (krok 93: sufit leczenia kła)', () => {
 
   it('jedna kopia kła mieści się pod sufitem nawet przy 75 HP', () => {
     const { heal, cooldownMs, maxHpPctPerSec } = ITEM_EFFECTS.vampireFang;
-    expect((heal * 1000) / cooldownMs).toBeLessThanOrEqual(75 * maxHpPctPerSec);
+    expect((heal[0]! * 1000) / cooldownMs).toBeLessThanOrEqual(75 * maxHpPctPerSec);
   });
 
   it('krok 117: sufit liczony od bazowego HP — Serca go nie podnoszą', () => {

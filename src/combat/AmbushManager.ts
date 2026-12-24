@@ -4,7 +4,7 @@ import type { DungeonFloor, Room, TilePoint } from '@/core/dungeonTypes';
 import type { Hit } from '@/core/combatTypes';
 import { EliteAffix, EnemyType, EnemyVariant } from '@/core/combatTypes';
 import type { Vector2 } from '@/core/types';
-import type { ItemId, LootDrop } from '@/core/lootTypes';
+import type { ItemDefinition, ItemId, LootDrop } from '@/core/lootTypes';
 import { PickupKind } from '@/core/lootTypes';
 import type { Rng } from '@/core/random';
 import { ITEM_DEFINITIONS, ITEM_POOL } from '@/config/lootConfig';
@@ -81,6 +81,8 @@ export interface AmbushDeps {
   readonly effects: CombatEffects;
   /** RNG zasadzki: wersja, przedmiot-przynęta, jego miejsce i miejsca upiorów. */
   readonly rng: Rng;
+  /** Przedmioty, z których losowana jest przynęta. */
+  readonly itemPool: readonly ItemDefinition[];
   readonly spawnLoot: (at: { x: number; y: number }, drops: readonly LootDrop[]) => void;
   /** Upiory zasadzki: zawsze widoczne (świecą nad mrokiem), bez łupu. */
   readonly onGhost: (enemy: Enemy) => void;
@@ -154,7 +156,8 @@ export class AmbushManager {
 
   constructor(private readonly deps: AmbushDeps) {
     this.gates = findRoomEntrances(deps.floor, deps.room);
-    this.itemId = pickWeightedItem(ITEM_POOL, deps.rng)!;
+    // Krok 236: przedmiot, który ktoś z drużyny może wziąć (pusta pula — dowolny, na ziemi zamieni się w złoto).
+    this.itemId = pickWeightedItem(deps.itemPool.length > 0 ? deps.itemPool : ITEM_POOL, deps.rng)!;
     this.flightPath = this.planFlight();
     const picked = pickAmbushVariant(AMBUSH_VARIANTS, deps.rng, this.flightPath !== null);
     this.variant = deps.forceVariant && (deps.forceVariant !== AmbushVariant.Flight || this.flightPath) ? deps.forceVariant : picked;

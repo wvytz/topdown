@@ -187,6 +187,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly ultimateGauge: UltimateGauge;
   private readonly jellyGuard = new JellyGuard();
   private readonly ultimateGuard = new Timer();
+  /** Pętla czasu +4/+5 (krok 236): krótka nietykalność po dashu. */
+  private readonly dashGuard = new Timer();
   /** Kule krążące wokół Czarodziejki (tyle, ile jest gotowych do rzutu). */
   private readonly orbitSprites: Phaser.GameObjects.Sprite[] = [];
 
@@ -440,7 +442,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   isInvulnerable(now: number): boolean {
-    return this.invulnerability.isActive(now) || this.dash.isDashing(now) || this.ultimateGuard.isActive(now);
+    return this.invulnerability.isActive(now) || this.dash.isDashing(now) || this.dashGuard.isActive(now) || this.ultimateGuard.isActive(now);
   }
 
   /** Pasek mocy do HUD: 0..1 (1 = R gotowe) i czy ultimate właśnie działa. */
@@ -557,6 +559,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (volley) this.bow?.interrupt();
     const bow = this.bow?.update(actions.attack && !volley && !this.dash.isDashing(now), now) ?? null;
 
+    const guardMs = this.weaponEffects.evolved.dashGuardAfterMs;
+    if (guardMs > 0 && this.dash.isDashing(now)) this.dashGuard.start(now, guardMs);
     if (this.dash.isDashing(now)) {
       const heading = this.dash.heading;
       this.setVelocity(heading.x * dashSpeed, heading.y * dashSpeed);

@@ -501,8 +501,9 @@ export class PauseScene extends Phaser.Scene {
     const split = only && only.rows.length > B.splitAfter;
     const sections: readonly BuildSection[] = split
       ? [
-          { title: '', rows: only.rows.slice(0, Math.ceil(only.rows.length / 2)) },
-          { title: '', rows: only.rows.slice(Math.ceil(only.rows.length / 2)) },
+          { title: only.title, rows: only.rows.slice(0, Math.ceil(only.rows.length / 2)) },
+          // Druga kolumna z pustym tytułem — wiersze równo z pierwszą.
+          { title: ' ', rows: only.rows.slice(Math.ceil(only.rows.length / 2)) },
         ]
       : given;
     const box = add(this.add.container(0, 0));
@@ -516,7 +517,7 @@ export class PauseScene extends Phaser.Scene {
       const x = sections.length > 1 ? width / 2 + (column === 0 ? -1 : 1) * (B.columnWidth / 2 + B.columnGap / 2) : width / 2;
       const left = x - columnWidth / 2;
       let y: number = B.top;
-      if (sections.length > 1 && section.title) {
+      if (section.title) {
         put(uiTextFromStyle(this, x, y, section.title, { ...this.style, fontSize: '14px', color: '#d8c0ff', strokeThickness: 3 }).setOrigin(0.5, 0));
         y += B.sectionGap;
       }

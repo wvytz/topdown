@@ -30,30 +30,29 @@ export function summarizeBuild(
   return [...counts].map(([id, copies]) => {
     const item = definitions[id];
     const evolution = config.items[id];
-    // Krok 170: relikwia bossa — jedna sztuka.
+    // Krok 170: relikwia bossa — jedna sztuka, bez poziomu.
     if (item.kind === ItemKind.Relic) return { id, color: item.color, title: `◆ ${item.name} (relikwia)`, detail: item.effect, evolved: false, tier: 1 };
-    // Statystyka rośnie liczbą („+3 obrażeń za kopię”), efekt broni — siłą efektu.
-    const base = item.kind === ItemKind.Effect ? (copies > 1 ? `${item.effect}, mocniej z każdą kopią` : item.effect) : `${item.effect} za kopię`;
+    const level = Math.min(copies, config.maxLevel);
+    // Krok 236: statystyka rośnie z poziomem, efekt broni — siłą efektu.
+    const base = level > 1 ? (evolution?.next ?? item.effect) : item.effect;
     if (!evolution) {
-      return { id, color: item.color, title: `${item.name} ×${copies}`, detail: base, evolved: false, tier: itemIconTier(id, item.kind, copies, config) };
+      return { id, color: item.color, title: `${item.name} +${level}`, detail: base, evolved: false, tier: itemIconTier(id, item.kind, level, config) };
     }
-    if (copies < config.copies) {
-      const left = config.copies - copies;
+    if (level < config.copies) {
       return {
         id,
         color: item.color,
-        title: `${item.name} ×${copies}`,
-        detail: `${base} · jeszcze ${left} do przemiany: ${evolution.name}`,
+        title: `${item.name} +${level}`,
+        detail: `${base} · na +${config.copies} przemiana: ${evolution.name}`,
         evolved: false,
-        tier: itemIconTier(id, item.kind, copies, config),
+        tier: itemIconTier(id, item.kind, level, config),
       };
     }
-    const maxed = evolution.maxCopies !== undefined && copies >= evolution.maxCopies;
-    const more = maxed ? ' · limit kopii' : evolution.after ? ` · kolejna kopia: ${evolution.after}` : '';
+    const more = level >= config.maxLevel ? ' · maksymalny poziom' : ` · kolejny poziom: ${evolution.after}`;
     return {
       id,
       color: item.color,
-      title: `★ ${evolution.name} (${item.name} ×${copies})`,
+      title: `★ ${evolution.name} +${level} (${item.name})`,
       detail: `${evolution.effect}${more}`,
       evolved: true,
       tier: 3,

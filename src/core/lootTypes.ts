@@ -59,6 +59,12 @@ export interface StatModifiers {
   readonly rangedCharges: number;
 }
 
+/**
+ * Krok 236: modyfikatory przedmiotu według poziomu — kolejne wartości to suma na +1, +2, …; poziom powyżej
+ * długości tablicy trzyma ostatnią (relikwie mają jedną).
+ */
+export type ItemModifiers = Partial<Record<keyof StatModifiers, readonly number[]>>;
+
 export interface ItemDefinition {
   readonly id: ItemId;
   readonly kind: ItemKind;
@@ -68,7 +74,7 @@ export interface ItemDefinition {
   readonly color: number;
   /** Waga losowania — im większa, tym częściej wypada. */
   readonly weight: number;
-  readonly modifiers: Partial<StatModifiers>;
+  readonly modifiers: ItemModifiers;
 }
 
 export type LootDrop =
@@ -99,37 +105,29 @@ export interface StatLimits {
 }
 
 /**
- * Siła efektów przedmiotów: wartość dla pierwszej kopii + przyrost za każdą kolejną.
+ * Siła efektów przedmiotów według poziomu (krok 236): tablice to wartości na +1, +2, …; ostatnia zostaje dla wyższych.
  * Liczby trzymamy w config/lootConfig.ts.
  */
 export interface ItemEffectsConfig {
-  readonly shuriken: { readonly pierce: number; readonly piercePerStack: number };
-  readonly electricArrow: { readonly stunMs: number; readonly stunMsPerStack: number };
+  readonly shuriken: { readonly pierce: readonly number[] };
+  readonly electricArrow: { readonly stunMs: readonly number[] };
   readonly fireFist: {
-    readonly tickDamage: number;
-    readonly tickDamagePerStack: number;
-    /** Krok 93: każda kolejna kopia dodaje tyle razy mniej niż poprzednia (0,5 = połowę). */
-    readonly stackDecay: number;
+    readonly tickDamage: readonly number[];
     readonly tickMs: number;
     readonly durationMs: number;
   };
   readonly vampireFang: {
-    readonly heal: number;
-    readonly healPerStack: number;
-    /** Krok 93: malejący przyrost kolejnych kopii, jak w Ognistej pięści. */
-    readonly stackDecay: number;
+    readonly heal: readonly number[];
     /** Krok 93: kieł leczy najwyżej tyle maks. HP na sekundę (0,04 = 4%); od kroku 117 bazowego HP bohatera. */
     readonly maxHpPctPerSec: number;
     /** Leczenie najwyżej raz na tyle ms — bez tego szybkie ciosy dają ogromną regenerację. */
     readonly cooldownMs: number;
   };
-  readonly stormDash: { readonly damage: number; readonly damagePerStack: number };
+  readonly stormDash: { readonly damage: readonly number[] };
   /** Krok 150: przemiany przedmiotów (3. kopia), limity kopii i łańcuch pioruna. */
   readonly evolution: ItemEvolutionConfig;
   readonly frostShard: {
-    readonly slowPct: number;
-    readonly slowPctPerStack: number;
-    readonly maxSlowPct: number;
+    readonly slowPct: readonly number[];
     readonly durationMs: number;
   };
   /** Krok 170: relikwie bossów. */
@@ -180,29 +178,32 @@ export interface ItemEvolutionText {
   readonly name: string;
   /** Co daje przemiana — tekst karty „PRZEMIANA”. */
   readonly effect: string;
-  /** Co dają kopie po przemianie; brak = przedmiot ma limit `maxCopies`. */
-  readonly after?: string;
-  /** Limit kopii: dalsze nic nie dają, więc karty i kapliczka ich nie proponują. */
-  readonly maxCopies?: number;
+  /** Co daje poziom +2 (krok 236); brak = to samo co +1 (`ItemDefinition.effect`). */
+  readonly next?: string;
+  /** Co daje każdy poziom po przemianie (+4, +5). */
+  readonly after: string;
 }
 
 /**
  * Krok 150 (decyzja właściciela): 3. kopia przedmiotu to przemiana — nowa mechanika zamiast samej liczby.
+ * Krok 236 (decyzja właściciela 24.12): kopie to poziomy +1…+5, a bohater nosi najwyżej `slots` różnych przedmiotów.
+ * Tablice po przemianie zaczynają się od +3 (indeks 0), ostatnia wartość zostaje dla wyższych.
  * Liczby w `config/itemEvolutionConfig.ts`.
  */
 export interface ItemEvolutionConfig {
-  /** Kopia, która przemienia przedmiot. */
+  /** Poziom, który przemienia przedmiot. */
   readonly copies: number;
-  /** Przedmiot bez wpisu nie ma (jeszcze) przemiany — krok 151: Buty czekają na nowy pomysł. */
+  /** Najwyższy poziom przedmiotu; dalsze kopie nic nie dają i nie są proponowane. */
+  readonly maxLevel: number;
+  /** Ile różnych przedmiotów (bez relikwii) bohater może nosić naraz. */
+  readonly slots: number;
+  /** Przedmiot bez wpisu nie ma przemiany. */
   readonly items: Readonly<Partial<Record<ItemId, ItemEvolutionText>>>;
-  /** Napompowane serce: przemieniająca kopia daje tyle maks. HP więcej (razem 2× zwykłej kopii). */
   readonly heart: { readonly bonusMaxHp: number };
   /** Elektryczna strzała (kopie 1–2 i dalej): łańcuch pioruna z trafionego celu. */
   readonly chain: { readonly range: number; readonly damageFraction: number; readonly targetsPerCopy: number; readonly maxTargets: number };
   readonly sparker: {
-    readonly intervalMs: number;
-    readonly intervalStepMs: number;
-    readonly minIntervalMs: number;
+    readonly intervalMs: readonly number[];
     readonly range: number;
     readonly damage: number;
     readonly chains: number;
@@ -216,14 +217,22 @@ export interface ItemEvolutionConfig {
     readonly radius: number;
     readonly knockback: number;
   };
-  readonly attackRamp: { readonly stepPct: number; readonly steps: number; readonly stepEveryMs: number; readonly resetAfterMs: number };
-  readonly hourglass: { readonly dashCharges: number };
-  readonly ricochet: { readonly bounces: number; readonly perStack: number; readonly max: number; readonly extraLifetimeMs: number };
-  readonly pyre: { readonly radius: number; readonly damage: number; readonly damagePerStack: number };
-  readonly quiver: { readonly rechargeMultiplier: number; readonly twinSpreadDeg: number; readonly extraOrbs: number; readonly extraVolleyArrows: number };
-  readonly bloodShield: { readonly maxBaseHpPct: number };
+  readonly attackRamp: { readonly stepPct: number; readonly steps: number; readonly stepEveryMs: readonly number[]; readonly resetAfterMs: number };
+  /** Pętla czasu; `guardAfterMs` — nietykalność jeszcze przez tyle po dashu. */
+  readonly hourglass: { readonly dashCharges: number; readonly guardAfterMs: readonly number[] };
+  readonly ricochet: { readonly bounces: number; readonly extraLifetimeMs: number };
+  readonly pyre: { readonly radius: number; readonly damage: readonly number[] };
+  readonly quiver: {
+    readonly rechargeMultiplier: number;
+    readonly twinSpreadDeg: number;
+    readonly extraOrbs: number;
+    readonly extraVolleyArrows: number;
+    /** Mnożnik obrażeń strzału z ładunku (łuk: salwa, Czarodziejka: kula, barbarzyńca: strzał PPM). */
+    readonly chargedDamage: readonly number[];
+  };
+  readonly bloodShield: { readonly maxBaseHpPct: readonly number[] };
   readonly stormTrail: { readonly durationMs: number; readonly tickMs: number; readonly radius: number; readonly damageFraction: number; readonly spacing: number };
   /** Krok U8c, Rozdeptanie (Buty ×3): dash przez wrogów rani i odrzuca na boki. */
-  readonly stomp: { readonly damage: number; readonly damagePerStack: number; readonly knockback: number; readonly radiusBonus: number };
+  readonly stomp: { readonly damage: readonly number[]; readonly knockback: number; readonly radiusBonus: number };
   readonly frost: { readonly freezeMs: number; readonly shatterRadius: number; readonly shatterSlow: { readonly pct: number; readonly durationMs: number } };
 }

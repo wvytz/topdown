@@ -26,5 +26,6 @@ export const CHOICE_VAULT_VISUAL = {
   title: 'KAŻDY BIERZE JEDEN PRZEDMIOT',
   colors: { title: '#ffe9a0', prompt: '#ffe9a0', taken: '#9aa08c' },
   prompt: (name: string, effect: string): string => `[E] ${name} — ${effect}`,
+  noRoom: (name: string): string => `${name}: brak miejsca`,
   taken: (tag: string): string => `wziął: ${tag}`,
 } as const;

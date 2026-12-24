@@ -6,7 +6,10 @@ import type { ShrineConfig } from '@/systems/Shrine';
 import { ITEM_EVOLUTION } from '@/config/itemEvolutionConfig';
 import { RELIC_CONFIG } from '@/config/relicConfig';
 
-/** Pula przedmiotów pasywnych (5 bazowych + 7 z efektem) — kumulują się w trakcie runu. */
+/**
+ * Pula przedmiotów pasywnych (5 bazowych + 7 z efektem) — kumulują się w trakcie runu.
+ * Krok 236: kopie to poziomy +1…+5 (limit i liczba miejsc w `ITEM_EVOLUTION`); tablice w `modifiers` to sumy na +1, +2, …
+ */
 export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
   [ItemId.Blade]: {
     id: ItemId.Blade,
@@ -15,7 +18,7 @@ export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
     effect: '+3 obrażeń',
     color: 0xd8dce8,
     weight: 10,
-    modifiers: { meleeDamage: 3 },
+    modifiers: { meleeDamage: [3, 6, 9, 11, 13] },
   },
   [ItemId.Heart]: {
     id: ItemId.Heart,
@@ -24,7 +27,7 @@ export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
     effect: '+20 maks. HP',
     color: 0xff5a7a,
     weight: 10,
-    modifiers: { maxHp: 20 },
+    modifiers: { maxHp: [20, 40, 60, 75, 90] },
   },
   [ItemId.Boots]: {
     id: ItemId.Boots,
@@ -33,7 +36,7 @@ export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
     effect: '+10% prędkości',
     color: 0x7fd36b,
     weight: 8,
-    modifiers: { moveSpeedPct: 0.1 },
+    modifiers: { moveSpeedPct: [0.1, 0.2, 0.3, 0.34, 0.38] },
   },
   [ItemId.Gloves]: {
     id: ItemId.Gloves,
@@ -42,8 +45,8 @@ export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
     effect: '+12% tempa ataku',
     color: 0xf0a040,
     weight: 5,
-    // Krok 117: tempo zamiast czasu ataku — każda kopia daje tyle samo (wcześniej −12% czasu: 5 kopii = ×2 ciosów).
-    modifiers: { attackSpeedPct: 0.12 },
+    // Krok 117: tempo zamiast czasu ataku (wcześniej −12% czasu: 5 kopii = ×2 ciosów). Po +3 rośnie już tylko Rozpęd.
+    modifiers: { attackSpeedPct: [0.12, 0.24, 0.36] },
   },
   [ItemId.Hourglass]: {
     id: ItemId.Hourglass,
@@ -52,7 +55,7 @@ export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
     effect: '-20% odnowienia dasha',
     color: 0x6ec6ff,
     weight: 5,
-    modifiers: { dashCooldownPct: -0.2 },
+    modifiers: { dashCooldownPct: [-0.2, -0.4, -0.5] },
   },
 
   // Przedmioty z efektem: rzadsze (mniejsza waga), kolejne kopie wzmacniają efekt (ITEM_EFFECTS).
@@ -91,7 +94,7 @@ export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
     effect: '+1 ładunek strzału',
     color: 0xb07a40,
     weight: 3,
-    modifiers: { rangedCharges: 1 },
+    modifiers: { rangedCharges: [1, 2, 3] },
   },
   [ItemId.VampireFang]: {
     id: ItemId.VampireFang,
@@ -184,23 +187,23 @@ export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
     effect: '+15% prędkości i +10% tempa ataku',
     color: 0xf0ece0,
     weight: 0,
-    modifiers: { moveSpeedPct: 0.15, attackSpeedPct: 0.1 },
+    modifiers: { moveSpeedPct: [0.15], attackSpeedPct: [0.1] },
   },
 };
 
-/** Siła efektów przedmiotów: pierwsza kopia + przyrost za każdą kolejną. */
+/** Siła efektów przedmiotów na poziomach +1, +2, … (krok 236; ostatnia wartość zostaje dla wyższych). */
 export const ITEM_EFFECTS: ItemEffectsConfig = {
-  shuriken: { pierce: 1, piercePerStack: 1 },
-  electricArrow: { stunMs: 900, stunMsPerStack: 300 },
-  // Krok 93: przyrost kolejnych kopii maleje o połowę — tyknięcie 3 / 5 / 6 / 7 / 7 (wcześniej liniowo do 11).
-  fireFist: { tickDamage: 3, tickDamagePerStack: 2, stackDecay: 0.5, tickMs: 500, durationMs: 2000 },
+  shuriken: { pierce: [1, 2, 3, 4, 5] },
+  electricArrow: { stunMs: [900, 1200, 1500] },
+  // Krok 93: przyrost kolejnych poziomów maleje — tyknięcie 3 / 5 / 6 / 7 / 7 (wcześniej liniowo do 11).
+  fireFist: { tickDamage: [3, 5, 6, 7, 7], tickMs: 500, durationMs: 2000 },
   // Krok 93: malejący przyrost i sufit 4% maks. HP/s.
   // Krok 117 (ocena właściciela: kieł to „jedyny słuszny wybór”): leczenie 2 / 3 / 4 / 4 raz na 1 s
   // (wcześniej 2 / 4 / 5 / 6 co 0,7 s), a sufit liczony od bazowego HP bohatera, więc Serca go nie podnoszą:
   // barbarzyńca 4 HP/s, łucznik 3,4, Czarodziejka 3 (wcześniej barbarzyńca z 260 HP — 10,4 HP/s).
-  vampireFang: { heal: 2, healPerStack: 1, stackDecay: 0.5, maxHpPctPerSec: 0.04, cooldownMs: 1000 },
-  stormDash: { damage: 10, damagePerStack: 6 },
-  frostShard: { slowPct: 0.4, slowPctPerStack: 0.1, maxSlowPct: 0.7, durationMs: 1500 },
+  vampireFang: { heal: [2, 3, 4], maxHpPctPerSec: 0.04, cooldownMs: 1000 },
+  stormDash: { damage: [10, 16, 22, 26, 30] },
+  frostShard: { slowPct: [0.4, 0.5, 0.6, 0.65, 0.7], durationMs: 1500 },
   evolution: ITEM_EVOLUTION,
   relics: RELIC_CONFIG,
 };
@@ -278,6 +281,9 @@ export const BOSS_REWARD = {
 export const LOOT_SCALING: LootScalingConfig = {
   goldPerFloor: 0.2,
 };
+
+/** Krok 236: złoto zamiast przedmiotu, którego nikt nie może już wziąć i nie ma czego ulepszać (rośnie z piętrem jak łupy). */
+export const ITEM_OVERFLOW_GOLD = 10;
 
 /**
  * Kapliczka: ofiara złota (= wyniku) w zamian za losowy bonus z puli przedmiotów.

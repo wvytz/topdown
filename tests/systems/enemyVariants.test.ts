@@ -107,7 +107,7 @@ describe('wrogowie Grzybni (krok 28b)', () => {
     const poison = spider.attack.status?.poison;
     expect(poison).toBeDefined();
     const total = (p: { tickDamage: number; tickMs: number; durationMs: number }) => p.tickDamage * Math.floor(p.durationMs / p.tickMs);
-    expect(total(poison!)).toBeLessThan(total(ITEM_EFFECTS.fireFist));
+    expect(total(poison!)).toBeLessThan(total({ ...ITEM_EFFECTS.fireFist, tickDamage: ITEM_EFFECTS.fireFist.tickDamage[0]! }));
     expect(ENEMY_VISUALS[EnemyVariant.InfectedSpider].sheet).toBe('infectedSpider');
   });
 
@@ -120,7 +120,7 @@ describe('wrogowie Grzybni (krok 28b)', () => {
     expect(fungoid.attack.projectileSpeed).toBeLessThan(mage.attack.projectileSpeed);
     expect(fungoid.attack.wave).toBeUndefined();
     expect(fungoid.attack.status?.poison).toEqual({
-      tickDamage: ITEM_EFFECTS.fireFist.tickDamage,
+      tickDamage: ITEM_EFFECTS.fireFist.tickDamage[0]!,
       tickMs: ITEM_EFFECTS.fireFist.tickMs,
       durationMs: ITEM_EFFECTS.fireFist.durationMs,
     });
