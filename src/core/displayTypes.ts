@@ -16,6 +16,10 @@ export interface DisplaySettings {
   readonly quality: QualityChoice;
   /** „Mniej błysków” (STYLEGUIDE §13.4): bez drżenia kamery, błysków pełnoekranowych i migotania świateł. */
   readonly reduceFlashes: boolean;
+  /** Krok 238: pasek zdrowia nad postacią. */
+  readonly overheadHp: boolean;
+  /** Krok 238: ikony statusów nad postacią (przedmioty i efekty działające na bohatera). */
+  readonly overheadIcons: boolean;
 }
 
 /**

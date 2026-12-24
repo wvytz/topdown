@@ -5,6 +5,10 @@ import { ELITE_CONFIG } from '@/config/eliteConfig';
 import { ELITE_VISUAL, SHIELD_ARC_VISUAL } from '@/config/spriteConfig';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import { eliteTitle } from '@/systems/Elites';
+import type { EnemyStatusRow } from '@/systems/StatusIcons';
+import { iconRowOffsets } from '@/systems/StatusIcons';
+import { STATUS_ICON_VISUAL } from '@/config/statusIconConfig';
+import { statusBadgeTexture } from '@/effects/statusBadges';
 import { pixelEllipse } from '@/systems/lighting';
 import { LIGHT_VISIBILITY_KEY } from '@/effects/EnemyVisibility';
 
@@ -43,9 +47,10 @@ function ringTexture(scene: Phaser.Scene, size: number, thickness: number): stri
 
 /**
  * Oznaczenie elity (krok 42): pulsujący pierścień w kolorze cechy pod stopami, nazwa cech nad głową
- * i łuk tarczy u Tarczownika. Wszystko gaśnie razem z wrogiem w mroku (alfa widoczności z kroku 30).
+ * i łuk tarczy u Tarczownika. Krok 238: nad nazwą rząd ikon statusów (najpierw cechy z napisu, potem reszta
+ * umiejętności). Wszystko gaśnie razem z wrogiem w mroku (alfa widoczności z kroku 30).
  */
-export function attachEliteMarker(owner: EliteMarkerOwner, affixes: readonly EliteAffix[]): void {
+export function attachEliteMarker(owner: EliteMarkerOwner, affixes: readonly EliteAffix[], statuses: EnemyStatusRow): void {
   const scene = owner.scene;
   const { ringGap, ringThickness, ringAlpha, pulseMs, labelOffset } = ELITE_VISUAL;
   const colors = affixes.map((a) => ELITE_CONFIG.affixes[a].color);
@@ -58,6 +63,10 @@ export function attachEliteMarker(owner: EliteMarkerOwner, affixes: readonly Eli
   const label = uiText(scene, owner.x, owner.y, eliteTitle(affixes, ELITE_CONFIG), { color: hex(colors[0]!) })
     .setOrigin(0.5, 1)
     .setDepth(RENDER_DEPTH.worldText);
+  const { size: iconSize, gap, groupGap } = STATUS_ICON_VISUAL;
+  const ids = [...statuses.traits, ...statuses.innate];
+  const offsets = iconRowOffsets(ids.length, iconSize, gap, statuses.traits.length, groupGap);
+  const icons = ids.map((id) => scene.add.image(owner.x, owner.y, statusBadgeTexture(scene, id)).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.worldText));
   const arc = owner.shieldAngle !== null ? scene.add.graphics().setDepth(RENDER_DEPTH.telegraph) : null;
 
   const sync = () => {
@@ -69,7 +78,11 @@ export function attachEliteMarker(owner: EliteMarkerOwner, affixes: readonly Eli
     ring.setTint(colors[pulse % colors.length]!);
     const breath = 0.75 + 0.25 * Math.sin((now / pulseMs) * Math.PI);
     ring.setPosition(Math.round(owner.x), Math.round(owner.y + owner.radius * 0.4)).setAlpha(alpha * ringAlpha * breath);
-    label.setPosition(Math.round(owner.x), Math.round(owner.y - owner.radius - labelOffset)).setAlpha(alpha);
+    const labelBottom = Math.round(owner.y - owner.radius - labelOffset);
+    label.setPosition(Math.round(owner.x), labelBottom).setAlpha(alpha);
+    const iconBottom = labelBottom - Math.ceil(label.height) - gap;
+    // Lewa krawędź z całych pikseli — ikony o nieparzystej szerokości nie rozmywają się.
+    icons.forEach((icon, i) => icon.setPosition(Math.round(owner.x + offsets[i]! - iconSize / 2) + iconSize / 2, iconBottom).setAlpha(alpha));
     if (arc) {
       arc.clear();
       const angle = owner.shieldAngle;
@@ -87,6 +100,7 @@ export function attachEliteMarker(owner: EliteMarkerOwner, affixes: readonly Eli
     scene.events.off(Phaser.Scenes.Events.POST_UPDATE, sync);
     ring.destroy();
     label.destroy();
+    for (const icon of icons) icon.destroy();
     arc?.destroy();
   });
 }

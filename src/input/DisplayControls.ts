@@ -3,7 +3,7 @@ import { DISPLAY_CONFIG } from '@/config/displayConfig';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import { DisplaySettingsStorage } from '@/persistence/DisplaySettingsStorage';
 import { HighscoreStorage } from '@/persistence/HighscoreStorage';
-import { isFullscreenKeyPress, toggleFillWindow } from '@/systems/DisplaySettings';
+import { isFullscreenKeyPress, toggleFillWindow, toggleOverhead } from '@/systems/DisplaySettings';
 import { cycleQuality, toggleReduceFlashes, withQuality } from '@/systems/RenderQuality';
 
 /**
@@ -52,6 +52,14 @@ export class DisplayControls {
     this.settingsValue = toggleReduceFlashes(this.settingsValue);
     this.storage.save(this.settingsValue);
     diag.note('display-reduce-flashes', { on: this.settingsValue.reduceFlashes });
+    this.notify();
+  }
+
+  /** Krok 238: pasek HP / ikony statusów nad postacią. */
+  toggleOverhead(field: 'overheadHp' | 'overheadIcons'): void {
+    this.settingsValue = toggleOverhead(this.settingsValue, field);
+    this.storage.save(this.settingsValue);
+    diag.note('display-overhead', { field, on: this.settingsValue[field] });
     this.notify();
   }
 

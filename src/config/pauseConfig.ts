@@ -48,8 +48,9 @@ export const PAUSE_CONFIG = {
     subtitleY: 116,
     itemsY: 176,
     itemStep: 38,
-    /** Krok U1: „Dźwięk i obraz” ma do 9 pozycji — gęstsza lista, żeby zmieściła się nad komunikatem. */
-    settingsItemStep: 30,
+    /** „Dźwięk i obraz” ma do 12 pozycji (krok 238) — wyżej i gęściej, żeby zmieściła się nad komunikatem. */
+    settingsItemsY: 122,
+    settingsItemStep: 28,
     itemFontSize: 20,
     slotFontSize: 14,
     volumeButtonDx: 150,

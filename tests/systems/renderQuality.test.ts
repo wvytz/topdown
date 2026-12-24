@@ -77,7 +77,9 @@ describe('jakość obrazu (krok U1)', () => {
   });
 
   it('zapis: stary format dostaje automat, zepsute pola — domyślne, nowe pola przechodzą', () => {
-    expect(parseDisplaySettings({ fillWindow: true }, DISPLAY_CONFIG.defaults)).toEqual({ fillWindow: true, quality: 'auto', reduceFlashes: false });
+    expect(parseDisplaySettings({ fillWindow: true }, DISPLAY_CONFIG.defaults)).toEqual({ ...DISPLAY_CONFIG.defaults, fillWindow: true });
+    // Krok 238: checkboxy nad postacią domyślnie włączone, wyłączone zostaje wyłączone.
+    expect(parseDisplaySettings({ overheadHp: false }, DISPLAY_CONFIG.defaults)).toMatchObject({ overheadHp: false, overheadIcons: true });
     expect(parseDisplaySettings({ fillWindow: false, quality: 'ultra', reduceFlashes: 1 }, DISPLAY_CONFIG.defaults)).toEqual(DISPLAY_CONFIG.defaults);
     const custom = toggleReduceFlashes(withQuality(DISPLAY_CONFIG.defaults, RenderQuality.Medium));
     expect(parseDisplaySettings(JSON.parse(JSON.stringify(custom)), DISPLAY_CONFIG.defaults)).toEqual(custom);

@@ -7765,3 +7765,21 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 - `?spin=0` robi teraz run testowy — bez tego dałoby się wyłączyć atak bossa z wynikiem na tablicy.
 - PR #10 (stary wpis DEVLOG z października) zostawiony bez zmian.
 
+## Krok 238 (laboratorium, gałąź `lab`): ikony statusów nad postaciami `#hud` `#elity` `#przedmioty` `#ocena`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem elity: „dodajmy wiersz nad tekstem z cechami potwora w którym umieścimy rząd ikonek statusów odpowiadających umiejętnościom/kategorii potwora. wszystko ma być ze sobą powiązane - umiejętność>status>kategoria. myślę o podobnym systemie do wyświetlania nad naszą postacią […] dodaj w opcjach 2 checkboxy”. Poprosił o propozycję do przetestowania.
+
+**Łańcuch** (`config/statusIconConfig.ts`): umiejętność (cecha elity, atak potwora, przedmiot, relikwia) → **status** (jedna ikona 13×13, znak 9×9) → **kategoria** (barwa ramki: Atak czerwona, Kontrola fioletowa, Obrona stalowa, Ruch błękitna, Życie zielona). Ten sam status ma tę samą ikonę u potwora i u bohatera (np. Szybki = Buty = Pośpiech; Wampiryczny = Wampirzy kieł = Wysysa życie). Test pilnuje, że każda cecha i każdy przedmiot mają status.
+
+**Co widać.**
+- Elita: nad napisem z cechami rząd ikon — najpierw cechy w kolejności słów, po odstępie sposób walki i efekty ataków (trucizna, spowolnienie, skok…). Zwykli wrogowie i bossowie bez ikon.
+- Bohater: pasek HP nad głową; nad nim pulsujące, „wypełnione” ikony tego, co właśnie działa (trucizna, spowolnienie, unieruchomienie, poślizg, tarcza); wyżej po jednej ikonie na status z przedmiotów (po 6 w rzędzie). Poziomy zostają w HUD. W co-opie pasek stoi nad trójkątem gracza.
+- Pauza → „Dźwięk i obraz”: dwa checkboxy (pasek HP, ikony statusów), domyślnie włączone, zapamiętane.
+- „Moje przedmioty”: pod nazwą ikona z podpisem „status · kategoria”.
+
+**Kod:** `systems/StatusIcons.ts` (które ikony), `effects/statusBadges.ts` (tekstury z siatek znaków), `effects/HeroOverhead.ts`, `EliteMarker`; `PlayerLoadout.items`; `DisplaySettings.overheadHp/overheadIcons`.
+
+**Testy i weryfikacja:** `tests/systems/statusIcons.test.ts`; `npm run build` i `npm run smoke` (wynik w opisie PR); Chromium: elity, co-op z botem, emulacja telefonu, pauza.
+
+**Czeka na ocenę** `#ocena`: wielkość i gęstość ikon nad postacią, czytelność znaków, podział na kategorie. Backlog: ikony u bossów i zwykłych wrogów, podpis ikony po najechaniu / dotknięciu.
+
