@@ -7580,3 +7580,15 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Testy i weryfikacja:** `npm run build` zielony (3650 testów, w tym nowy `tests/config/touchIcons.test.ts`); Chromium z emulacją telefonu 915×412: trzej bohaterowie, brak błędów na stronie. Nie sprawdzono na prawdziwym telefonie.
 
 **Czeka na ocenę** `#ocena`: czy ikony są czytelne pod kciukiem, barwy, wielkość ikony w guziku.
+
+## Krok 229 (laboratorium, gałąź `lab`): przemiana jako podgląd na karcie nagrody `#ocena` `#interfejs`
+
+**Skąd (24.12.2026):** właściciel po kroku 219: „ta ewolucja powinna być jako element karty, tam wirować i ewoluować jako podgląd. Ten obecny pokemonowy styl nie pasuje jednak.”
+
+**Co powstało:** karta przemiany zamiast nieruchomej ikony ma w cokole pętlę: stara forma stoi, rozpędza się w obrocie wokół pionowej osi, na „kancie” podmienia się w nową, wyhamowuje, po chwili przenika z powrotem. Wokół ikony przygaszona poświata w barwie karty i jeden cienki pierścień przy podmianie. Po wybraniu karty: reszta gaśnie, ostatni szybszy obrót, nowa forma zostaje i wraca gra (ok. 1,8 s). Pełnoekranowa animacja z kroku 219 usunięta.
+
+**Technicznie:** czysta funkcja czasu `systems/EvolvePreview.ts`, rysowanie `effects/CardEvolvePreview.ts`, liczby w `REWARD_SCREEN.preview` i `previewLook`. „Mniej błysków”: bez obrotu i pierścienia, samo przenikanie.
+
+**Testy i weryfikacja:** `tests/systems/evolvePreview.test.ts`; Chromium z ręcznym krokowaniem zegara (pętla i wybór karty, 0 błędów). Nie sprawdzono na telefonie ani w co-opie (te same ścieżki).
+
+**Czeka na ocenę** `#ocena`: tempo obrotu, siła poświaty, długość zatrzymania po wyborze.

@@ -133,23 +133,34 @@ export const REWARD_SCREEN = {
     dimmedAlpha: 0.45,
   },
   /**
-   * Animacja przemiany po wybraniu karty przemiany (21.12 → 23.12, prośba właściciela: „jak ewolucja w Pokémonach,
-   * z poświatą dookoła”): ekran gaśnie, ikona staje się białą sylwetką i coraz szybciej zmienia się ze starej w nową,
-   * błysk, odsłonięcie nowej ikony z pierścieniami. Kliknięcie lub klawisz po `introMs` pomija resztę.
+   * Podgląd przemiany na karcie (krok 229, prośba właściciela 24.12: „jako element karty, tam wirować i ewoluować”;
+   * zastępuje pełnoekranową animację z kroku 219): pętla stara forma → obrót → nowa forma → powrót.
    */
-  evolve: {
-    veilMs: 320,
-    introMs: 700,
-    /** Odstępy kolejnych zmian sylwetki (ms) — coraz krótsze. */
-    flickerMs: [420, 360, 300, 250, 200, 160, 130, 105, 85] as readonly number[],
-    flashMs: 90,
-    flashFadeMs: 480,
-    revealMs: 500,
-    holdMs: 1500,
-    iconScale: 8,
-    halo: 0x9fe8ff,
-    haloRadii: [100, 82, 64, 46] as readonly number[],
-    ringMs: 900,
+  preview: {
+    restOldMs: 800,
+    spinUpMs: 1000,
+    spinDownMs: 750,
+    restNewMs: 1400,
+    fadeBackMs: 350,
+    spinUpHalfTurns: 4.5,
+    spinDownHalfTurns: 3.5,
+    ringMs: 500,
+  },
+  previewLook: {
+    /** Poświata wokół ikony — przygaszona, w granicach cokołu (krążki od zewnętrznego). */
+    halo: [
+      { radius: 43, alpha: 0.07 },
+      { radius: 35, alpha: 0.08 },
+      { radius: 26, alpha: 0.1 },
+    ] as readonly { readonly radius: number; readonly alpha: number }[],
+    ring: { from: 14, to: 44, alpha: 0.7 },
+    /** Barwa ikony oglądanej „od tyłu” w obrocie. */
+    backTint: 0x8c8c8c,
+    /** Najmniejsza szerokość ikony na kancie. */
+    edgeWidth: 0.06,
+    /** Po wybraniu karty przemiany: przyspieszenie ostatniego obrotu i postój na nowej formie przed powrotem do gry. */
+    commitSpeed: 1.4,
+    commitHoldMs: 600,
   },
   /** Po wyborze zwykłej karty: wybrana karta zostaje, reszta gaśnie, potem gra rusza. */
   pick: { holdMs: 180, othersAlpha: 0.12 },
