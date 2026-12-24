@@ -7816,3 +7816,11 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Testy i weryfikacja:** `npm run build`, `npm run smoke`.
 
+## Krok 241: ikony statusów w grze testerów `#hud` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel po kroku 240: „scalaj i wdrażaj”.
+
+**Co weszło:** kroki 238–240 z `lab` — ikony nad elitami (umiejętność → status → kategoria), pasek HP i pulsujące efekty nad bohaterem, dwa checkboxy w pauzie, ikony w „Moje przedmioty”. Ikony przedmiotów nad postacią zostają wyłączone (`showItems: false`).
+
+**Weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; wdrożenie na GitHub Pages z `main`.
+
