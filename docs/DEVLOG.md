@@ -7834,3 +7834,25 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Zmiana:** pasek (HUD i panel partnera w co-opie) pokazuje wszystko w kolejności pierwszego zdobycia, relikwie też; wolne miejsca są na końcu. Relikwie dalej nie zajmują miejsc. Ulepszenie (+2, +3…) nie przesuwa przedmiotu. Pauza i ekran końca runu miały tę kolejność już wcześniej.
 
 **Testy i weryfikacja:** `tests/systems/itemLevels.test.ts`; `npm run build`, `npm run smoke`; Chromium (`?hero=sorceress&seed=7&floor=3&items=hourglass,fire-fist,spider-silk,blade`).
+
+## Krok 244: po Komnatach Pułapek bohater nie może się ruszyć `#blad` `#ocena`
+
+(Numer 243 zajął skarbiec złola na `lab`.)
+
+**Skąd (24.12.2026):** właściciel ze zrzutem: „jak mogłem spaść na dół i utknąć bez ruchu zablokowany w akcji po poprawnym wykonaniu pomieszczenia piasku”.
+
+**Spaść:** to zamierzone — po zaliczeniu zgniatacza klapa zrzuca do Komnat Pułapek (krok 226).
+
+**Utknąć:** błąd, odtworzony w Chromium. Warunek: utrata fokusu okna (alt-tab, zrzut ekranu, zablokowanie telefonu) w Komnatach Pułapek albo w cysternie.
+- Auto-pauza wstrzymywała śpiące piętro zamiast sceny próby, a „Wznów” budziło je w tle (`resume` na śpiącej scenie).
+- Po powrocie `PauseClock.skipSince` liczył czas pauzy drugi raz (znacznik był surowym czasem). Czas gry cofał się przed wejście i dash zrobiony w tle „trwał” w przyszłości: bohater bez sterowania, wciskany w ścianę.
+
+**Zmiana:**
+- Pauza, wznowienie i wyjście do menu działają na scenie, w którą się gra (`GameScene.playedScene`); piętro zostaje uśpione.
+- `PauseClock.mark` zwraca czas gry, więc pauza w trakcie próby nie jest wycinana dwa razy.
+- Przy powrocie zegar hitstopu jest zerowany (`HitstopClock.reset` także przerwę): cofnięty czas mógł wstrzymać rysowanie albo hitstopy.
+- Telefon: powrót z pionu do poziomu nie wznawia próby, jeśli w międzyczasie otwarto pauzę.
+
+**Zostaje:** w obu scenach prób nie ma pauzy z klawisza (Esc / P) ani przycisku na telefonie, tylko z utraty fokusu.
+
+**Testy i weryfikacja:** `tests/systems/pauseClock.test.ts`, `tests/systems/combatFeel.test.ts`; `npm run build`, `npm run smoke`; Chromium (`?trapvault=1&autopause=1` i `?flooded=1&autopause=1`: utrata fokusu w próbie, wznowienie, drabina, ruch; „M” z pauzy w próbie wraca do menu).

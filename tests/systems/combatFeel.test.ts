@@ -76,6 +76,13 @@ describe('zegar hitstopu', () => {
     clock.reset();
     expect(clock.shouldHold(20)).toBe(false);
   });
+
+  it('po resecie cofnięty czas gry nie blokuje hitstopu (krok 244)', () => {
+    const clock = new HitstopClock();
+    clock.request(HitstopKind.HeavyHit, 60_000, true);
+    clock.reset();
+    expect(clock.request(HitstopKind.HeavyHit, 1000, true)).toBe(ms[HitstopKind.HeavyHit]);
+  });
 });
 
 describe('rozpad i smuga', () => {
