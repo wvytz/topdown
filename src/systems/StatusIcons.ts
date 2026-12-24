@@ -3,6 +3,7 @@ import { EnemyAttackKind } from '@/core/combatTypes';
 import type { ItemId } from '@/core/lootTypes';
 import { StatusId } from '@/core/statusIconTypes';
 import { AFFIX_STATUS, ENEMY_TYPE_STATUS, ITEM_STATUS } from '@/config/statusIconConfig';
+import { itemLevel } from '@/systems/ItemLevels';
 
 /** Które ikony statusów pokazać (krok 238). Czysta logika; rysuje `effects/statusBadges.ts`. */
 
@@ -31,9 +32,12 @@ export function enemyStatusRow(definition: EnemyDefinition): EnemyStatusRow {
   return { traits, innate: unique(innate).filter((id) => !traits.includes(id)) };
 }
 
-/** Statusy z przedmiotów bohatera: po jednym na rodzaj, w kolejności zdobycia. */
-export function itemStatuses(items: readonly ItemId[]): StatusId[] {
-  return unique(items.map((id) => ITEM_STATUS[id]));
+/**
+ * Statusy z przedmiotów bohatera od poziomu `minLevel` (poziom = liczba kopii): po jednym na rodzaj,
+ * w kolejności zdobycia. Relikwia jest pojedyncza, więc ma poziom 1.
+ */
+export function itemStatuses(items: readonly ItemId[], minLevel = 1): StatusId[] {
+  return unique(items.filter((id) => itemLevel(items, id) >= minLevel).map((id) => ITEM_STATUS[id]));
 }
 
 /** To, co w tej chwili działa na bohatera. */

@@ -7797,3 +7797,14 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Studio:** grafiki wyeksportowane z gry do plików projektu (`ekran-glowny/sprite/`); publikuje je wątek od TOP DOWN Studio.
 
 **Testy i weryfikacja:** rozszerzone `tests/systems/{holidayFlyby,mainMenu}.test.ts`; `npm run build` i smoke zielone; Chromium: PC (panel przy zapisie z piętra 28, klik „Areny bossów”, film przelotu) i emulacja Pixel 7. Na prawdziwym telefonie nie sprawdzone.
+
+## Krok 239 (laboratorium, gałąź `lab`): przygaszone, większe ikony przedmiotów od +3 `#hud` `#przedmioty` `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel po kroku 238, ze zrzutem: „te itemy nad nami miałyby być tylko ledwie widoczne takie wytłumione nie rzucające się na pierwszy plan ale wiesz, że są; zrób większe miniaturki i pokazuj tylko od itemów +3”.
+
+**Zmiana:** ikony z przedmiotów nad bohaterem mają skalę 1,5, alfę 0,4 i pokazują się od poziomu +3 (`STATUS_ICON_VISUAL.hero.itemScale`, `itemAlpha`, `itemMinLevel`). Relikwie nie mają poziomów, więc nad postacią ich nie ma. Pulsujące efekty (trucizna, spowolnienie…), pasek HP i ikony elit bez zmian; „Moje przedmioty” pokazuje wszystko jak dotąd.
+
+**Czytanie prośby:** „miniaturki” to powiększone ikony statusów (nie rysunki przedmiotów). Wariant z rysunkami przedmiotów pokazany właścicielowi tylko na zrzucie.
+
+**Testy i weryfikacja:** nowy przypadek w `tests/systems/statusIcons.test.ts`; `npm run build`, `npm run smoke`; zrzuty z Chromium.
+
