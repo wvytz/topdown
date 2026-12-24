@@ -115,8 +115,9 @@ export class LightTrialView {
       rt.fill(V.dark.color, V.dark.alpha * darkness);
       const erase = (radius: number, wx: number, wy: number): void => {
         const half = Math.ceil(radius);
-        rt.erase(torchLightKey(this.scene, radius), Math.round(wx - this.origin.x + this.pad) - half, Math.round(wy - this.origin.y + this.pad) - half);
+        rt.batchDrawFrame(torchLightKey(this.scene, radius), undefined, Math.round(wx - this.origin.x + this.pad) - half, Math.round(wy - this.origin.y + this.pad) - half);
       };
+      rt.beginDraw();
       for (const hero of heroes) erase(V.light.hero, hero.x, hero.y);
       erase(V.light.altar, altarAt.x, altarAt.y);
       fuses.forEach((fuse, i) => {
@@ -124,6 +125,7 @@ export class LightTrialView {
         const at = this.torchWorld(i);
         erase(this.torchRadius(fuse), at.x, at.y - 10);
       });
+      rt.endDraw(true);
     }
 
     // Pochodnie: płomień (barwa właściciela) albo tlący się wskaźnik zgaszonej.

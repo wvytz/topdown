@@ -93,15 +93,19 @@ export class LightingOverlay {
     rt.setPosition(ox, oy);
     rt.clear();
     rt.fill(this.ambientColor, this.profile.maxDarkness);
-    for (const player of players) {
-      rt.erase(this.playerKey, Math.round(player.x) - ox - this.playerHalf, Math.round(player.y) - oy - this.playerHalf);
-    }
     this.renderDread(players, dynamic, ox, oy);
+    // Krok 233: wszystkie światła jednym wycięciem. Każde osobne `erase` to osobny bufor i przejście karty graficznej
+    // (kilkanaście–kilkadziesiąt na klatkę) — na telefonie właśnie to przycinało. Obraz wychodzi ten sam.
+    rt.beginDraw();
+    for (const player of players) {
+      rt.batchDrawFrame(this.playerKey, undefined, Math.round(player.x) - ox - this.playerHalf, Math.round(player.y) - oy - this.playerHalf);
+    }
     const area = { x: ox, y: oy, width: this.halfW * 2, height: this.halfH * 2 };
     for (const light of this.torchesLightUp ? [...lights, ...flares, ...dynamic] : [...flares, ...dynamic]) {
       if (!lightTouchesView(light, light.radius, area)) continue;
-      this.eraseLight(rt, light, ox, oy);
+      this.stampLight(rt, light, ox, oy);
     }
+    rt.endDraw(true);
   }
 
   /** Obszar warstwy mroku w świecie (kadr z zapasem) — światła dynamiczne wybierane są tylko w nim. */
@@ -112,9 +116,10 @@ export class LightingOverlay {
     return { x, y, width: this.halfW * 2, height: this.halfH * 2 };
   }
 
-  private eraseLight(rt: Phaser.GameObjects.RenderTexture, light: PointLight, ox: number, oy: number): void {
+  /** Stempel światła w otwartym rysowaniu warstwy (między `beginDraw` a `endDraw(true)`). */
+  private stampLight(rt: Phaser.GameObjects.RenderTexture, light: PointLight, ox: number, oy: number): void {
     const half = Math.ceil(light.radius);
-    rt.erase(torchLightKey(this.scene, light.radius), Math.round(light.x) - ox - half, Math.round(light.y) - oy - half);
+    rt.batchDrawFrame(torchLightKey(this.scene, light.radius), undefined, Math.round(light.x) - ox - half, Math.round(light.y) - oy - half);
   }
 
   /**
@@ -134,10 +139,12 @@ export class LightingOverlay {
     layer.rt.setPosition(ox, oy);
     layer.rt.clear();
     layer.rt.fill(this.ambientColor, layer.darkness * this.dread);
+    layer.rt.beginDraw();
     for (const player of players) {
-      layer.rt.erase(layer.key, Math.round(player.x) - ox - layer.half, Math.round(player.y) - oy - layer.half);
+      layer.rt.batchDrawFrame(layer.key, undefined, Math.round(player.x) - ox - layer.half, Math.round(player.y) - oy - layer.half);
     }
-    for (const light of dynamic) this.eraseLight(layer.rt, light, ox, oy);
+    for (const light of dynamic) this.stampLight(layer.rt, light, ox, oy);
+    layer.rt.endDraw(true);
   }
 }
 

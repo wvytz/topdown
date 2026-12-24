@@ -85,7 +85,11 @@ export class FirePatchRenderer {
     this.crust.clear();
     this.charLayer.clear();
     this.bodyLayer.clear();
-    if (field.patches.length === 0) {
+    // Krok 233: bez plam nie rysujemy dwóch pustych warstw na cały kadr (sam czas karty graficznej).
+    const burning = field.patches.length > 0;
+    this.charLayer.setVisible(burning);
+    this.bodyLayer.setVisible(burning);
+    if (!burning) {
       this.fire.syncPatches([], 0);
       return;
     }

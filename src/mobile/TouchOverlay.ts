@@ -1,5 +1,6 @@
 import { TOUCH_ARCADE_STYLE, TOUCH_ICON_SHEET, type ArcadeToneId, type TouchIconId } from '@/config/touchConfig';
 import { ballSprite, baseSprite, buttonSprite, PROGRESS_STEPS } from '@/mobile/arcadeSprites';
+import { samePaint, type PaintOp } from '@/systems/paintOps';
 import type { ScreenButton, ScreenSize } from '@/systems/touchLayout';
 
 /** Gałka do narysowania: środek, pozycja gałki pod kciukiem i promień (px CSS). */
@@ -41,8 +42,10 @@ export class TouchOverlay {
   private readonly ctx: CanvasRenderingContext2D;
   private size: ScreenSize = { width: 0, height: 0 };
   private dpr = 1;
-  private empty = true;
   private scale = 1;
+  /** Krok 233: co leży na płótnie i co ma leżeć — przerysowujemy tylko różnicę między klatkami. */
+  private painted: PaintOp<CanvasImageSource>[] = [];
+  private next: PaintOp<CanvasImageSource>[] = [];
   /** Arkusz ikon (krok 228); do czasu wczytania guziki są bez ikon. */
   private readonly icons = new Image();
   /** Próbnik bezpiecznego obszaru (wcięcie, pasek „home” na iPhonie) — padding z `env(safe-area-inset-*)`. */
@@ -89,27 +92,38 @@ export class TouchOverlay {
     this.dpr = dpr;
     this.canvas.width = Math.round(width * dpr);
     this.canvas.height = Math.round(height * dpr);
-    this.empty = false;
+    // Zmiana rozmiaru czyści płótno.
+    this.painted = [];
   }
 
   draw(frame: OverlayFrame | null): void {
-    const { ctx } = this;
-    if (!frame) {
-      if (this.empty) return;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      this.empty = true;
-      return;
+    this.next = [];
+    if (frame) {
+      this.scale = frame.scale ?? 1;
+      if (frame.restHint) this.drawStick(frame.restHint, 0.35);
+      for (const button of frame.buttons) this.drawButton(button);
+      for (const stick of frame.sticks) this.drawStick(stick, 1);
     }
-    this.empty = false;
-    this.scale = frame.scale ?? 1;
-    // Guziki liczone w pikselach urządzenia: piksele czaszy i ikony są równe i ostre.
+    this.present();
+  }
+
+  /**
+   * Płótno na cały ekran telefonu to kilka milionów pikseli — czyszczone i rysowane co klatkę przycinało grę (krok 233).
+   * Teraz bez zmian nie dzieje się nic, a po zmianie czyścimy tylko miejsca zajęte poprzednio.
+   */
+  private present(): void {
+    const { ctx } = this;
+    if (samePaint(this.painted, this.next)) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    for (const op of this.painted) ctx.clearRect(op.x, op.y, op.width, op.height);
     ctx.imageSmoothingEnabled = false;
-    if (frame.restHint) this.drawStick(frame.restHint, 0.35);
-    for (const button of frame.buttons) this.drawButton(button);
-    for (const stick of frame.sticks) this.drawStick(stick, 1);
+    for (const op of this.next) {
+      ctx.globalAlpha = op.alpha;
+      if (op.source) ctx.drawImage(op.image, op.source.x, op.source.y, op.source.width, op.source.height, op.x, op.y, op.width, op.height);
+      else ctx.drawImage(op.image, op.x, op.y, op.width, op.height);
+    }
+    ctx.globalAlpha = 1;
+    this.painted = this.next;
   }
 
   /** Bok jednego piksela guzika w pikselach urządzenia. */
@@ -118,9 +132,9 @@ export class TouchOverlay {
   }
 
   /** Płótno z guzikiem powiększone tak, żeby środek trafił w (x, y) podane w px CSS. */
-  private stamp(sprite: HTMLCanvasElement, x: number, y: number, unit: number): void {
+  private stamp(sprite: HTMLCanvasElement, x: number, y: number, unit: number, alpha = 1): void {
     const side = sprite.width * unit;
-    this.ctx.drawImage(sprite, Math.round(x * this.dpr - side / 2), Math.round(y * this.dpr - side / 2), side, side);
+    this.next.push({ image: sprite, source: null, x: Math.round(x * this.dpr - side / 2), y: Math.round(y * this.dpr - side / 2), width: side, height: side, alpha });
   }
 
   /** Promień w pikselach guzika dla promienia w px CSS. */
@@ -129,7 +143,6 @@ export class TouchOverlay {
   }
 
   private drawButton(button: OverlayButton): void {
-    const { ctx } = this;
     const unit = this.unit();
     const radius = this.artRadius(button.radius, unit);
     const charging = button.progress !== undefined && button.progress < 1;
@@ -147,18 +160,21 @@ export class TouchOverlay {
     const { cell, order } = TOUCH_ICON_SHEET;
     const side = cell * unit;
     const drop = pressed ? unit : 0;
-    ctx.globalAlpha = charging ? TOUCH_ARCADE_STYLE.chargingIconAlpha : 1;
-    ctx.drawImage(this.icons, order.indexOf(button.icon) * cell, 0, cell, cell, Math.round(button.x * this.dpr - side / 2), Math.round(button.y * this.dpr - side / 2) + drop, side, side);
-    ctx.globalAlpha = 1;
+    this.next.push({
+      image: this.icons,
+      source: { x: order.indexOf(button.icon) * cell, y: 0, width: cell, height: cell },
+      x: Math.round(button.x * this.dpr - side / 2),
+      y: Math.round(button.y * this.dpr - side / 2) + drop,
+      width: side,
+      height: side,
+      alpha: charging ? TOUCH_ARCADE_STYLE.chargingIconAlpha : 1,
+    });
   }
 
   /** Joystick: gniazdo i czerwona kulka pod kciukiem; `alpha` < 1 — blada podpowiedź. */
   private drawStick(stick: OverlayStick, alpha: number): void {
-    const { ctx } = this;
     const unit = this.unit();
-    ctx.globalAlpha = alpha;
-    this.stamp(baseSprite(this.artRadius(stick.radius, unit)), stick.originX, stick.originY, unit);
-    this.stamp(ballSprite(this.artRadius(stick.radius * 0.42, unit)), stick.knobX, stick.knobY, unit);
-    ctx.globalAlpha = 1;
+    this.stamp(baseSprite(this.artRadius(stick.radius, unit)), stick.originX, stick.originY, unit, alpha);
+    this.stamp(ballSprite(this.artRadius(stick.radius * 0.42, unit)), stick.knobX, stick.knobY, unit, alpha);
   }
 }
