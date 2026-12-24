@@ -544,7 +544,7 @@ function roomOfTile(floor: DungeonFloor, tile: TilePoint): Room | null {
  * Układa Komnaty Pułapek na piętrze z generatora: start = miejsce startu piętra (sala bez pułapek), drabina = środek
  * bloku schodów w arenie (najdalej od startu). Każda inna sala dostaje 2–3 pułapki (więcej bliżej drabiny); droga
  * bohatera przez salę zostaje z trwałego kamienia, a przy pełnym wysunięciu wszystkich ścian zawsze da się dojść do
- * drabiny i do każdej skrzyni.
+ * drabiny i do każdej skrzyni. Sala z drabiną (arena) zostaje bez pułapek — to gabinet złola (krok 235).
  */
 export function planTrapVault(source: DungeonFloor, tilePx: number, config: TrapVaultConfig, floorNumber: number, rng: Rng): TrapVaultPlan {
   const floor = withoutStairs(source);
@@ -563,10 +563,13 @@ export function planTrapVault(source: DungeonFloor, tilePx: number, config: Trap
   const ordered = floor.rooms.filter((r) => r.kind !== RoomKind.Start).sort((a, b) => firstIndex(a) - firstIndex(b));
   for (const room of ordered) {
     const fraction = route.length > 0 ? firstIndex(room) / route.length : 0.5;
-    const roomHasExit = inRoom(room, exitTile.x, exitTile.y);
+    // Sala z drabiną to gabinet złola (krok 235, `systems/FinalRoom.ts`): bez pułapek i przeszkód.
+    if (inRoom(room, exitTile.x, exitTile.y)) {
+      rooms.push({ roomId: room.id, hazards: [] });
+      continue;
+    }
     let count = rng.int(config.rooms.hazardsPerRoom.min, config.rooms.hazardsPerRoom.max);
     if (fraction >= config.rooms.denseFromFraction) count++;
-    if (roomHasExit) count = Math.min(count, 2);
     const hazards: VaultHazard[] = [];
     // Kolejność losowana z wag; gdy pułapka nie mieści się w sali, próbujemy następnej, aż będzie ich tyle, ile trzeba.
     const picks = pickHazards(Object.keys(config.rooms.weights).length, config.rooms.weights, rng);
@@ -665,6 +668,7 @@ function placeObstacles(ctx: PlanContext, caches: readonly GoldCache[], pistonTi
   const free = (x: number, y: number): boolean => isFloor(floor, x, y);
 
   for (const room of floor.rooms) {
+    if (inRoom(room, ctx.exitTile.x, ctx.exitTile.y)) continue;
     const area = room.width * room.height;
     const pillars = Math.min(cfg.maxPerRoom, Math.floor(area / cfg.tilesPerPillar));
     let placed = 0;

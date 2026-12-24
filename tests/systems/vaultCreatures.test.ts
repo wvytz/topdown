@@ -6,7 +6,7 @@ import { createRng, deriveSeed } from '@/core/random';
 import { DungeonGenerator } from '@/dungeon/DungeonGenerator';
 import { planTrapVault, reachable, solidAt } from '@/systems/TrapVault';
 import type { TrapVaultPlan } from '@/systems/TrapVault';
-import { CreatureKind, CreaturePhase, newBrain, stepCreature, strikeHead } from '@/systems/VaultCreatures';
+import { CreatureKind, CreaturePhase, hurtCreature, newBrain, stepCreature, strikeHead } from '@/systems/VaultCreatures';
 
 function planFor(seed: number, floorNumber = 2): TrapVaultPlan {
   const floor = new DungeonGenerator(getDungeonConfigForFloor(C.generatorFloor)).generate(deriveSeed(seed, floorNumber));
@@ -69,7 +69,7 @@ describe('automat mobków', () => {
   const spawn = { id: 0, kind: CreatureKind.Scorpion, roomId: 0, x: 100, y: 100 };
 
   it('skorpion: zapowiedź → skok → odpoczynek, rani tylko w skoku', () => {
-    const brain = newBrain(spawn, 0);
+    const brain = newBrain(spawn, 0, C.creatures);
     const cfg = C.creatures.kinds.scorpion;
     const target = { x: 100 + 80, y: 100 };
     let t = 0;
@@ -92,7 +92,7 @@ describe('automat mobków', () => {
   });
 
   it('skorpion po chybionym skoku w mur zostaje ogłuszony', () => {
-    const brain = newBrain(spawn, 0);
+    const brain = newBrain(spawn, 0, C.creatures);
     const wallAt = (x: number): boolean => x > 150;
     const events: string[] = [];
     for (let t = 0; t < 3000; t += 16) {
@@ -104,7 +104,7 @@ describe('automat mobków', () => {
   });
 
   it('strażnik zamierza się z łukiem przed sobą i nie wychodzi z murów', () => {
-    const brain = newBrain({ ...spawn, kind: CreatureKind.Sentinel }, 0);
+    const brain = newBrain({ ...spawn, kind: CreatureKind.Sentinel }, 0, C.creatures);
     const cfg = C.creatures.kinds.sentinel;
     const target = { x: 100 + 25, y: 100 };
     let struck = false;
@@ -120,11 +120,47 @@ describe('automat mobków', () => {
   });
 
   it('bez bohatera tylko błądzi blisko gniazda', () => {
-    const brain = newBrain(spawn, 0);
+    const brain = newBrain(spawn, 0, C.creatures);
     for (let t = 0; t < 60000; t += 16) {
       stepCreature(brain, C.creatures, t, 16, null, open, rng);
       expect(brain.phase).toBe(CreaturePhase.Idle);
     }
     expect(Math.hypot(brain.x - spawn.x, brain.y - spawn.y)).toBeLessThan(120);
+  });
+});
+
+describe('trafienia (krok 235)', () => {
+  const rng = createRng(9);
+  const spawn = { id: 0, kind: CreatureKind.Scorpion, roomId: 0, x: 100, y: 100 };
+  const push = { x: 120, y: 0 };
+
+  it('skorpion pada po dwóch ciosach miecza i nie da się go zranić drugi raz po śmierci', () => {
+    const brain = newBrain(spawn, 0, C.creatures);
+    expect(hurtCreature(brain, C.creatures, 20, push, 10, open)).toEqual({ dealt: 20, died: false });
+    expect(hurtCreature(brain, C.creatures, 20, push, 20, open)).toEqual({ dealt: 10, died: true });
+    expect(hurtCreature(brain, C.creatures, 20, push, 30, open)).toEqual({ dealt: 0, died: false });
+    expect(stepCreature(brain, C.creatures, 40, 16, { x: 110, y: 100 }, open, rng)).toEqual([]);
+  });
+
+  it('trafienie przerywa zapowiedź skorpiona i cofa go, ale nie wciska w mur', () => {
+    const brain = newBrain(spawn, 0, C.creatures);
+    stepCreature(brain, C.creatures, 0, 16, { x: 160, y: 100 }, open, rng);
+    expect(brain.phase).toBe(CreaturePhase.Telegraph);
+    hurtCreature(brain, C.creatures, 5, push, 50, open);
+    expect(brain.phase).toBe(CreaturePhase.Hurt);
+    expect(brain.x).toBeGreaterThan(spawn.x);
+    stepCreature(brain, C.creatures, 50 + C.creatures.kinds.scorpion.staggerMs, 16, null, open, rng);
+    expect(brain.phase).toBe(CreaturePhase.Idle);
+    const walled = newBrain(spawn, 0, C.creatures);
+    hurtCreature(walled, C.creatures, 5, push, 0, (x) => x > 110);
+    expect(walled.x).toBe(spawn.x);
+  });
+
+  it('strażnika cios nie przerywa', () => {
+    const brain = newBrain({ ...spawn, kind: CreatureKind.Sentinel }, 0, C.creatures);
+    stepCreature(brain, C.creatures, 0, 16, { x: 125, y: 100 }, open, rng);
+    expect(brain.phase).toBe(CreaturePhase.Telegraph);
+    hurtCreature(brain, C.creatures, 20, push, 50, open);
+    expect(brain.phase).toBe(CreaturePhase.Telegraph);
   });
 });

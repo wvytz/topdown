@@ -826,6 +826,131 @@ for _f in range(2):
     UW[f'frog_{_f}'] = (23, 17, _fn)
 
 
+# ----------------- biuro klozetowej za regipsem (krok 235) -----------------
+
+
+@frame(UW, 'stalls_side', 48, 102)
+def uw_stalls_side(img):
+    """Rząd trzech kabin pod bocznym murem (przy lewym; przy prawym — odbicie): przegrody, sedesy bokiem, drzwi."""
+    rng = random.Random(285)
+    for i in range(3):
+        y = 4 + i * 32
+        # Sedes widziany z boku: rezerwuar przy murze, muszla ku drzwiom.
+        rect(img, 4, y + 7, 9, 18, PORC[2]); rect(img, 4, y + 7, 9, 3, PORC[3]); rect(img, 6, y + 8, 4, 1, IRON[2])
+        ell(img, 22, y + 17, 9, 7, lambda nx, ny: PORC[3] if ny < 0 else PORC[1])
+        ell(img, 23, y + 17, 6, 4, lambda nx, ny: WATERBLUE[0] if ny < -.2 else WATERBLUE[1])
+        rect(img, 13, y + 13, 3, 9, PORC[2])
+        if i == 1:
+            ell(img, 30, y + 8, 3, 3, PAPER[3]); img.put(30, y + 8, IRON[1])
+    # Drzwi: zamknięte „zajęte”, uchylone i urwane na posadzce.
+    for i, x in ((0, 36), (2, 36)):
+        y = 4 + i * 32
+        rect(img, x, y + 3, 5, 28, DOOR[2]); rect(img, x, y + 3, 2, 28, DOOR[3]); rect(img, x + 4, y + 3, 1, 28, DOOR[1])
+        rect(img, x + 1, y + 16, 3, 3, RED[2] if i == 0 else BRASS[2])
+    poly(img, [(36, 36), (47, 44), (45, 48), (34, 40)], lambda x, y: DOOR[2] if y < 43 else DOOR[1])
+    # Przegrody (z góry: jasna krawędź i lico).
+    for k in range(4):
+        y = k * 32
+        rect(img, 2, y, 39, 3, IRON[3])
+        rect(img, 2, y + 3, 39, 5, DOOR[1]); rect(img, 2, y + 3, 39, 1, DOOR[3])
+        rect(img, 38, y + 7, 3, 3, IRON[1])
+    patch(img, 8, 32, 7, 5, MOSS, rng, .65)
+    patch(img, 10, 92, 6, 4, RUST, rng, .55)
+    outline(img, OUT)
+    return img
+
+
+@frame(UW, 'tip_table', 34, 42)
+def uw_tip_table(img):
+    """Stolik klozetowej przy wejściu do biura: talerzyk z drobnymi, wieża papieru i kartka „2 zł”."""
+    rng = random.Random(281)
+    box3(img, 2, 22, 30, 7, WOOD, 4)
+    for x in (4, 27):
+        rect(img, x, 29, 3, 11, WOOD[1]); rect(img, x, 29, 1, 11, WOOD[2])
+    # Cerata w kratkę.
+    for x in range(3, 31):
+        for y in range(22, 26):
+            if (x // 3 + y // 2) % 2 == 0:
+                img.put(x, y, RED[2])
+    # Talerzyk z monetami.
+    ell(img, 10, 23, 7, 3, lambda nx, ny: PORC[3] if ny < 0 else PORC[1])
+    for cx, cy, c in ((8, 22, BRASS[2]), (11, 23, BRASS[3]), (13, 22, IRON[3]), (10, 21, BRASS[2])):
+        ell(img, cx, cy, 1.6, 1.2, c)
+    # Trzy rolki jedna na drugiej.
+    for k, y in enumerate((20, 14, 8)):
+        rect(img, 21, y - 2, 9, 6, PAPER[2 if k % 2 else 3])
+        ell(img, 25.5, y - 2, 4.5, 1.8, PAPER[3]); ell(img, 25.5, y - 2, 1.6, .8, IRON[1])
+    # Kartka z ceną „2 ZŁ” (pismo 3×5).
+    rect(img, 2, 7, 15, 9, PAPER[3]); rect(img, 2, 7, 15, 1, YELLOW[1])
+    for ox, glyph in ((4, ('111', '001', '111', '100', '111')), (8, ('000', '000', '111', '010', '111')), (12, ('010', '011', '110', '010', '011'))):
+        for gy, bits in enumerate(glyph):
+            for gx, bit in enumerate(bits):
+                if bit == '1':
+                    img.put(ox + gx, 9 + gy, IRON[0])
+    rect(img, 9, 17, 2, 5, WOOD[2])
+    speckle(img, WOOD[3], 4, rng, only={WOOD[2]})
+    outline(img, OUT)
+    shadow(img, 17, 39, 16, 3)
+    return img
+
+
+@frame(UW, 'tea_table', 34, 40)
+def uw_tea_table(img):
+    """Szafka z czajnikiem, herbatą w szklance z koszyczkiem i tranzystorowym radiem."""
+    box3(img, 3, 20, 28, 18, WOOD, 4)
+    rect(img, 16, 24, 1, 14, WOOD[0])
+    for x in (13, 19):
+        rect(img, x, 29, 2, 3, BRASS[2])
+    # Czajnik.
+    ball(img, 10, 14, 6, 6, RED, .05)
+    rect(img, 6, 19, 9, 2, IRON[1])
+    rect(img, 8, 6, 5, 2, IRON[2]); line(img, 6, 12, 2, 9, RED[1], 2)
+    # Szklanka w metalowym koszyczku.
+    rect(img, 17, 13, 6, 8, ok(.60, .100, 50)); rect(img, 17, 12, 6, 1, PORC[3])
+    rect(img, 17, 17, 6, 4, IRON[3]); rect(img, 23, 14, 2, 4, IRON[2])
+    img.put(19, 9, PAPER[2]); img.put(20, 8, PAPER[2]); img.put(19, 7, PAPER[1])
+    # Radio z anteną.
+    box3(img, 24, 12, 9, 9, IRON, 2)
+    ell(img, 27, 17, 2.2, 2.2, IRON[0]); rect(img, 30, 15, 2, 4, YELLOW[2])
+    line(img, 31, 12, 33, 3, IRON[3])
+    outline(img, OUT)
+    shadow(img, 17, 37, 16, 3)
+    return img
+
+
+@frame(UW, 'tp_shelf', 32, 48)
+def uw_tp_shelf(img):
+    """Regał z zapasem papieru toaletowego i butlami płynu."""
+    for x in (2, 28):
+        rect(img, x, 2, 2, 42, IRON[2]); rect(img, x, 2, 1, 42, IRON[3])
+    for y in (14, 28, 42):
+        rect(img, 2, y, 28, 2, IRON[1]); rect(img, 2, y, 28, 1, IRON[3])
+    for y in (10, 24):
+        for x in (8, 16, 24):
+            rect(img, x - 4, y - 2, 8, 6, PAPER[2])
+            ell(img, x, y - 2, 4, 1.6, PAPER[3]); ell(img, x, y - 2, 1.4, .7, IRON[1])
+    for x, c in ((5, WATERBLUE), (13, YELLOW), (21, PINK)):
+        rect(img, x, 33, 7, 9, c[1]); rect(img, x, 33, 2, 9, c[2])
+        rect(img, x + 2, 30, 3, 3, PORC[2])
+        rect(img, x + 1, 36, 5, 3, PAPER[3])
+    outline(img, OUT)
+    shadow(img, 16, 45, 15, 3)
+    return img
+
+
+@frame(UW, 'knitting', 28, 18)
+def uw_knitting(img):
+    """Koszyk z włóczką i drutami — robótka klozetowej."""
+    ball(img, 9, 7, 5, 5, PINK, .05)
+    ball(img, 18, 8, 5, 4.5, PURPLE, .05)
+    line(img, 6, 6, 12, 9, PINK[1]); line(img, 15, 7, 21, 9, PURPLE[1])
+    line(img, 13, 2, 22, 12, IRON[3]); line(img, 22, 1, 12, 12, IRON[3])
+    poly(img, [(2, 9), (26, 9), (22, 16), (6, 16)], lambda x, y: WOOD[2] if (x + y) % 4 < 2 else WOOD[1])
+    rect(img, 2, 9, 25, 2, WOOD[3])
+    outline(img, OUT)
+    return img
+
+
 # ================= Komnaty Pułapek =================
 
 @frame(TV, 'serpent', 112, 72)
@@ -1482,6 +1607,216 @@ def tv_stub(img):
 
 
 # ================= atlasy =================
+
+# ----------------- gabinet złola przy drabinie (krok 235) -----------------
+
+
+@frame(TV, 'oak_desk', 104, 72)
+def tv_oak_desk(img):
+    """Wielkie dębowe biurko: fotel z czerwonej skóry, lampa bankierska, globus, mapa, czaszka i księga."""
+    rng = random.Random(291)
+    # Fotel za biurkiem.
+    poly(img, [(38, 6), (44, 1), (60, 1), (66, 6), (66, 38), (38, 38)], lambda x, y: CRIMSON[2] if x < 46 else CRIMSON[1] if x < 60 else CRIMSON[0])
+    for y in (10, 18, 26):
+        for x in (44, 52, 60):
+            img.put(x, y, GOLD[2])
+    rect(img, 38, 4, 2, 34, WOOD[0]); rect(img, 64, 4, 2, 34, WOOD[0])
+    for x in (37, 65):
+        ball(img, x, 4, 2.5, 2.5, BRASS)
+    # Blat i korpus z rzeźbionymi drzwiczkami.
+    box3(img, 4, 34, 96, 32, WOOD, 10)
+    rect(img, 2, 34, 100, 9, WOOD[2]); rect(img, 2, 34, 100, 2, WOOD[3]); rect(img, 2, 42, 100, 2, WOOD[0])
+    for x in (8, 36, 68):
+        w = 28 if x == 36 else 24
+        rect(img, x, 47, w, 16, WOOD[1]); rect(img, x + 2, 49, w - 4, 12, WOOD[2])
+        poly(img, [(x + w // 2, 50), (x + w // 2 + 6, 55), (x + w // 2, 60), (x + w // 2 - 6, 55)], WOOD[1])
+        img.put(x + w // 2, 55, BRASS[3])
+    for x in (6, 34, 66, 96):
+        rect(img, x, 45, 2, 20, WOOD[0])
+    rect(img, 4, 65, 96, 2, WOOD[0])
+    # Zielona lampa bankierska.
+    rect(img, 13, 22, 2, 14, BRASS[2]); ell(img, 14, 37, 6, 2, BRASS[1])
+    poly(img, [(6, 18), (22, 18), (24, 25), (4, 25)], lambda x, y: JADE[3] if y < 20 else JADE[2])
+    rect(img, 6, 25, 17, 2, BULB[2])
+    # Mapa, kałamarz i pióro.
+    poly(img, [(30, 36), (58, 34), (60, 41), (31, 43)], PAPER[1])
+    line(img, 34, 40, 41, 37, CRIMSON[2]); line(img, 41, 37, 48, 40, CRIMSON[2]); line(img, 48, 40, 54, 36, CRIMSON[2])
+    for x, y in ((52, 35), (53, 36), (54, 35), (53, 37)):
+        img.put(x, y, IRON[0])
+    rect(img, 62, 34, 5, 5, IRON[0]); line(img, 65, 34, 71, 24, IVORY[3], 1)
+    # Czaszka na księdze.
+    rect(img, 70, 37, 14, 4, CRIMSON[1]); rect(img, 70, 37, 14, 1, GOLD[2])
+    ball(img, 77, 32, 5, 5, BONE, .1)
+    rect(img, 75, 36, 5, 2, BONE[1]); rect(img, 74, 32, 2, 2, IRON[0]); rect(img, 78, 32, 2, 2, IRON[0])
+    # Globus.
+    ball(img, 91, 27, 8, 8, LAPIS, .05)
+    for cx, cy, rx, ry in ((88, 24, 3, 2), (93, 29, 2.5, 3), (94, 22, 1.5, 1.5)):
+        ell(img, cx, cy, rx, ry, SAND[2])
+    line(img, 83, 33, 99, 21, BRASS[2]); rect(img, 90, 35, 3, 3, BRASS[1]); rect(img, 87, 38, 9, 2, BRASS[2])
+    speckle(img, WOOD[3], 24, rng, only={WOOD[2]})
+    outline(img, OUT)
+    shadow(img, 52, 68, 51, 5)
+    return img
+
+
+def pedestal(img, relic):
+    """Kamienny piedestał z aksamitem i artefaktem przeszłości pod spodem tabliczka."""
+    rect(img, 6, 46, 20, 6, BASALT[2]); rect(img, 6, 46, 20, 1, BASALT[3])
+    rect(img, 9, 30, 14, 16, LIME[2]); rect(img, 9, 30, 3, 16, LIME[3]); rect(img, 19, 30, 4, 16, LIME[1])
+    rect(img, 6, 25, 20, 6, LIME[3]); rect(img, 6, 30, 20, 1, LIME[1])
+    rect(img, 8, 23, 16, 3, CRIMSON[2])
+    rect(img, 12, 36, 8, 5, BRASS[2]); rect(img, 13, 38, 6, 1, BRASS[0])
+    relic(img)
+    outline(img, OUT)
+    shadow(img, 16, 51, 15, 3)
+    return img
+
+
+def relic_idol(img):
+    ball(img, 16, 9, 5, 5, GOLD, .1)
+    rect(img, 10, 13, 12, 10, GOLD[2]); rect(img, 10, 13, 3, 10, GOLD[3]); rect(img, 19, 13, 3, 10, GOLD[1])
+    rect(img, 7, 15, 3, 3, GOLD[1]); rect(img, 22, 15, 3, 3, GOLD[1])
+    for x in (14, 18):
+        img.put(x, 9, IRON[0])
+    rect(img, 14, 12, 5, 1, GOLD[0]); img.put(16, 17, CRIMSON[3]); rect(img, 12, 2, 9, 3, GOLD[2])
+
+
+def relic_skull(img):
+    ball(img, 16, 12, 8, 8, GLOW, -.1)
+    rect(img, 12, 18, 9, 5, GLOW[1])
+    for x in (13, 18):
+        ell(img, x, 13, 2, 2.2, IRON[0])
+    img.put(16, 16, IRON[1])
+    for x in (13, 15, 17, 19):
+        img.put(x, 21, IRON[1])
+    rect(img, 11, 7, 3, 3, IVORY[3])
+
+
+def relic_mask(img):
+    poly(img, [(8, 3), (24, 3), (25, 12), (20, 21), (12, 21), (7, 12)], lambda x, y: JADE[3] if x < 12 else JADE[2] if x < 20 else JADE[1])
+    for x in (4, 25):
+        rect(img, x, 5, 3, 10, GOLD[2])
+    rect(img, 8, 2, 17, 3, GOLD[2]); rect(img, 8, 2, 17, 1, GOLD[3])
+    for x in (10, 18):
+        rect(img, x, 9, 5, 2, IVORY[3]); img.put(x + 2, 9, IRON[0]); img.put(x + 2, 10, IRON[0])
+    rect(img, 15, 11, 3, 4, JADE[0]); rect(img, 12, 17, 9, 2, CRIMSON[2])
+
+
+def relic_vase(img):
+    ell(img, 16, 15, 8, 8, lambda nx, ny: lit(TERRA, nx, ny, .05))
+    rect(img, 13, 3, 7, 5, TERRA[2]); rect(img, 11, 2, 11, 2, TERRA[3])
+    curve_l = curve([(11, 5), (5, 9), (9, 14)], 12)
+    for x, y in curve_l:
+        img.put(int(x), int(y), TERRA[1]); img.put(int(32 - x), int(y), TERRA[1])
+    rect(img, 9, 13, 15, 2, BASALT[0])
+    for x in range(10, 23, 3):
+        img.put(x, 17, BASALT[0]); img.put(x + 1, 18, BASALT[0])
+    line(img, 18, 8, 21, 16, BASALT[1])
+
+
+def relic_tablet(img):
+    poly(img, [(7, 6), (12, 1), (21, 1), (25, 6), (25, 23), (7, 23)], lambda x, y: SAND[3] if x < 11 else SAND[2] if x < 21 else SAND[1])
+    rng = random.Random(292)
+    for y in (6, 10, 14, 18):
+        for x in range(10, 23, 3):
+            img.put(x, y, SAND[0]); img.put(x + rng.randrange(2), y + 1, SAND[0])
+    line(img, 20, 2, 16, 12, BASALT[1])
+
+
+for _n, _r in (('idol', relic_idol), ('skull', relic_skull), ('mask', relic_mask), ('vase', relic_vase), ('tablet', relic_tablet)):
+    def _ped(img, r=_r):
+        return pedestal(img, r)
+    TV[f'relic_{_n}'] = (32, 56, _ped)
+
+
+@frame(TV, 'armor', 32, 60)
+def tv_armor(img):
+    """Zbroja na postumencie z halabardą — sztuczny strażnik, który tylko stoi."""
+    rect(img, 4, 52, 22, 5, WOOD[1]); rect(img, 4, 52, 22, 1, WOOD[3])
+    # Halabarda.
+    rect(img, 27, 4, 2, 50, WOOD[2])
+    poly(img, [(26, 6), (31, 9), (31, 17), (26, 15)], IRON[3])
+    poly(img, [(28, 0), (30, 7), (26, 7)], IRON[3])
+    # Nogi, tułów, naramienniki, hełm z pióropuszem.
+    for x in (9, 17):
+        rect(img, x, 38, 5, 15, IRON[2]); rect(img, x, 38, 2, 15, IRON[3]); rect(img, x, 45, 5, 2, IRON[1])
+    poly(img, [(7, 20), (24, 20), (22, 38), (9, 38)], lambda x, y: IRON[3] if x < 12 else IRON[2] if x < 19 else IRON[1])
+    rect(img, 9, 34, 13, 3, BRASS[2]); line(img, 15, 22, 15, 33, IRON[0])
+    ball(img, 7, 22, 4.5, 4, IRON, .1); ball(img, 24, 22, 4.5, 4, IRON, -.05)
+    rect(img, 4, 26, 3, 12, IRON[2]); rect(img, 24, 26, 4, 10, IRON[2])
+    ball(img, 15.5, 12, 6.5, 7.5, IRON, .1)
+    rect(img, 11, 12, 10, 2, IRON[0]); rect(img, 15, 14, 1, 5, IRON[0])
+    poly(img, [(14, 4), (21, 1), (23, 7), (18, 6)], CRIMSON[2])
+    ell(img, 15, 29, 2.4, 2.4, GOLD[2])
+    outline(img, OUT)
+    shadow(img, 16, 56, 15, 3)
+    return img
+
+
+@frame(TV, 'bookcase', 62, 60)
+def tv_bookcase(img):
+    """Regał pełen ksiąg, zwojów i jednego zakurzonego czerepu."""
+    rng = random.Random(293)
+    rect(img, 2, 2, 58, 54, WOOD[0])
+    rect(img, 2, 2, 58, 4, WOOD[2]); rect(img, 2, 2, 58, 1, WOOD[3])
+    for x in (2, 56):
+        rect(img, x, 2, 4, 54, WOOD[1]); rect(img, x, 2, 1, 54, WOOD[2])
+    for shelf in (21, 38, 54):
+        x = 7
+        while x < 55:
+            w, h = rng.randrange(3, 6), rng.randrange(9, 14)
+            if x + w > 55:
+                break
+            ramp = rng.choice((CRIMSON, LAPIS, JADE, WOOD, TERRA))
+            rect(img, x, shelf - h, w, h, ramp[2]); rect(img, x, shelf - h, 1, h, ramp[3])
+            rect(img, x, shelf - h + 2, w, 1, GOLD[2])
+            x += w + (4 if rng.random() < .12 else 0)
+        rect(img, 4, shelf, 54, 3, WOOD[2]); rect(img, 4, shelf, 54, 1, WOOD[3])
+    # Czerep i zwój.
+    ell(img, 46, 33, 5, 5, BONE[2]); rect(img, 43, 32, 2, 2, IRON[0]); rect(img, 47, 32, 2, 2, IRON[0])
+    rect(img, 12, 33, 14, 5, PAPER[1]); ell(img, 12, 35.5, 2, 2.5, PAPER[3]); ell(img, 26, 35.5, 2, 2.5, PAPER[3])
+    outline(img, OUT)
+    shadow(img, 31, 56, 30, 4)
+    return img
+
+
+@frame(TV, 'worldmap', 62, 28)
+def tv_worldmap(img):
+    """Mapa świata z czerwoną nitką i szpilkami — złol planuje wyprawy."""
+    rect(img, 1, 1, 60, 26, WOOD[1]); rect(img, 3, 3, 56, 22, PAPER[1])
+    for pts in ([(6, 6), (18, 5), (20, 11), (14, 14), (16, 20), (11, 22), (9, 13), (5, 10)],
+                [(29, 6), (38, 4), (52, 6), (55, 12), (44, 14), (40, 11), (32, 10)],
+                [(30, 13), (38, 13), (40, 18), (35, 23), (32, 18)],
+                [(47, 18), (54, 17), (55, 22), (49, 23)]):
+        poly(img, pts, SAND[2])
+    pins = ((12, 9), (34, 16), (50, 9), (52, 20))
+    for (x0, y0), (x1, y1) in zip(pins, pins[1:]):
+        line(img, x0, y0, x1, y1, CRIMSON[2])
+    for x, y in pins:
+        rect(img, x - 1, y - 1, 3, 3, CRIMSON[3])
+    outline(img, OUT)
+    return img
+
+
+@frame(TV, 'portrait', 28, 32)
+def tv_portrait(img):
+    """Portret gospodarza w złotej ramie: kapelusz, monokl i wąsik."""
+    rect(img, 1, 1, 26, 30, GOLD[1]); rect(img, 1, 1, 26, 2, GOLD[3]); rect(img, 4, 4, 20, 24, CRIMSON[0])
+    poly(img, [(6, 27), (9, 20), (19, 20), (22, 27)], BASALT[1])
+    poly(img, [(13, 20), (15, 20), (14, 25)], IVORY[3])
+    ell(img, 14, 15, 5, 6, TERRA[3])
+    rect(img, 7, 8, 14, 2, BASALT[0]); rect(img, 10, 4, 8, 5, BASALT[0]); rect(img, 10, 7, 8, 1, CRIMSON[2])
+    rect(img, 11, 13, 2, 1, IRON[0]); ell(img, 17, 13.5, 2.2, 2.2, GOLD[3]); img.put(16, 13, IRON[0]); line(img, 19, 15, 20, 20, GOLD[2])
+    line(img, 10, 18, 14, 17, BASALT[0]); line(img, 14, 17, 18, 18, BASALT[0])
+    outline(img, OUT)
+    return img
+
+
+@frame(TV, 'red_carpet', 104, 62)
+def tv_red_carpet(img):
+    """Czerwony chodnik pod biurkiem."""
+    carpet(img, CRIMSON, BASALT, GOLD)
+
 
 def pack(sheet, width=512):
     names = sorted(sheet, key=lambda n: (-sheet[n][1], n))

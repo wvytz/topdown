@@ -7681,3 +7681,24 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Testy i weryfikacja:** dekorowanie nowym arkuszem w `tests/dungeon/FloorDressing.test.ts`, zaktualizowane testy wystroju i atlasów; `npm run build` zielony, smoke bez błędów, scena w Chromium bez błędów konsoli. Nie sprawdzono na prawdziwym telefonie.
 
 **Czeka na ocenę** `#ocena`: czy to się czyta jako toalety, gęstość rzeczy, jasność wody.
+
+## Krok 235 (laboratorium, gałąź `lab`): sale końcowe podziemnych biomów i bicie stworków `#wystroj-biomow` `#zatopiona-cysterna` `#komnaty-pulapek` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** `#decyzja`
+- „motyw »faraoński« jest wspaniały tylko też brakuje tego połączenia fabularnego, więc może miejsce docelowe gdzie znajdujemy powrót na »górę« powinno być gabinetem złola(złego bohatera) jak w Indianie Jonesie. Duże dębowe biurko, po bokach piedestały z artefaktami przeszłości, jakaś sztuczna zbroja… i musimy mieć możliwość atakowania tych skorpionów i innych mniejszych stworzeń”
+- „możemy z tego pomieszczenia zrobić końcowe na każdy biom tego typu. zróbmy z tego dużego pomieszczenia toaletę z lustrami i kabinami jak jest tylko oddzielimy to stanowisko komputerowe i zrobimy z niego małe biuro za cienkim regipsem, będzie to biuro klozetowej.”
+
+**Co powstało.**
+- **Sale końcowe** (`systems/FinalRoom.ts`, czysto i bez losowości; `config/finalRoomConfig.ts`): arena z wyjściem dostaje stały układ, losowy wystrój jej nie rusza.
+  - Zalane toalety: kabiny pod murami (też bokiem pod bocznymi), umywalki z lustrami, pisuary i **biuro klozetowej** za cienkim regipsem z lamperią i drzwiami — biurko z monitorem, lampa, fotel, regał z papierem, stolik z czajnikiem i radiem, robótka; obok drzwi stolik „2 zł”. Biuro stoi zawsze (sprawdzone na 1500 seedach): najpierw w narożniku, a gdy się nie da — gdzie indziej pod murem.
+  - Komnaty Pułapek: **gabinet złola** przy drabinie — dębowe biurko z lampą i fotelem, czerwony chodnik, koksowniki, piedestały z artefaktami (bożek, czaszka, maska, waza, tablica), zbroja, regały, portret i mapa świata. W tej sali nie ma pułapek ani przeszkód.
+- **Bicie stworków** (`combat/TrialCombat.ts`): w obu podziemnych biomach działa zwykły atak i umiejętność bohatera. Skorpiony (30 HP), strażnicy grobowców (80 HP) i meduzy (24 HP) giną od ciosów, strzał i promienia; ryby, żaby, skarabeusze i węże — od jednego trafienia. Na telefonie jest przycisk umiejętności (i ataku, gdy auto wyłączone).
+
+**Decyzje.**
+- Stworki nie dają złota, łupów ani ładunku ultimate; ultimate w biomach pod spodem jest wyłączone.
+- Ośmiornic nie da się zabić (są zagrożeniem do omijania).
+- Regips ma kolizję — to jedyne nowe rzeczy, przez które nie da się przejść; strzały i ciosy przez niego przechodzą.
+
+**Testy i weryfikacja:** `tests/systems/finalRoom.test.ts` (układ, biuro nie zagradza drogi, sala z drabiną bez pułapek), trafienia w `tests/systems/vaultCreatures.test.ts`; w przeglądarce ciosy barbarzyńcy, łucznika i Czarodziejki zabijają stworki, przyciski dotykowe widoczne, zrzuty sal dla kilku seedów.
+
+**Czeka na ocenę** `#ocena`: układ obu sal, czytelność regipsu pod wodą, HP stworków. Backlog: bot może na chwilę wejść w regips (ratuje go teleport), ośmiornice jako cel do bicia, łup z gabinetu.
