@@ -7816,3 +7816,19 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Testy i weryfikacja:** `npm run build`, `npm run smoke`.
 
+## Krok 243 (laboratorium, gałąź `lab`): skarbiec złola — artefakt za zapadniami i opisy eksponatów `#komnaty-pulapek` `#wystroj-biomow` `#decyzja` `#ocena`
+
+**Skąd (25.12.2026):** `#decyzja`
+- „świetny design! ten końcowy pokój może być na zasadzie tego ukrytego pokoju na pajęczej arenie! na środku pomieszczenia będzie trzeba przejść po zapadniach by podnieść losowy »artefakt Indiego«”
+- „do tych eksponatów musimy dodać informacje o każdym z nich po naciśnięciu e”
+
+**Co powstało.**
+- **Artefakt** na środku gabinetu: piedestał na wyspie w pierścieniu zapadni (5×5), losowo bożek, czaszka, maska, waza albo tablica. Podniesienie daje losowy przedmiot z puli (tej z poziomami, do 5 miejsc; gdy nic się nie mieści — 150 złota) i posadzka zapada się pierścieniami od środka. Zapadnie jak w komnatach (upadek 12 HP, powrót na pewny kafel), dash przelatuje.
+- **Opisy:** `[E]` przy piedestale, zbroi, portrecie albo mapie otwiera tabliczkę z opisem; drugie `[E]` albo odejście zamyka. Na telefonie pojawia się przycisk z dłonią, na padzie działa przycisk interakcji.
+- Liczby i teksty: `config/finalRoomConfig.ts` (`ARTIFACT_FIELD`, `EXHIBITS`); układ: `systems/FinalRoom.ts`; karta: `effects/ExhibitCard.ts`.
+
+**Decyzje.** Artefakt to nie nowy rodzaj przedmiotu, tylko opakowanie dla przedmiotu z puli. Komnata wyboru po wyjściu drabiną zostaje, więc artefakt jest dodatkowy. Trofeum trafia do bohatera dopiero po wyjściu drabiną.
+
+**Testy i weryfikacja:** `tests/systems/finalRoom.test.ts` (pole na 40 seedach, poza wyjściem i rzeczami, opisy, zawalanie pierścieniami); w przeglądarce `[E]`, podniesienie, zawalanie i przedmiot po wyjściu drabiną, przycisk na telefonie. Na padzie nie sprawdzone.
+
+**Czeka na ocenę** `#ocena`: trudność zapadni, teksty opisów, czy artefakt ma zastąpić komnatę wyboru.

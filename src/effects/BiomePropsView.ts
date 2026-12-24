@@ -146,7 +146,8 @@ function ensureRayTexture(scene: Phaser.Scene, key: string): void {
 
 export class BiomePropsView {
   private readonly culled: Culled[] = [];
-  private readonly animated: Animated[] = [];
+  private animated: Animated[] = [];
+  private readonly byProp = new Map<PlacedProp, { image: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image | null }>();
   private readonly fish: Fish[] = [];
   private readonly scuttlers: Scuttler[] = [];
   private readonly drops: Drop[] = [];
@@ -181,6 +182,15 @@ export class BiomePropsView {
     return this.track(image, x, y);
   }
 
+  /** Rzecz dostaje nową klatkę i gaśnie jej poświata (krok 243: pusty piedestał po artefakcie). */
+  setPropFrame(prop: PlacedProp, frame: string): void {
+    const entry = this.byProp.get(prop);
+    if (!entry) return;
+    entry.image.setFrame(frame);
+    entry.glow?.setVisible(false);
+    this.animated = this.animated.filter((item) => item.prop !== prop);
+  }
+
   private buildProps(): void {
     this.options.plan.props.forEach((prop, i) => {
       const { def } = prop;
@@ -193,6 +203,7 @@ export class BiomePropsView {
       this.track(image, prop.x, prop.y - def.tallPx / 2);
       const glow = def.glow ? this.glow(prop.x, prop.y + def.glow.dy, def.glow.color, def.glow.radius, def.glow.alpha) : null;
       const shine = this.shine(image, prop.y - def.tallPx / 2);
+      this.byProp.set(prop, { image, glow });
       if (def.frames || def.effect || def.glow) this.animated.push({ image, prop, phase: i * 1.7, glow, shine, nextBubbleAt: 0, clamState: 0 });
     });
   }

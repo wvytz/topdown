@@ -1,5 +1,5 @@
 import type { PropDef } from '@/config/biomePropsConfig';
-import { DRYWALL, STUDY, TOILET_HALL } from '@/config/finalRoomConfig';
+import { ARTIFACT_FIELD, DRYWALL, EXHIBITS, STUDY, TOILET_HALL } from '@/config/finalRoomConfig';
 import type { DungeonFloor, Room, TilePoint } from '@/core/dungeonTypes';
 import { TileType } from '@/core/dungeonTypes';
 import type { Vector2 } from '@/core/types';
@@ -26,6 +26,24 @@ export interface PixelRect {
   readonly height: number;
 }
 
+/** Eksponat do obejrzenia: skąd działa [E] i gdzie kotwiczy się karta. */
+export interface Exhibit {
+  /** Klatka atlasu — klucz opisu w `EXHIBITS.info`. */
+  readonly frame: string;
+  readonly x: number;
+  readonly y: number;
+  /** Górna i dolna krawędź rzeczy (px). */
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** Artefakt na środku gabinetu: wyspa z piedestałem i pierścień zapadni wokół niej. */
+export interface ArtifactField {
+  readonly island: TilePoint;
+  readonly tiles: readonly TilePoint[];
+  readonly prop: PlacedProp;
+}
+
 export interface FinalRoomPlan {
   readonly room: Room;
   readonly props: readonly PlacedProp[];
@@ -35,6 +53,9 @@ export interface FinalRoomPlan {
   readonly office: PixelRect | null;
   /** Kafle areny: losowy wystrój ich nie rusza. */
   readonly reserved: ReadonlySet<string>;
+  /** Gabinet złola: artefakt z zapadniami (null w toaletach albo gdy się nie mieści) i eksponaty do obejrzenia. */
+  readonly artifact: ArtifactField | null;
+  readonly exhibits: readonly Exhibit[];
 }
 
 export interface FinalRoomInput {
@@ -44,6 +65,8 @@ export interface FinalRoomInput {
   readonly exitTile: TilePoint;
   /** Droga start → wyjście: biuro jej nie zagradza. */
   readonly route: readonly TilePoint[];
+  /** Który artefakt stoi na środku gabinetu (indeks, z zapasem — brany modulo). */
+  readonly artifactPick?: number;
 }
 
 interface Ctx {
@@ -301,7 +324,7 @@ export function planToiletHall(input: FinalRoomInput): FinalRoomPlan | null {
     ctx.faces.push({ frame: TOILET_HALL.faces[face++ % TOILET_HALL.faces.length]!, tile: { x, y: room.y - 1 }, w: 1 });
   }
 
-  return { room, props: byDepth(ctx.props), faces: ctx.faces, partitions, office, reserved: reservedArena(room) };
+  return { room, props: byDepth(ctx.props), faces: ctx.faces, partitions, office, reserved: reservedArena(room), artifact: null, exhibits: [] };
 }
 
 // ───────────────────────── gabinet złola ─────────────────────────
@@ -321,29 +344,78 @@ function deskSpot(ctx: Ctx): TilePoint | null {
   return null;
 }
 
+/** Artefakty, które mogą stanąć na środku (każdy rodzaj raz). */
+export const ARTIFACTS = STUDY.relics.filter((def, i) => STUDY.relics.findIndex((other) => other.frame === def.frame) === i);
+
+/** Pole zapadni jak najbliżej środka areny; większy rozmiar ma pierwszeństwo przed bliskością. */
+function artifactField(ctx: Ctx, def: PropDef): ArtifactField | null {
+  const { room } = ctx;
+  const center = { x: room.x + Math.floor(room.width / 2), y: room.y + Math.floor(room.height / 2) };
+  const offsets = [0, 1, -1, 2, -2];
+  const spots = offsets.flatMap((dy) => offsets.map((dx) => ({ x: center.x + dx, y: center.y + dy, d: Math.abs(dx) + Math.abs(dy) }))).sort((a, b) => a.d - b.d);
+  for (const size of ARTIFACT_FIELD.sizes) {
+    const half = Math.floor(size / 2);
+    for (const island of spots) {
+      const tiles: TilePoint[] = [];
+      let free = true;
+      for (let y = island.y - half; y <= island.y + half && free; y++) {
+        for (let x = island.x - half; x <= island.x + half && free; x++) {
+          free = inside(room, x, y) && floorAt(ctx.input.floor, x, y) && !ctx.taken.has(tileKey(x, y));
+          if (x !== island.x || y !== island.y) tiles.push({ x, y });
+        }
+      }
+      if (!free) continue;
+      const t = ctx.input.tilePx;
+      const prop: PlacedProp = { def, tile: { x: island.x, y: island.y }, x: (island.x + 0.5) * t, y: (island.y + 1) * t - 3, flip: false };
+      for (const tile of tiles) ctx.taken.add(tileKey(tile.x, tile.y));
+      ctx.taken.add(tileKey(island.x, island.y));
+      return { island: { x: island.x, y: island.y }, tiles, prop };
+    }
+  }
+  return null;
+}
+
+/** Eksponaty z opisem: piedestały i zbroja po rzeczach, portret i mapa po licach. */
+function exhibitsOf(ctx: Ctx): Exhibit[] {
+  const t = ctx.input.tilePx;
+  const things = ctx.props.filter((p) => p.def.frame in EXHIBITS.info).map((p) => ({ frame: p.def.frame, x: p.x, y: p.y - 8, top: p.y - p.def.tallPx, bottom: p.y + 4 }));
+  const walls = ctx.faces
+    .filter((face) => face.frame in EXHIBITS.info)
+    .map((face) => ({ frame: face.frame, x: (face.tile.x + face.w / 2) * t, y: (face.tile.y + 1) * t + 10, top: face.tile.y * t, bottom: (face.tile.y + 2) * t }));
+  return [...things, ...walls];
+}
+
 export function planStudy(input: FinalRoomInput): FinalRoomPlan | null {
   const room = arenaOf(input);
   if (!room) return null;
   const ctx = context(input, room);
   const desk = deskSpot(ctx);
+  const pick = (input.artifactPick ?? 0) % ARTIFACTS.length;
+  let artifact: ArtifactField | null = null;
   if (desk) {
     put(ctx, STUDY.desk, desk.x, desk.y);
     // Fotel i lampa wystają nad biurko — nad nim pod murem nic nie staje.
     for (let dx = 0; dx < STUDY.desk.w; dx++) ctx.taken.add(tileKey(desk.x + dx, desk.y - 1));
-    // Chodnik przed biurkiem (dwa rzędy; płaski, więc wystarczy ślad w pierwszym).
-    if (tryPut(ctx, STUDY.carpet, desk.x, desk.y + 2)) for (let dx = 0; dx < STUDY.carpet.w; dx++) ctx.taken.add(tileKey(desk.x + dx, desk.y + 1));
+    artifact = artifactField(ctx, ARTIFACTS[pick]!);
+    // Chodnik przed biurkiem (dwa rzędy; płaski): przed polem zapadni albo pod biurkiem.
+    for (const dy of [2, 1]) {
+      if (!tryPut(ctx, STUDY.carpet, desk.x, desk.y + dy)) continue;
+      if (dy === 2) for (let dx = 0; dx < STUDY.carpet.w; dx++) ctx.taken.add(tileKey(desk.x + dx, desk.y + 1));
+      break;
+    }
     for (const dx of [-1, STUDY.desk.w]) tryPut(ctx, STUDY.brazier, desk.x + dx, desk.y - 1);
     // Aleja piedestałów po obu stronach, od biurka w dół sali.
+    const relics = STUDY.relics.filter((def) => !artifact || def.frame !== artifact.prop.def.frame);
     let relic = 0;
     for (const dy of [0, 2, 4]) {
       for (const dx of [-2, STUDY.desk.w + 1]) {
-        if (relic < STUDY.relics.length && tryPut(ctx, STUDY.relics[relic]!, desk.x + dx, desk.y + dy)) relic++;
+        if (relic < relics.length && tryPut(ctx, relics[relic]!, desk.x + dx, desk.y + dy)) relic++;
       }
     }
     for (const dx of [-3, STUDY.desk.w + 2]) tryPut(ctx, STUDY.armor, desk.x + dx, desk.y);
     // Gdy przy biurku ciasno, reszta artefaktów staje pod bocznymi ścianami.
     for (let dy = 2; dy < room.height - 1 && relic < 4; dy += 2) {
-      for (const x of [room.x, room.x + room.width - 1]) if (relic < 4 && tryPut(ctx, STUDY.relics[relic]!, x, room.y + dy)) relic++;
+      for (const x of [room.x, room.x + room.width - 1]) if (relic < Math.min(4, relics.length) && tryPut(ctx, relics[relic]!, x, room.y + dy)) relic++;
     }
   }
   // Regały pod północnym murem, gdzie zostało miejsce (najwyżej dwa).
@@ -364,7 +436,7 @@ export function planStudy(input: FinalRoomInput): FinalRoomPlan | null {
     for (let dx = -1; dx <= def.w; dx++) blocked.add(tileKey(x + dx, room.y));
   }
 
-  return { room, props: byDepth(ctx.props), faces: ctx.faces, partitions: [], office: null, reserved: reservedArena(room) };
+  return { room, props: byDepth(ctx.props), faces: ctx.faces, partitions: [], office: null, reserved: reservedArena(room), artifact, exhibits: exhibitsOf(ctx) };
 }
 
 /** Prostokąt kolizji ścianki (px). */
@@ -375,4 +447,17 @@ export function partitionBody(p: Partition): PixelRect {
 
 export function inRect(rect: PixelRect, at: Vector2, margin = 0): boolean {
   return at.x >= rect.x - margin && at.y >= rect.y - margin && at.x <= rect.x + rect.width + margin && at.y <= rect.y + rect.height + margin;
+}
+
+/** Najbliższy eksponat w zasięgu [E] (odległość od punktu przy rzeczy). */
+export function nearestExhibit(exhibits: readonly Exhibit[], at: Vector2, radius: number = EXHIBITS.radiusPx): Exhibit | null {
+  let best: Exhibit | null = null;
+  let bestDistance = radius;
+  for (const exhibit of exhibits) {
+    const d = Math.hypot(at.x - exhibit.x, at.y - exhibit.y);
+    if (d > bestDistance) continue;
+    best = exhibit;
+    bestDistance = d;
+  }
+  return best;
 }

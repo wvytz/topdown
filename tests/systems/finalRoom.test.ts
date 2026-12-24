@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STUDY } from '@/config/finalRoomConfig';
+import { ARTIFACT_FIELD, EXHIBITS, STUDY } from '@/config/finalRoomConfig';
 import { getDungeonConfigForFloor, TILE_SIZE } from '@/config/gameConfig';
 import { TRAP_VAULT_CONFIG } from '@/config/trapVaultConfig';
 import { UNDERWATER_CONFIG } from '@/config/underwaterConfig';
@@ -7,9 +7,9 @@ import { TileType } from '@/core/dungeonTypes';
 import { createRng, deriveSeed } from '@/core/random';
 import { DungeonGenerator } from '@/dungeon/DungeonGenerator';
 import { tileKey } from '@/systems/BiomeProps';
-import { inRect, partitionBody, planStudy, planToiletHall } from '@/systems/FinalRoom';
+import { ARTIFACTS, inRect, nearestExhibit, partitionBody, planStudy, planToiletHall } from '@/systems/FinalRoom';
 import type { FinalRoomPlan } from '@/systems/FinalRoom';
-import { planTrapVault } from '@/systems/TrapVault';
+import { planTrapVault, TrapdoorField, TrapdoorPhase } from '@/systems/TrapVault';
 import { planUnderwater } from '@/systems/Underwater';
 
 function generate(floorNumber: number, seed: number) {
@@ -22,10 +22,10 @@ function toilet(seed: number) {
   return { floor: uw.floor, exitTile: uw.breachTile, route: uw.route, hall: planToiletHall({ floor: uw.floor, tilePx: TILE_SIZE, exitTile: uw.breachTile, route: uw.route }) };
 }
 
-function study(seed: number) {
+function study(seed: number, artifactPick = 0) {
   const C = TRAP_VAULT_CONFIG;
   const tv = planTrapVault(generate(C.generatorFloor, seed), TILE_SIZE, C, 2, createRng(deriveSeed(seed, C.seedSalt)));
-  return { floor: tv.floor, exitTile: tv.exitTile, route: tv.route, plan: tv, hall: planStudy({ floor: tv.floor, tilePx: TILE_SIZE, exitTile: tv.exitTile, route: tv.route }) };
+  return { floor: tv.floor, exitTile: tv.exitTile, route: tv.route, plan: tv, hall: planStudy({ floor: tv.floor, tilePx: TILE_SIZE, exitTile: tv.exitTile, route: tv.route, artifactPick }) };
 }
 
 const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -113,5 +113,52 @@ describe('gabinet złola przy drabinie (krok 235)', () => {
       const exitRoom = plan.rooms.find((r) => r.roomId === hall!.room.id);
       expect(exitRoom?.hazards ?? [], `seed ${seed}`).toEqual([]);
     }
+  });
+});
+
+describe('artefakt na środku gabinetu i eksponaty (krok 243)', () => {
+  it('stoi na wyspie w pierścieniu zapadni, poza wyjściem i rzeczami', () => {
+    for (const seed of seeds) {
+      const { floor, exitTile, hall } = study(seed, seed);
+      const field = hall!.artifact;
+      expect(field, `seed ${seed}`).not.toBeNull();
+      expect([8, 24], `seed ${seed}`).toContain(field!.tiles.length);
+      const occupied = new Set(hall!.props.filter((p) => !p.def.flat).map((p) => tileKey(p.tile.x, p.tile.y)));
+      for (const t of [field!.island, ...field!.tiles]) {
+        expect(floor.tiles[t.y * floor.width + t.x], `seed ${seed}`).not.toBe(TileType.Wall);
+        expect(Math.abs(t.x - exitTile.x) <= 2 && Math.abs(t.y - exitTile.y) <= 2, `seed ${seed}: przy wyjściu`).toBe(false);
+        expect(occupied.has(tileKey(t.x, t.y)), `seed ${seed}: rzecz na zapadni`).toBe(false);
+      }
+      // Artefakt ze środka nie stoi drugi raz przy biurku.
+      expect(hall!.props.some((p) => p.def.frame === field!.prop.def.frame), `seed ${seed}`).toBe(false);
+    }
+  });
+
+  it('wybór artefaktu zależy od artifactPick, a opisy mają wszystkie eksponaty', () => {
+    expect(new Set(ARTIFACTS.map((_, i) => study(7, i).hall!.artifact!.prop.def.frame)).size).toBe(ARTIFACTS.length);
+    for (const def of [...ARTIFACTS, STUDY.armor]) expect(EXHIBITS.info[def.frame], def.frame).toBeDefined();
+    for (const seed of seeds) {
+      const { hall } = study(seed);
+      expect(hall!.exhibits.length, `seed ${seed}`).toBeGreaterThanOrEqual(3);
+      for (const exhibit of hall!.exhibits) expect(EXHIBITS.info[exhibit.frame], exhibit.frame).toBeDefined();
+    }
+  });
+
+  it('[E] wybiera najbliższy eksponat w zasięgu', () => {
+    const exhibits = study(7).hall!.exhibits;
+    const first = exhibits[0]!;
+    expect(nearestExhibit(exhibits, { x: first.x + 4, y: first.y })).toBe(first);
+    expect(nearestExhibit(exhibits, { x: -500, y: -500 })).toBeNull();
+  });
+
+  it('po wzięciu pole zapada się pierścieniami od wyspy', () => {
+    const field = study(7).hall!.artifact!;
+    const cfg = ARTIFACT_FIELD.trapdoors;
+    const traps = new TrapdoorField([{ id: 0, roomId: 0, tiles: field.tiles }], cfg);
+    traps.collapse(field.island, 1000, ARTIFACT_FIELD.collapseRingMs);
+    const ring = (n: number) => field.tiles.filter((t) => Math.max(Math.abs(t.x - field.island.x), Math.abs(t.y - field.island.y)) === n);
+    expect(traps.update(1000 + cfg.warnMs).opened).toHaveLength(ring(1).length);
+    for (const t of ring(2)) expect(traps.phaseOf(t)).toBe(TrapdoorPhase.Warn);
+    expect(traps.update(1000 + cfg.warnMs + ARTIFACT_FIELD.collapseRingMs).opened).toHaveLength(ring(2).length);
   });
 });

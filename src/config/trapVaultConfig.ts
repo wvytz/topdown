@@ -110,6 +110,7 @@ export const TRAP_VAULT_VISUAL = {
     gold: (gold: number) => `Skrzynia: +${gold} złota`,
     climb: 'Wspinasz się na piętro',
     hint: 'Nie zatrzymuj się na zapadniach',
+    artifact: 'Posadzka pęka — uciekaj!',
   },
   colors: { arrive: '#ffd49a', hit: '#ff8a5a', gold: '#ffe07a', hint: '#ffe0b0' },
   /** Klapa pod bohaterami po próbie zgniatacza (efekt na piętrze). */

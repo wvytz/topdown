@@ -1729,6 +1729,14 @@ for _n, _r in (('idol', relic_idol), ('skull', relic_skull), ('mask', relic_mask
     TV[f'relic_{_n}'] = (32, 56, _ped)
 
 
+@frame(TV, 'relic_empty', 32, 56)
+def tv_relic_empty(img):
+    """Piedestał po zabraniu artefaktu: sam aksamit z wgłębieniem."""
+    def hollow(i):
+        rect(i, 11, 23, 11, 1, CRIMSON[0])
+    return pedestal(img, hollow)
+
+
 @frame(TV, 'armor', 32, 60)
 def tv_armor(img):
     """Zbroja na postumencie z halabardą — sztuczny strażnik, który tylko stoi."""

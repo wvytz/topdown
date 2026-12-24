@@ -1,3 +1,4 @@
+import type { ItemDefinition, ItemId } from '@/core/lootTypes';
 import type { DiveHero } from '@/core/underwaterTypes';
 import type { HudData } from '@/core/types';
 import type { PlayerDevices } from '@/systems/coopDevices';
@@ -14,6 +15,8 @@ export interface VaultSceneData {
   readonly botPartner: boolean;
   /** HUD piętra (złoto, przedmioty, partner) — scena dokłada swoje pola. */
   readonly baseHud: () => HudData;
+  /** Przedmioty, które bohater `slot` może dostać za artefakt z gabinetu (krok 243). */
+  readonly artifactPool: (slot: number) => readonly ItemDefinition[];
   /** Koniec: scena piętra się budzi i dostaje wynik. */
   readonly onClimb: (result: VaultResult) => void;
 }
@@ -25,4 +28,6 @@ export interface VaultResult {
   readonly hp: readonly number[];
   /** Złoto ze skrzyń. */
   readonly gold: number;
+  /** Przedmiot za artefakt i kto go wziął (krok 243); null — nie wzięty. */
+  readonly artifact: { readonly slot: number; readonly itemId: ItemId } | null;
 }

@@ -172,7 +172,7 @@ import type { PlayerActions } from '@/entities/Player';
 import { rollLoot } from '@/systems/Loot';
 import { scaleForFloor } from '@/systems/CombatMath';
 import { countItems, describeRewardCard, isItemEvolved, rollRewardChoices } from '@/systems/ItemEvolution';
-import { canTakeItem, replacementDrop, takeableByAny, usedSlots } from '@/systems/ItemLevels';
+import { canTakeItem, replacementDrop, takeableByAny, takeableItems, usedSlots } from '@/systems/ItemLevels';
 import { itemIconTier } from '@/systems/ItemIconTier';
 import { practiceRestart, withBotPracticeItems } from '@/scenes/practiceStart';
 import { usefulItemPool } from '@/systems/ItemUsefulness';
@@ -2494,6 +2494,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
         devices: this.coop ? this.coop.devices : null,
         botPartner: this.botPartner,
         baseHud: () => this.getHudData(),
+        artifactPool: (slot) => {
+          const hero = living[slot];
+          return hero ? takeableItems(this.usefulPoolFor(hero), this.itemsOf(hero), ITEM_DEFINITIONS, ITEM_EFFECTS.evolution) : [];
+        },
         onClimb: (result) => this.climbFromVault(result),
       };
       diag.note('vault-from-floor', { floor: this.floorNumber, heroes: living.length });
@@ -2535,6 +2539,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.party.members.forEach((hero, i) => (hero.body as Phaser.Physics.Arcade.Body).reset(at.x + (i === 0 ? -14 : 14), at.y));
     this.leashFrom = null;
     if (!lost) sound.play(SoundCue.Elevator, at);
+    // Artefakt z gabinetu (krok 243) najpierw, żeby komnata wyboru liczyła już z nim.
+    const finder = result.artifact ? this.party.members[result.artifact.slot] : undefined;
+    if (result.outcome === 'climbed' && result.artifact && finder) this.grantItem(result.artifact.itemId, finder);
     // Komnata wyboru z pięcioma przedmiotami (decyzja właściciela 21.12): każdy bohater bierze jeden, rząd pod północnym murem pokoju ołtarza.
     if (result.outcome === 'climbed') this.openChoiceVault();
     diag.note('vault-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
