@@ -119,3 +119,17 @@ export const SAND_VAULT_TILESET_ASSET: TilesetAsset = {
   torchAnimation: 'torch-flame-sand-vault',
   version: 2,
 };
+
+/**
+ * Zatopione toalety biurowca (krok 234): `python tools/tower_ruins_tiles.py --biome flooded_wc`. Podwodny poziom po
+ * próbie wody — płytki w szachownicę, beton i białe kafelki z paskiem na licach; ładowany osobno (nie jest biomem piętra).
+ */
+export const FLOODED_WC_TILESET_ASSET: TilesetAsset = {
+  imageKey: 'tex-tileset-flooded-wc',
+  jsonKey: 'json-tileset-flooded-wc',
+  sheetKey: 'sheet-tileset-flooded-wc',
+  imageUrl: 'assets/tilesets/flooded_wc_tileset.png',
+  jsonUrl: 'assets/tilesets/flooded_wc_tileset.json',
+  torchAnimation: 'torch-flame-flooded-wc',
+  version: 2,
+};

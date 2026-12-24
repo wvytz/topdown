@@ -2,7 +2,7 @@ import type { BIOME_CRITTERS } from '@/config/biomePropsConfig';
 import type { Vector2 } from '@/core/types';
 
 /**
- * Ławice ryb w Zatopionej cysternie (krok 232) — czysty ruch: ryba płynie za swoim miejscem w ławicy (ławica krąży
+ * Ławice ryb w zatopionych toaletach (krok 232) — czysty ruch: ryba płynie za swoim miejscem w ławicy (ławica krąży
  * wokół domu), a gdy ktoś podpłynie, odskakuje i po chwili wraca. Tylko wygląd.
  */
 

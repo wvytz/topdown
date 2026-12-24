@@ -45,7 +45,8 @@ export const UNDERWATER_CONFIG: UnderwaterConfig = {
     knockbackPx: 260,
   },
   decor: {
-    chance: { kelp: 0.08, coral: 0.08, fan: 0.055, barrel: 0.02, pipe: 0.02, bones: 0.01, shell: 0.035, pebbles: 0.08, ripple: 0.2, algae: 0.55 },
+    // Krok 234 (zatopione toalety): bez morskich wodorostów, koralowców, muszli i kości — zostają beczki, rury, okruchy i grzyb.
+    chance: { kelp: 0, coral: 0, fan: 0, barrel: 0.02, pipe: 0.02, bones: 0, shell: 0, pebbles: 0.08, ripple: 0.2, algae: 0.35 },
     variants: { kelp: 3, coral: 3, fan: 2, barrel: 2, pipe: 2, bones: 2, shell: 2, pebbles: 3, ripple: 3, algae: 3 },
     routeClearTiles: 1,
     jitterPx: 7,
@@ -59,7 +60,7 @@ export const UNDERWATER_CONFIG: UnderwaterConfig = {
 /** Wygląd i napisy (czysto wizualne). */
 export const UNDERWATER_VISUAL = {
   /** Mnożenie koloru świata (turkus) i ciemność dalej od bohatera. */
-  tint: 0x56a4b6,
+  tint: 0x6cb2c2,
   deep: 0x0a2a38,
   caustic: 0xbff4ff,
   bubble: 0xcff6ff,
@@ -74,7 +75,7 @@ export const UNDERWATER_VISUAL = {
     arrive: 'WPADŁEŚ POD WODĘ! Znajdź wyrwę w stropie',
     low: 'MAŁO TLENU — bańka powietrza!',
     drowning: 'DUSISZ SIĘ!',
-    gold: (gold: number) => `Skrzynia z wraku: +${gold} złota`,
+    gold: (gold: number) => `Biurowy sejf: +${gold} złota`,
     tentacle: 'OŚMIORNICA! Odpłyń albo zrób dash (spacja)',
     grabbedPartner: 'Macka go łapie!',
     grabbed: 'MACKA CIĘ ŁAPIE! Dash (spacja) zrywa uścisk',

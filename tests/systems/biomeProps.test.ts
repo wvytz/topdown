@@ -44,7 +44,7 @@ function vault(seed: number): Planned {
 
 const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
 const themes: readonly [string, (seed: number) => Planned, BiomePropsConfig][] = [
-  ['cysterna', underwater, UNDERWATER_PROPS],
+  ['zatopione toalety', underwater, UNDERWATER_PROPS],
   ['Komnaty Pułapek', vault, VAULT_PROPS],
 ];
 

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { heroLoadout } from '@/combat/HeroCombat';
-import { biomeForFloor } from '@/config/biomeConfig';
+import { FLOODED_WC_DRESSING } from '@/config/dressingConfig';
+import { FLOODED_WC_TILESET_ASSET } from '@/config/tilesetConfig';
 import { CAMERA_CONFIG, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE, getDungeonConfigForFloor } from '@/config/gameConfig';
 import { HERO_DEFINITIONS } from '@/config/heroConfig';
 import { COOP_CONFIG } from '@/config/coopConfig';
@@ -177,11 +178,11 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     this.plan = planUnderwater(generated, TILE_SIZE, C, floorNumber, createRng(deriveSeed(seed, 0x51)));
     const { floor } = this.plan;
 
-    // Na razie kafle ruin z turkusową nakładką; własny arkusz cysterny to etap 3 (docs).
-    const biome = biomeForFloor(1);
-    const tileset = this.cache.json.get(biome.tileset.jsonKey) as TilesetMeta;
-    const dressed = dressFloor(floor, tileset, biome.dressing, deriveSeed(seed, 0xd7));
-    this.dungeonView = new DungeonView(this, floor, dressed, tileset, biome.tileset, null);
+    // Zatopione toalety biurowca (krok 234): własny arkusz płytek i betonu, nad nim turkusowa nakładka wody.
+    const asset = FLOODED_WC_TILESET_ASSET;
+    const tileset = this.cache.json.get(asset.jsonKey) as TilesetMeta;
+    const dressed = dressFloor(floor, tileset, FLOODED_WC_DRESSING, deriveSeed(seed, 0xd7));
+    this.dungeonView = new DungeonView(this, floor, dressed, tileset, asset, null);
     this.minimap = new MinimapExplorer(floor, MINIMAP_CONFIG.revealRadius);
     this.physics.world.setBounds(0, 0, this.dungeonView.widthPx, this.dungeonView.heightPx);
     installSmoothPhysics(this);
@@ -255,7 +256,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     });
   }
 
-  /** Wystrój (krok 232): znaleziska i wyposażenie sal, z dala od lądowiska, wyrwy, baniek, skrzyń i ośmiornic. */
+  /** Wystrój (kroki 232 i 234): kabiny, umywalki i biurowe graty, z dala od lądowiska, wyrwy, baniek, skrzyń i ośmiornic. */
   private planProps(seed: number): BiomePropsPlan {
     const { floor, spawn, breach, pockets, caches, octopi, route } = this.plan;
     const reserved = new Set<string>();
@@ -273,7 +274,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     return planBiomeProps({ floor, tilePx: TILE_SIZE, reserved, route }, UNDERWATER_PROPS, createRng(deriveSeed(seed, UNDERWATER_PROPS.seedSalt)));
   }
 
-  /** Detale dna (krok 225): zmarszczki, kamyki, koralowce, wodorosty, rekwizyty i glony na licach murów. */
+  /** Detale dna (kroki 225 i 234): zmarszczki, okruchy płytek, beczki, rury i grzyb na licach murów. */
   private buildDecor(props: BiomePropsPlan): void {
     ensureDecorTextures(this, C.decor.variants);
     // Drobne detale pod dużym wystrojem znikają, żeby się nie nakładały.
