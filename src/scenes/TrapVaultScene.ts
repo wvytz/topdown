@@ -9,6 +9,11 @@ import { COOP_CONFIG } from '@/config/coopConfig';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import { MINIMAP_CONFIG } from '@/config/minimapConfig';
 import { TRAP_VAULT_CONFIG as C, TRAP_VAULT_VISUAL as V } from '@/config/trapVaultConfig';
+import { VAULT_PROPS } from '@/config/biomePropsConfig';
+import { RenderQuality } from '@/core/displayTypes';
+import { BiomePropsView } from '@/effects/BiomePropsView';
+import { planBiomeProps } from '@/systems/BiomeProps';
+import { vaultReservedTiles, wallsWithoutPillars } from '@/systems/VaultPropSpace';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import { createRng, deriveSeed } from '@/core/random';
 import type { HudData, HudSource, MinimapHudData, Vector2 } from '@/core/types';
@@ -140,6 +145,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
   private creatures: Creature[] = [];
   private lastDt = 16;
   private creatureRng = createRng(1);
+  private props: BiomePropsView | null = null;
 
   constructor() {
     super(SceneKey.TrapVault);
@@ -195,6 +201,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     this.spawnHeroes();
     this.spawnCreatures();
     this.buildAtmosphere();
+    this.buildProps(seed);
     this.floorGfx = this.add.graphics().setDepth(RENDER_DEPTH.floorHazard);
     this.gfx = this.add.graphics().setDepth(RENDER_DEPTH.crusher);
     this.status = uiText(this, 0, 0, '', { color: V.colors.hit, align: 'center' }).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.worldText).setVisible(false);
@@ -214,6 +221,28 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     sound.play(SoundCue.Stomp, this.plan.spawn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.resetKeys());
     diag.note('vault-start', { floor: floorNumber, route: this.plan.route.length, pistons: this.plan.pistons.length, crumbles: this.plan.crumbles.length, sands: this.plan.sands.length, trapdoors: this.plan.trapdoors.length, darts: this.plan.darts.length });
+  }
+
+  /** Wystrój krypty (krok 232): posągi, sarkofagi, misy z ogniem, malowidła i żywe drobiazgi — bez kolizji, poza pułapkami. */
+  private buildProps(seed: number): void {
+    const space = vaultReservedTiles(this.plan, TILE_SIZE);
+    const plan = planBiomeProps(
+      { floor: this.plan.floor, walls: wallsWithoutPillars(this.plan), tilePx: TILE_SIZE, reserved: space.reserved, blockedFaces: space.blockedFaces, route: this.plan.route },
+      VAULT_PROPS,
+      createRng(deriveSeed(seed, VAULT_PROPS.seedSalt)),
+    );
+    this.props = new BiomePropsView(this, {
+      theme: 'vault',
+      floor: this.plan.floor,
+      tilePx: TILE_SIZE,
+      plan,
+      spawn: this.plan.spawn,
+      seed,
+      lightKey: LIGHT_KEY,
+      particleKey: DUST_KEY,
+      lite: screenFx.quality === RenderQuality.Low,
+      pillars: this.plan.obstacles,
+    });
   }
 
   private spawnHeroes(): void {
@@ -441,6 +470,11 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     this.updateFocus();
     this.draw(time);
     this.updateAtmosphere(time, dt);
+    this.props?.update(
+      time,
+      dt,
+      this.players.map((p) => ({ x: p.x, y: p.y, active: !p.isDead, dashing: p.isDashing(time) })),
+    );
   }
 
   private updateExploring(time: number): void {

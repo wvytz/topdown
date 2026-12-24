@@ -52,6 +52,12 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Wystrój Zatopionej cysterny i Komnat Pułapek (krok 232)', 'Nowe rzeczy we wnętrzach obu podziemnych biomów, bez wpływu na rozgrywkę. CYSTERNA: obalony posąg, łódź, wrak auta, pianino z bąblami, automat z napojami, latarnia, telewizory, nurek, muszle otwierające się obok Ciebie, ławice ryb, kraby, gumowe kaczki i cień wielkiej ryby nad głową. KOMNATY PUŁAPEK: szkielet olbrzymiego węża, kamienna dłoń z kulą, sarkofagi, posągi szakali na filarach, kosze z ogniem, dywany, malowidła, obóz poprzedniego śmiałka, sypiący się piasek, skarabeusze i węże.', [
+      ['cysterna — od razu pod wodą', './?hero={hero}&floor=2&seed=7&flooded=1'],
+      ['Komnaty Pułapek — od razu w krypcie', './?hero={hero}&floor=2&seed=7&trapvault=1'],
+      ['cysterna na telefonie', './mobile.html?hero={hero}&floor=2&seed=7&flooded=1'],
+      ['Komnaty Pułapek na telefonie', './mobile.html?hero={hero}&floor=2&seed=7&trapvault=1'],
+    ], '2026-12-24'],
     ['Czcionka na lata 80 (krok 230)', 'Cała gra pisze teraz krojem z salonów gier (grube litery z pełnymi polskimi znakami). Zajrzyj do menu, na wybór bohatera, pauzę i karty za bossa. Działa w każdym eksperymencie z tej strony.', [
       ['gra od menu', './'],
       ['gra na telefonie od menu', './mobile.html'],

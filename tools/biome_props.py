@@ -1,0 +1,1562 @@
+"""
+Generator wystroju dwóch biomów spod prób (krok 232, `#wystroj-biomow`): Zatopionej cysterny i Komnat Pułapek.
+
+Użycie (z katalogu głównego repozytorium):
+  python tools/biome_props.py                       # atlasy do public/assets/sprites/biomes/
+  python tools/biome_props.py --preview tools/out   # dodatkowo arkusz podglądu 3x na posadzkach obu biomów
+
+Każdy biom ma jeden atlas (jedna tekstura = tania paczka rysowania, ważne na telefonie).
+
+Zatopiona cysterna — zatopione resztki dawnej cywilizacji (lore: postapo): kolosalna głowa posągu, wrak łodzi i auta,
+pianino, dzwon, kotwica, powalona kolumna, automat z napojami, latarnia i telewizory, które wciąż świecą, hełm nurka,
+amfory, rozgwiazdy, jeżowce, koralowce, muszla z perłą, ukwiały, gumowa kaczka, łańcuchy, ławice ryb, kraby i cień
+wielkiej ryby. Barwy są jaśniejsze niż na lądzie: scena mnoży je przez turkus (UNDERWATER_VISUAL.tint).
+
+Komnaty Pułapek — piaskowa krypta: szkielet olbrzymiego węża, kamienna dłoń z kulą, sarkofagi, posągi szakala i kota,
+obeliski z runami, misy z ogniem, urny i dzbany kanopskie, obozowisko pechowego poszukiwacza, czaszki, suche krzaki,
+dywany, malowidła i chorągwie na murach, korzenie, skarabeusze, węże oraz posągi i kolumny przykrywające filary
+(filary już mają kolizję, więc rozgrywka się nie zmienia).
+
+Zasady (STYLEGUIDE §3–6): obrys 1 px #1b1a22, rampy z przesunięciem odcienia, pasmowe cieniowanie ze światłem
+z lewej-góry, bez czystej bieli i czerni; jedyna półprzezroczystość to cień kontaktowy (alfa 0,4).
+"""
+import argparse
+import json
+import math
+import os
+import random
+
+from PIL import Image
+
+import tower_ruins_tiles as trt
+from tower_ruins_tiles import CLR, OUT, Img, ok, oks, outline
+
+OUT_DIR = os.path.join(trt.ROOT, 'public', 'assets', 'sprites', 'biomes')
+SHADOW = (0x1b, 0x1a, 0x22, 102)
+
+
+# ---------------- narzędzia rysowania ----------------
+
+def clamp(v, lo, hi):
+    return lo if v < lo else hi if v > hi else v
+
+
+def band(ramp, t):
+    """t w 0..1 -> ton rampy (pasmowo)."""
+    return ramp[int(clamp(t, 0, 0.999) * len(ramp))]
+
+
+def lit(ramp, nx, ny, bias=0.0):
+    """Światło z lewej-góry: nx, ny w -1..1 (normalna w płaszczyźnie)."""
+    return band(ramp, -(nx * 0.6 + ny * 0.8) * 0.5 + 0.5 + bias)
+
+
+def rect(img, x, y, w, h, c):
+    for yy in range(int(y), int(y + h)):
+        for xx in range(int(x), int(x + w)):
+            img.put(xx, yy, c)
+
+
+def ell(img, cx, cy, rx, ry, fn):
+    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+        for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+            nx, ny = (x + .5 - cx) / rx, (y + .5 - cy) / ry
+            if nx * nx + ny * ny <= 1:
+                img.put(x, y, fn(nx, ny) if callable(fn) else fn)
+
+
+def ball(img, cx, cy, rx, ry, ramp, bias=0.0):
+    ell(img, cx, cy, rx, ry, lambda nx, ny: lit(ramp, nx, ny, bias))
+
+
+def poly(img, pts, fn):
+    ys = [p[1] for p in pts]
+    for y in range(int(math.floor(min(ys))), int(math.ceil(max(ys))) + 1):
+        cy = y + .5
+        xs = []
+        for i in range(len(pts)):
+            (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % len(pts)]
+            if (y0 <= cy < y1) or (y1 <= cy < y0):
+                xs.append(x0 + (cy - y0) * (x1 - x0) / (y1 - y0))
+        xs.sort()
+        for a, b in zip(xs[0::2], xs[1::2]):
+            for x in range(int(math.floor(a)), int(math.ceil(b))):
+                if a <= x + .5 <= b:
+                    img.put(x, y, fn(x, y) if callable(fn) else fn)
+
+
+def line(img, x0, y0, x1, y1, c, w=1):
+    n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+    for i in range(n + 1):
+        t = i / n
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        if w <= 1:
+            img.put(int(round(x)), int(round(y)), c)
+        else:
+            rect(img, int(round(x - w / 2)), int(round(y - w / 2)), w, w, c)
+
+
+def curve(pts, steps=40):
+    """Krzywa Béziera (de Casteljau) → lista punktów."""
+    out = []
+    for i in range(steps + 1):
+        t = i / steps
+        p = list(pts)
+        while len(p) > 1:
+            p = [((1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1]) for a, b in zip(p, p[1:])]
+        out.append(p[0])
+    return out
+
+
+def tube(img, pts, w0, w1, ramp, bias=0.0):
+    """Wstęga o grubości od w0 do w1 wzdłuż punktów, cieniowana jak walec."""
+    n = len(pts)
+    for i, (x, y) in enumerate(pts):
+        r = (w0 + (w1 - w0) * i / max(1, n - 1)) / 2
+        a, b = pts[max(0, i - 1)], pts[min(n - 1, i + 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        d = math.hypot(dx, dy) or 1
+        ox, oy = -dy / d, dx / d
+        for py in range(int(y - r) - 1, int(y + r) + 2):
+            for px in range(int(x - r) - 1, int(x + r) + 2):
+                vx, vy = px + .5 - x, py + .5 - y
+                if vx * vx + vy * vy <= r * r:
+                    s = (vx * ox + vy * oy) / max(.5, r)
+                    img.put(px, py, lit(ramp, s * ox, s * oy, bias))
+
+
+def speckle(img, color, count, rng, only=None):
+    """Plamki na już narysowanych pikselach (mech, rdza, pąkle)."""
+    pix = [(x, y) for y in range(img.h) for x in range(img.w) if img.p[y][x][3] == 255 and (only is None or img.p[y][x] in only)]
+    for _ in range(min(count, len(pix))):
+        x, y = pix[rng.randrange(len(pix))]
+        img.put(x, y, color)
+
+
+def patch(img, cx, cy, rx, ry, ramp, rng, density=0.75):
+    """Nieregularna łata (mech, glony) — tylko na istniejących pikselach."""
+    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+        for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+            nx, ny = (x + .5 - cx) / rx, (y + .5 - cy) / ry
+            c = img.get(x, y)
+            if c and c[3] == 255 and c != OUT and nx * nx + ny * ny <= 1 and rng.random() < density:
+                img.put(x, y, lit(ramp, nx, ny))
+
+
+def shadow(img, cx, cy, rx, ry):
+    for y in range(img.h):
+        for x in range(img.w):
+            nx, ny = (x + .5 - cx) / rx, (y + .5 - cy) / ry
+            if nx * nx + ny * ny <= 1 and img.p[y][x][3] == 0:
+                img.put(x, y, SHADOW)
+
+
+def done(img, shade=None, out=True):
+    if out:
+        outline(img, OUT)
+    if shade:
+        shadow(img, *shade)
+    return img
+
+
+def flipx(img):
+    o = Img(img.w, img.h)
+    for y in range(img.h):
+        o.p[y] = list(reversed(img.p[y]))
+    return o
+
+
+# ---------------- palety ----------------
+
+# Cysterna (przed turkusową nakładką — jaśniej i cieplej niż w grze).
+STONE = oks((.42, .030, 200), (.54, .035, 190), (.66, .040, 170), (.77, .040, 140), (.86, .035, 110))
+SILT = oks((.44, .050, 80), (.55, .060, 85), (.66, .060, 90), (.76, .055, 92))
+MOSS = oks((.45, .100, 150), (.60, .140, 140), (.74, .160, 130), (.86, .140, 120))
+WOOD = oks((.34, .060, 45), (.46, .080, 55), (.58, .090, 62), (.70, .085, 70))
+RUST = oks((.40, .100, 30), (.52, .130, 40), (.64, .130, 55), (.74, .100, 70))
+PAINT = oks((.46, .080, 250), (.58, .100, 235), (.70, .095, 220), (.82, .060, 210))
+RED = oks((.45, .150, 25), (.58, .180, 28), (.70, .170, 35), (.82, .110, 45))
+BRASS = oks((.45, .080, 75), (.60, .110, 85), (.74, .125, 90), (.87, .100, 95))
+VERDI = oks((.48, .070, 170), (.62, .090, 172), (.75, .085, 175), (.87, .055, 180))
+IRON = oks((.34, .025, 250), (.46, .025, 245), (.60, .022, 240), (.73, .018, 235))
+IVORY = oks((.62, .040, 90), (.76, .045, 92), (.87, .040, 95), (.94, .025, 98))
+PIANO = oks((.20, .030, 20), (.28, .045, 25), (.38, .060, 35), (.50, .065, 45))
+PINK = oks((.55, .140, 5), (.68, .150, 0), (.80, .120, 355), (.90, .060, 350))
+PURPLE = oks((.48, .140, 300), (.62, .150, 305), (.76, .120, 310), (.88, .070, 315))
+ORANGE = oks((.55, .150, 45), (.70, .170, 58), (.82, .150, 75), (.92, .090, 90))
+DUCK = oks((.66, .140, 80), (.80, .170, 92), (.90, .170, 100), (.95, .110, 103))
+GLOW = oks((.70, .120, 180), (.82, .140, 170), (.92, .120, 160), (.97, .060, 150))
+BULB = oks((.72, .130, 75), (.86, .150, 90), (.94, .120, 100), (.97, .060, 105))
+
+# Krypta.
+SAND = oks((.46, .075, 60), (.58, .090, 68), (.70, .095, 75), (.80, .085, 82))
+LIME = oks((.40, .040, 65), (.52, .050, 70), (.64, .055, 76), (.75, .055, 82), (.85, .045, 88))
+TERRA = oks((.34, .090, 35), (.44, .110, 40), (.55, .120, 45), (.66, .100, 55))
+GOLD = oks((.45, .080, 70), (.60, .120, 80), (.74, .135, 90), (.87, .110, 98))
+LAPIS = oks((.28, .110, 262), (.40, .130, 258), (.52, .140, 250), (.66, .100, 240))
+JADE = oks((.36, .070, 170), (.48, .100, 172), (.62, .100, 175), (.76, .070, 180))
+CRIMSON = oks((.28, .110, 20), (.38, .140, 24), (.50, .160, 28), (.62, .130, 35))
+BONE = oks((.56, .035, 80), (.70, .042, 85), (.82, .038, 90), (.90, .028, 95))
+BASALT = oks((.22, .020, 60), (.30, .025, 62), (.40, .025, 65), (.50, .022, 68))
+DRY = oks((.30, .050, 55), (.42, .060, 65), (.55, .070, 75), (.66, .065, 85))
+CLOTH = oks((.34, .040, 90), (.46, .050, 95), (.58, .050, 100), (.70, .040, 105))
+FIRE = oks((.55, .170, 35), (.70, .180, 55), (.83, .160, 80), (.93, .100, 95))
+EYE = ok(.92, .130, 180)
+
+UW = {}
+TV = {}
+
+
+def frame(sheet, name, w, h):
+    def deco(fn):
+        sheet[name] = (w, h, fn)
+        return fn
+    return deco
+
+
+def make(sheet, name):
+    w, h, fn = sheet[name]
+    img = Img(w, h)
+    res = fn(img)
+    return res if res is not None else img
+
+
+# ================= Zatopiona cysterna =================
+
+@frame(UW, 'statue', 76, 66)
+def uw_statue(img):
+    """Kolosalna głowa posągu leżąca na boku w mule: opaska, zamknięte oczy, nos, usta, pęknięcie, mech."""
+    rng = random.Random(231)
+    ball(img, 36, 30, 27, 28, STONE, 0.02)
+    # Opaska z klejnotem.
+    for y in range(8, 17):
+        for x in range(9, 64):
+            c = img.get(x, y)
+            if c and c[3]:
+                nx = (x - 36) / 27
+                img.put(x, y, lit(STONE, nx, -0.4, -0.18) if y not in (8, 16) else STONE[0])
+    for x in range(12, 62, 6):
+        rect(img, x, 11, 3, 3, STONE[1])
+    ball(img, 36, 12, 3.5, 3.5, VERDI)
+    # Łuki brwiowe i zamknięte oczy.
+    for ex in (24, 48):
+        for i, (x, y) in enumerate(curve([(ex - 9, 26), (ex, 20), (ex + 9, 26)], 24)):
+            rect(img, x, y, 2, 2, STONE[4])
+            rect(img, x, y + 2, 2, 1, STONE[1])
+        for x, y in curve([(ex - 7, 31), (ex, 35), (ex + 7, 31)], 18):
+            rect(img, x, y, 1, 2, STONE[0])
+        for x, y in curve([(ex - 6, 29), (ex, 27), (ex + 6, 29)], 14):
+            img.put(int(x), int(y), STONE[3])
+    # Nos: klin z jasną lewą stroną.
+    poly(img, [(34, 24), (38, 24), (42, 43), (30, 43)], lambda x, y: STONE[4] if x < 35 else STONE[2] if x < 39 else STONE[1])
+    rect(img, 31, 43, 11, 2, STONE[0])
+    # Usta.
+    for x, y in curve([(27, 50), (36, 47), (45, 50)], 24):
+        rect(img, x, y, 1, 2, STONE[0])
+    for x, y in curve([(29, 52), (36, 56), (43, 52)], 20):
+        rect(img, x, y, 2, 2, STONE[3])
+    # Pęknięcie przez policzek.
+    px, py = 55, 18
+    for _ in range(26):
+        nx, ny = px + rng.choice((-1, 0, -1)), py + 1
+        line(img, px, py, nx, ny, STONE[0])
+        px, py = nx, ny
+    patch(img, 14, 20, 10, 8, MOSS, rng, .7)
+    patch(img, 58, 40, 8, 10, MOSS, rng, .65)
+    patch(img, 30, 4, 12, 4, MOSS, rng, .6)
+    speckle(img, STONE[1], 60, rng)
+    outline(img, OUT)
+    # Muł zasypuje podbródek.
+    mound = Img(img.w, img.h)
+    for x in range(2, 74):
+        t = (x - 38) / 36
+        top = 56 + int(t * t * 8) + int(math.sin(x / 5.0) * 1.5)
+        for y in range(top, 64):
+            mound.put(x, y, SILT[3] if y == top else SILT[2] if y < top + 3 else SILT[1])
+    for _ in range(14):
+        x, y = rng.randrange(8, 68), rng.randrange(60, 63)
+        mound.put(x, y, SILT[0])
+    outline(mound, OUT)
+    img.blit(mound, 0, 0)
+    shadow(img, 38, 62, 37, 4)
+    return img
+
+
+@frame(UW, 'boat', 96, 50)
+def uw_boat(img):
+    """Wrak łodzi wiosłowej z góry: burta, wręgi, ławki, dziura w dnie, wiosło obok, żagiel w strzępach."""
+    rng = random.Random(232)
+    hull = curve([(4, 24), (30, 2), (70, 4), (90, 20)], 30) + curve([(90, 20), (78, 40), (40, 46), (4, 24)], 30)
+    poly(img, hull, lambda x, y: WOOD[2] if y < 14 else WOOD[1])
+    inner = curve([(11, 24), (32, 9), (68, 10), (84, 21)], 30) + curve([(84, 21), (72, 35), (40, 39), (11, 24)], 30)
+    poly(img, inner, lambda x, y: WOOD[0] if (x + y // 2) % 9 else ok(.26, .045, 40))
+    for x, y in inner:
+        rect(img, x, y, 2, 1, WOOD[3] if y < 22 else WOOD[2])
+    # Ławki i wręgi.
+    for x0 in (30, 52, 70):
+        rect(img, x0, 13, 5, 23 - (6 if x0 == 70 else 0), WOOD[2])
+        rect(img, x0, 13, 2, 23 - (6 if x0 == 70 else 0), WOOD[3])
+    # Dziura w dnie: ciemna, z drzazgami.
+    poly(img, [(38, 22), (44, 18), (49, 24), (47, 32), (41, 30), (36, 33)], ok(.18, .040, 230))
+    for (a, b) in (((38, 22), (35, 19)), ((49, 24), (53, 23)), ((41, 30), (42, 34))):
+        line(img, a[0], a[1], b[0], b[1], WOOD[3])
+    # Żagiel w strzępach na dziobie.
+    poly(img, [(62, 15), (80, 18), (76, 24), (70, 22), (68, 30), (60, 26)], lambda x, y: IVORY[1] if (x * 3 + y) % 11 > 2 else IVORY[0])
+    line(img, 58, 14, 82, 34, WOOD[0], 2)
+    patch(img, 20, 34, 12, 6, MOSS, rng, .6)
+    patch(img, 80, 26, 8, 5, MOSS, rng, .55)
+    speckle(img, IVORY[2], 14, rng, only={WOOD[1], WOOD[2]})
+    outline(img, OUT)
+    # Wiosło obok.
+    oar = Img(img.w, img.h)
+    line(oar, 18, 47, 58, 45, WOOD[2], 2)
+    ell(oar, 63, 45, 7, 3, lambda nx, ny: WOOD[3] if ny < 0 else WOOD[1])
+    outline(oar, OUT)
+    img.blit(oar, 0, 0)
+    shadow(img, 48, 42, 42, 6)
+    return img
+
+
+@frame(UW, 'car', 88, 54)
+def uw_car(img):
+    """Wrak samochodu (resztka dawnego świata) z boku: spłowiała czerwień, rdza, kabina z szybami, koła na flakach."""
+    rng = random.Random(233)
+    paint = oks((.40, .100, 28), (.50, .135, 30), (.60, .145, 33), (.72, .110, 45))
+    glass = (ok(.26, .040, 220), ok(.50, .060, 205), ok(.74, .050, 200))
+    shadow(img, 44, 47, 42, 6)
+    # Kabina (dach i słupki), potem dolna bryła z maską po prawej i bagażnikiem po lewej.
+    poly(img, [(19, 26), (27, 11), (31, 9), (55, 9), (60, 12), (69, 26)], lambda x, y: paint[3] if y < 12 else paint[2])
+    poly(img, [(4, 27), (9, 24), (70, 24), (83, 29), (85, 33), (85, 41), (80, 43), (6, 43), (3, 38)],
+         lambda x, y: paint[3] if y < 26 else paint[2] if y < 33 else paint[1] if y < 39 else paint[0])
+    # Szyby z odblaskiem; przednia pęknięta.
+    for pts in ([(23, 24), (30, 13), (41, 13), (41, 24)], [(45, 13), (55, 13), (64, 24), (45, 24)]):
+        poly(img, pts, lambda x, y: glass[2] if (x + y) % 23 < 2 else glass[1] if x + y < 52 else glass[0])
+    line(img, 51, 15, 57, 21, IVORY[1])
+    line(img, 55, 18, 53, 23, IVORY[1])
+    # Listwa, drzwi, klamki.
+    line(img, 5, 33, 83, 33, IRON[3])
+    for x in (22, 43, 66):
+        line(img, x, 25, x, 40, paint[0])
+    rect(img, 37, 28, 4, 1, IRON[3]); rect(img, 59, 28, 4, 1, IRON[3])
+    # Reflektor (jeszcze świeci), tylna lampa, zderzaki.
+    rect(img, 81, 30, 4, 4, BULB[2]); rect(img, 82, 31, 2, 2, BULB[3])
+    rect(img, 4, 29, 3, 4, paint[3])
+    rect(img, 79, 40, 8, 3, IRON[2]); rect(img, 1, 39, 7, 3, IRON[2])
+    # Nadkola i koła z kołpakami.
+    for wx in (20, 68):
+        ell(img, wx, 42, 11, 10, lambda nx, ny: paint[0])
+        ell(img, wx, 43, 9, 8.5, lambda nx, ny: IRON[1] if ny < -.55 else IRON[0])
+        ell(img, wx, 43, 4.5, 4.2, lambda nx, ny: IRON[3] if nx + ny < 0 else IRON[2])
+        img.put(wx, 43, IRON[0])
+    # Rdza, glony na dachu i pąkle.
+    for cx, cy, rx, ry in ((12, 37, 7, 4), (77, 36, 5, 4), (50, 39, 8, 3), (33, 11, 4, 2)):
+        patch(img, cx, cy, rx, ry, RUST, rng, .7)
+    patch(img, 50, 10, 9, 3, MOSS, rng, .8)
+    patch(img, 8, 25, 6, 3, MOSS, rng, .7)
+    for _ in range(9):
+        x, y = rng.randrange(8, 80), rng.randrange(26, 40)
+        if img.get(x, y) and img.get(x, y)[3] == 255:
+            img.put(x, y, IVORY[2])
+            img.put(x + 1, y + 1, IVORY[0])
+    outline(img, OUT)
+    return img
+
+
+@frame(UW, 'piano', 56, 54)
+def uw_piano(img):
+    """Zatopione pianino: czarny korpus, klawiatura z czarnymi klawiszami, otwarta klapa, świecznik, stołek."""
+    rng = random.Random(234)
+    # Klapa i korpus (góra + front).
+    poly(img, [(6, 4), (48, 4), (52, 12), (4, 12)], lambda x, y: PIANO[3] if y < 6 else PIANO[2])
+    poly(img, [(4, 12), (52, 12), (52, 36), (4, 36)], lambda x, y: PIANO[1])
+    rect(img, 6, 14, 44, 12, PIANO[2])
+    rect(img, 6, 14, 44, 1, PIANO[3])
+    rect(img, 11, 17, 34, 6, PIANO[0])
+    # Nuty na pulpicie.
+    rect(img, 22, 15, 12, 10, IVORY[2])
+    for y in (17, 19, 21):
+        rect(img, 23, y, 10, 1, IRON[0])
+    img.put(26, 18, IRON[0]); img.put(30, 20, IRON[0])
+    # Klawiatura.
+    rect(img, 2, 28, 52, 9, PIANO[0])
+    for x in range(4, 52, 3):
+        rect(img, x, 29, 2, 7, IVORY[3] if x % 2 else IVORY[2])
+    for i, x in enumerate(range(6, 50, 3)):
+        if i % 7 not in (2, 6):
+            rect(img, x, 29, 1, 4, PIANO[0])
+    # Brakujący klawisz i nogi.
+    rect(img, 31, 29, 3, 7, PIANO[0])
+    for x in (6, 46):
+        rect(img, x, 37, 4, 9, PIANO[1])
+        rect(img, x, 37, 1, 9, PIANO[3])
+    rect(img, 12, 38, 32, 2, PIANO[2])
+    # Świecznik.
+    for x in (9, 45):
+        rect(img, x, 1, 2, 5, BRASS[2])
+        img.put(x, 0, BRASS[3])
+    patch(img, 50, 10, 6, 8, MOSS, rng, .65)
+    patch(img, 8, 40, 5, 6, MOSS, rng, .6)
+    speckle(img, VERDI[1], 8, rng, only={PIANO[1], PIANO[2]})
+    outline(img, OUT)
+    shadow(img, 28, 46, 27, 6)
+    return img
+
+
+@frame(UW, 'bell', 40, 44)
+def uw_bell(img):
+    """Dzwon z brązu w mule, ze śniedzią i pękniętym brzegiem."""
+    rng = random.Random(235)
+    ell(img, 20, 8, 5, 4, lambda nx, ny: VERDI[1])
+    ell(img, 20, 8, 2, 1.5, CLR)
+    for y in range(9, 34):
+        t = (y - 9) / 25
+        half = 7 + 9 * t ** 1.7 + (3 if y > 30 else 0)
+        for x in range(int(20 - half), int(20 + half)):
+            nx = (x + .5 - 20) / half
+            img.put(x, y, lit(BRASS, nx, -0.15, -0.02))
+    for y in (14, 27):
+        for x in range(img.w):
+            c = img.get(x, y)
+            if c and c[3]:
+                img.put(x, y, BRASS[0])
+    ell(img, 20, 34, 19, 5, lambda nx, ny: BRASS[2] if ny < 0 else BRASS[1])
+    ell(img, 20, 35, 14, 3, ok(.22, .045, 230))
+    ball(img, 21, 36, 3, 2.5, BRASS, -.1)
+    patch(img, 12, 22, 7, 10, VERDI, rng, .8)
+    patch(img, 28, 31, 8, 5, VERDI, rng, .7)
+    patch(img, 24, 12, 4, 4, VERDI, rng, .7)
+    poly(img, [(31, 36), (34, 31), (36, 37)], CLR)
+    outline(img, OUT)
+    shadow(img, 22, 39, 18, 5)
+    return img
+
+
+@frame(UW, 'anchor', 40, 48)
+def uw_anchor(img):
+    """Kotwica oparta w mule i kawał łańcucha."""
+    rng = random.Random(236)
+    ell(img, 20, 7, 6, 6, lambda nx, ny: IRON[2] if ny < 0 else IRON[1])
+    ell(img, 20, 7, 3, 3, CLR)
+    rect(img, 18, 11, 4, 28, IRON[2])
+    rect(img, 18, 11, 1, 28, IRON[3])
+    rect(img, 21, 11, 1, 28, IRON[0])
+    rect(img, 9, 15, 22, 4, IRON[2])
+    rect(img, 9, 15, 22, 1, IRON[3])
+    for x in (8, 31):
+        ball(img, x, 17, 3, 3, IRON)
+    arm = curve([(4, 29), (8, 46), (32, 46), (36, 29)], 40)
+    tube(img, arm, 5, 5, IRON)
+    for tip, sgn in (((4, 30), -1), ((36, 30), 1)):
+        poly(img, [(tip[0] - 4, tip[1] + 4), (tip[0], tip[1] - 6), (tip[0] + 4, tip[1] + 4)], lambda x, y: IRON[2] if x < tip[0] else IRON[1])
+    patch(img, 20, 34, 5, 9, RUST, rng, .7)
+    patch(img, 10, 40, 6, 4, RUST, rng, .7)
+    patch(img, 33, 36, 4, 6, MOSS, rng, .6)
+    outline(img, OUT)
+    shadow(img, 22, 44, 18, 4)
+    return img
+
+
+@frame(UW, 'chain', 20, 44)
+def uw_chain(img):
+    """Łańcuch zwisający z muru (ogniwa na przemian)."""
+    y = 1
+    i = 0
+    while y < 40:
+        cx = 10 + int(round(math.sin(y / 9) * 2))
+        if i % 2 == 0:
+            ell(img, cx, y + 4, 3.5, 4.5, lambda nx, ny: IRON[3] if nx < -0.3 else IRON[1])
+            ell(img, cx, y + 4, 1.3, 2.4, CLR)
+        else:
+            rect(img, cx - 1, y + 1, 2, 7, IRON[2])
+            rect(img, cx - 1, y + 1, 1, 7, IRON[3])
+        y += 6
+        i += 1
+    patch(img, 10, 30, 4, 10, RUST, random.Random(237), .4)
+    return done(img)
+
+
+@frame(UW, 'column', 78, 32)
+def uw_column(img):
+    """Powalona kolumna: trzy bębny z żłobkowaniem i oderwana głowica."""
+    rng = random.Random(238)
+    for x0, x1, dy in ((3, 26, 0), (28, 50, 3), (52, 62, -1)):
+        y0, y1 = 7 + dy, 23 + dy
+        for y in range(y0, y1):
+            ny = (y + .5 - (y0 + y1) / 2) / ((y1 - y0) / 2)
+            for x in range(x0, x1):
+                c = lit(STONE, 0, ny, .02)
+                if (y - y0) % 4 == 2:
+                    c = STONE[max(0, STONE.index(c) - 1)]
+                img.put(x, y, c)
+        ell(img, x1 - 1, (y0 + y1) / 2, 4, (y1 - y0) / 2, lambda nx, ny: STONE[3] if nx < 0 else STONE[2])
+        ell(img, x1 - 1, (y0 + y1) / 2, 2, (y1 - y0) / 4, STONE[1])
+    poly(img, [(63, 4), (74, 8), (73, 27), (62, 25)], lambda x, y: STONE[3] if y < 14 else STONE[2])
+    ball(img, 69, 9, 5, 4, STONE, .05)
+    ball(img, 68, 24, 5, 4, STONE, -.1)
+    for _ in range(10):
+        x, y = rng.randrange(3, 66), rng.randrange(24, 28)
+        rect(img, x, y, 2, 2, STONE[2])
+    patch(img, 18, 10, 12, 5, MOSS, rng, .65)
+    patch(img, 55, 20, 9, 5, MOSS, rng, .55)
+    outline(img, OUT)
+    shadow(img, 40, 27, 38, 4)
+    return img
+
+
+@frame(UW, 'vending', 32, 50)
+def uw_vending(img):
+    """Automat z napojami pod murem — wciąż podświetlony."""
+    rng = random.Random(239)
+    rect(img, 4, 2, 24, 8, RED[2])
+    rect(img, 4, 2, 24, 2, RED[3])
+    rect(img, 4, 10, 24, 34, RED[1])
+    rect(img, 4, 10, 3, 34, RED[2])
+    rect(img, 25, 10, 3, 34, RED[0])
+    rect(img, 7, 4, 18, 4, BULB[2])
+    for x in range(9, 23, 4):
+        rect(img, x, 5, 2, 2, RED[0])
+    rect(img, 7, 12, 15, 21, GLOW[1])
+    rect(img, 7, 12, 15, 2, GLOW[3])
+    for row in range(3):
+        rect(img, 7, 17 + row * 7, 15, 1, IRON[1])
+        for col, ramp in enumerate((ORANGE, PURPLE, MOSS, PINK)):
+            if (row, col) in ((1, 2), (2, 0)):
+                continue
+            x = 8 + col * 4
+            rect(img, x, 13 + row * 7, 2, 4, ramp[1])
+            img.put(x, 13 + row * 7, ramp[3])
+    rect(img, 23, 14, 3, 6, IRON[2])
+    img.put(24, 15, BULB[3])
+    rect(img, 8, 36, 16, 5, IRON[0])
+    rect(img, 8, 36, 16, 1, IRON[2])
+    rect(img, 5, 44, 4, 2, IRON[1]); rect(img, 23, 44, 4, 2, IRON[1])
+    patch(img, 26, 40, 5, 8, MOSS, rng, .65)
+    patch(img, 6, 4, 4, 4, MOSS, rng, .5)
+    line(img, 9, 13, 14, 20, IVORY[3])
+    outline(img, OUT)
+    shadow(img, 17, 45, 15, 5)
+    return img
+
+
+@frame(UW, 'lamp', 24, 60)
+def uw_lamp(img):
+    """Latarnia uliczna — zgięta, ale żarówka wciąż świeci."""
+    rng = random.Random(240)
+    rect(img, 8, 14, 3, 40, IRON[1])
+    rect(img, 8, 14, 1, 40, IRON[3])
+    tube(img, curve([(9, 15), (9, 3), (17, 3), (17, 10)], 30), 3, 3, IRON)
+    poly(img, [(12, 9), (22, 9), (21, 12), (13, 12)], IRON[2])
+    ell(img, 17, 14, 5, 3.5, lambda nx, ny: BULB[3] if nx < .2 and ny < .3 else BULB[2])
+    ell(img, 9.5, 54, 7, 3, lambda nx, ny: IRON[2] if ny < 0 else IRON[1])
+    rect(img, 6, 30, 7, 2, IRON[2])
+    patch(img, 9, 40, 3, 12, RUST, rng, .55)
+    patch(img, 10, 52, 6, 4, MOSS, rng, .6)
+    outline(img, OUT)
+    shadow(img, 12, 56, 10, 3)
+    return img
+
+
+@frame(UW, 'tv', 42, 36)
+def uw_tv(img):
+    """Dwa stare telewizory: dolny martwy z pękniętym ekranem, na górnym komunikat „do wieży” (strzałka w górę)."""
+    rng = random.Random(241)
+    for (x, y, w, h, screen, ramp) in ((4, 17, 30, 17, False, WOOD), (12, 2, 24, 15, True, IRON)):
+        rect(img, x, y, w, 3, ramp[3])
+        rect(img, x, y + 3, w, h - 3, ramp[2])
+        rect(img, x + w - 6, y + 3, 6, h - 3, ramp[1])
+        sx, sy, sw, sh = x + 2, y + 5, w - 10, h - 7
+        rect(img, sx - 1, sy - 1, sw + 2, sh + 2, ramp[0])
+        rect(img, sx, sy, sw, sh, GLOW[0] if screen else ok(.30, .030, 220))
+        if screen:
+            cx = sx + sw // 2
+            for i in range(3):
+                rect(img, cx - i, sy + 1 + i, 1 + i * 2, 1, GLOW[3])
+            rect(img, cx, sy + 4, 1, sh - 5, GLOW[3])
+            rect(img, sx, sy + sh - 1, sw, 1, GLOW[1])
+        else:
+            line(img, sx + 2, sy + 1, sx + 9, sy + 8, IVORY[1])
+            line(img, sx + 6, sy + 4, sx + 12, sy + 3, IVORY[1])
+        img.put(x + w - 3, y + 6, BRASS[2]); img.put(x + w - 3, y + 9, BRASS[2])
+    line(img, 34, 30, 40, 33, IRON[0])
+    line(img, 40, 33, 37, 34, IRON[0])
+    patch(img, 8, 30, 6, 5, MOSS, rng, .65)
+    outline(img, OUT)
+    shadow(img, 21, 33, 20, 3)
+    return img
+
+
+@frame(UW, 'diver', 34, 32)
+def uw_diver(img):
+    """Mosiężny hełm nurka z okienkami, obok ołowiany but — ktoś tu kiedyś schodził."""
+    rng = random.Random(242)
+    ell(img, 14, 24, 13, 5, lambda nx, ny: BRASS[1] if ny < 0 else BRASS[0])
+    ball(img, 14, 14, 11, 11, BRASS, .03)
+    ell(img, 12, 15, 5.5, 5.5, BRASS[0])
+    ell(img, 12, 15, 4, 4, lambda nx, ny: ok(.70, .070, 200) if nx + ny < -.4 else ok(.30, .050, 220))
+    for a in range(0, 360, 60):
+        img.put(int(12 + 5 * math.cos(math.radians(a))), int(15 + 5 * math.sin(math.radians(a))), BRASS[3])
+    ell(img, 22, 13, 3, 3.5, BRASS[0]); ell(img, 22, 13, 1.6, 2, ok(.35, .05, 220))
+    rect(img, 11, 1, 6, 3, BRASS[2])
+    for x in range(5, 25, 4):
+        img.put(x, 24, BRASS[3])
+    # But z ołowianą podeszwą.
+    rect(img, 25, 18, 6, 8, WOOD[1]); rect(img, 25, 18, 2, 8, WOOD[2])
+    rect(img, 25, 26, 8, 3, IRON[1]); rect(img, 25, 26, 8, 1, IRON[2])
+    patch(img, 20, 8, 5, 4, VERDI, rng, .7)
+    patch(img, 5, 22, 5, 4, VERDI, rng, .6)
+    outline(img, OUT)
+    shadow(img, 18, 28, 16, 4)
+    return img
+
+
+def amphora(img, broken, seed):
+    rng = random.Random(seed)
+    if broken:
+        poly(img, [(3, 14), (6, 8), (10, 11), (13, 7), (17, 15), (14, 21), (6, 21)], lambda x, y: RUST[2] if x < 9 else RUST[1])
+        ell(img, 10, 13, 5, 3, ok(.24, .05, 30))
+        poly(img, [(18, 19), (23, 17), (22, 22)], RUST[2])
+        rect(img, 1, 21, 4, 2, RUST[1])
+    else:
+        ball(img, 12, 15, 7, 8, RUST, .03)
+        rect(img, 9, 3, 6, 6, RUST[2]); rect(img, 9, 3, 2, 6, RUST[3])
+        rect(img, 8, 2, 8, 2, RUST[3])
+        for side, x in ((-1, 6), (1, 18)):
+            tube(img, curve([(12 + side * 3, 5), (x + side * 2, 6), (x, 12)], 16), 2, 2, RUST)
+        rect(img, 6, 14, 13, 1, RUST[0])
+        for x in range(7, 18, 3):
+            img.put(x, 16, IVORY[1])
+    patch(img, 8, 18, 4, 3, MOSS, rng, .6)
+    done(img, (12, 22, 9, 2))
+
+
+@frame(UW, 'amphora_0', 24, 25)
+def uw_amphora0(img):
+    amphora(img, False, 243)
+
+
+@frame(UW, 'amphora_1', 24, 25)
+def uw_amphora1(img):
+    amphora(img, True, 244)
+
+
+def starfish(img, ramp, rot):
+    pts = []
+    for i in range(10):
+        a = math.radians(rot + i * 36 - 90)
+        r = 8 if i % 2 == 0 else 3.4
+        pts.append((9 + math.cos(a) * r, 9 + math.sin(a) * r))
+    poly(img, pts, lambda x, y: ramp[2] if x + y < 17 else ramp[1])
+    for i in range(5):
+        a = math.radians(rot + i * 72 - 90)
+        for r in (2, 4, 6):
+            img.put(int(9 + math.cos(a) * r), int(9 + math.sin(a) * r), ramp[3])
+    done(img, (10, 11, 8, 7))
+
+
+@frame(UW, 'starfish_0', 19, 19)
+def uw_star0(img):
+    starfish(img, ORANGE, 8)
+
+
+@frame(UW, 'starfish_1', 19, 19)
+def uw_star1(img):
+    starfish(img, PINK, 33)
+
+
+@frame(UW, 'urchin', 20, 18)
+def uw_urchin(img):
+    rng = random.Random(245)
+    for i in range(22):
+        a = math.radians(i * 360 / 22 + rng.uniform(-5, 5))
+        r = rng.uniform(7, 9)
+        line(img, 10, 9, 10 + math.cos(a) * r, 9 + math.sin(a) * r * .85, PURPLE[1 if math.sin(a) > 0 else 2])
+    ball(img, 10, 9, 5, 4.5, PURPLE, -.05)
+    for p in ((8, 7), (12, 10), (10, 12)):
+        img.put(p[0], p[1], PURPLE[3])
+    return done(img, (11, 13, 8, 4), out=False)
+
+
+@frame(UW, 'tire', 24, 20)
+def uw_tire(img):
+    ell(img, 12, 10, 11, 8, lambda nx, ny: IRON[1] if ny < -.3 else IRON[0])
+    for i in range(14):
+        a = math.radians(i * 360 / 14)
+        img.put(int(12 + math.cos(a) * 9.4), int(10 + math.sin(a) * 6.6), IRON[2])
+    ell(img, 12, 10, 5.5, 3.6, IRON[2])
+    ell(img, 12, 10.5, 4, 2.4, SILT[1])
+    patch(img, 17, 14, 6, 4, MOSS, random.Random(246), .6)
+    return done(img, (13, 15, 10, 4))
+
+
+def brain(img, ramp, seed):
+    rng = random.Random(seed)
+    ball(img, 16, 14, 14, 11, ramp)
+    for k in range(7):
+        x, y = rng.randrange(6, 26), rng.randrange(6, 20)
+        dx = rng.choice((-1, 1))
+        for i in range(10):
+            c = img.get(x, y)
+            if c and c[3]:
+                img.put(x, y, ramp[0])
+                if img.get(x, y - 1) and img.get(x, y - 1)[3]:
+                    img.put(x, y - 1, ramp[3])
+            x += dx
+            y += rng.choice((-1, 0, 0, 1))
+    done(img, (18, 23, 13, 4))
+
+
+@frame(UW, 'brain_0', 32, 28)
+def uw_brain0(img):
+    brain(img, PINK, 247)
+
+
+@frame(UW, 'brain_1', 32, 28)
+def uw_brain1(img):
+    brain(img, MOSS, 248)
+
+
+def clam(img, open_):
+    """Muszla olbrzymia: dolna połówka z żebrami, górna unosi się i odsłania perłę."""
+    lower = [(3, 17), (8, 27), (18, 30), (28, 27), (33, 17)]
+    poly(img, lower, lambda x, y: PURPLE[2] if (x + 3) % 6 < 3 else PURPLE[1])
+    for x in range(3, 34):
+        img.put(x, 17 + (1 if (x // 3) % 2 else 0), PURPLE[3])
+    if open_ == 0:
+        upper = [(3, 17), (6, 9), (18, 5), (30, 9), (33, 17), (28, 19), (18, 20), (8, 19)]
+        poly(img, upper, lambda x, y: PURPLE[3] if (x + 3) % 6 < 2 else PURPLE[2])
+    else:
+        lift = 6 if open_ == 1 else 11
+        ell(img, 18, 18, 13, 5, lambda nx, ny: PINK[3] if ny > 0 else PINK[2])
+        upper = [(4, 16 - lift // 2), (7, 9 - lift // 2 - 3), (18, 1), (29, 9 - lift // 2 - 3), (32, 16 - lift // 2), (18, 18 - lift)]
+        poly(img, upper, lambda x, y: PURPLE[2] if (x + 3) % 6 < 2 else PURPLE[1])
+        if open_ == 2:
+            ball(img, 18, 17, 5, 5, GLOW, .15)
+            img.put(16, 15, GLOW[3]); img.put(17, 15, GLOW[3])
+        else:
+            ball(img, 18, 19, 3.5, 3, GLOW, .1)
+    return done(img, (19, 29, 16, 4))
+
+
+@frame(UW, 'clam_0', 36, 33)
+def uw_clam0(img):
+    return clam(img, 0)
+
+
+@frame(UW, 'clam_1', 36, 33)
+def uw_clam1(img):
+    return clam(img, 1)
+
+
+@frame(UW, 'clam_2', 36, 33)
+def uw_clam2(img):
+    return clam(img, 2)
+
+
+def anemone(img, ramp, phase, seed):
+    rng = random.Random(seed)
+    ell(img, 14, 23, 7, 4, lambda nx, ny: ramp[1] if ny < 0 else ramp[0])
+    for i in range(11):
+        bx = 8 + i * 1.2
+        sway = math.sin(phase * 2.1 + i * .9) * 3
+        top = 6 + abs(i - 5) * 1.3 + rng.uniform(-1.5, 1.5)
+        tx = 3 + i * 2.2 + sway
+        pts = curve([(bx, 22), (bx + (tx - bx) * .2, 15), (tx, top)], 14)
+        tube(img, pts, 2.6, 1.6, ramp, .06 if i % 2 else -.06)
+        ex, ey = pts[-1]
+        rect(img, ex - .5, ey - 1, 2, 2, GLOW[2] if i % 3 else GLOW[3])
+    done(img, (15, 25, 9, 3))
+
+
+for _k, _ramp in enumerate((PINK, PURPLE)):
+    for _f in range(3):
+        def _fn(img, ramp=_ramp, f=_f, seed=250 + _k):
+            anemone(img, ramp, f, seed)
+        UW[f'anemone{_k}_{_f}'] = (28, 28, _fn)
+
+
+@frame(UW, 'duck', 16, 15)
+def uw_duck(img):
+    """Gumowa kaczka — unosi się nad posadzką i nic sobie z tego nie robi."""
+    ball(img, 7, 9, 6, 4, DUCK)
+    ball(img, 10, 5, 3.5, 3.5, DUCK, .05)
+    rect(img, 13, 5, 2, 2, ORANGE[1])
+    img.put(11, 4, IRON[0])
+    line(img, 1, 6, 3, 8, DUCK[2], 2)
+    return done(img)
+
+
+def fish(img, ramp, wag):
+    """Rybka widziana z góry, głową w prawo."""
+    ball(img, 9, 5, 5, 2.8, ramp)
+    poly(img, [(5, 5), (1, 2 + wag), (2, 5 + wag), (1, 8 + wag)], ramp[1])
+    poly(img, [(9, 3), (7, 1), (11, 3)], ramp[1])
+    poly(img, [(9, 7), (7, 9), (11, 7)], ramp[1])
+    img.put(12, 4, IRON[0])
+    done(img)
+
+
+for _k, _ramp in enumerate((ORANGE, GLOW, PINK)):
+    for _f, _wag in enumerate((-1, 1)):
+        def _fn(img, ramp=_ramp, wag=_wag):
+            fish(img, ramp, wag)
+        UW[f'fish{_k}_{_f}'] = (16, 11, _fn)
+
+
+def crab(img, step):
+    ball(img, 11, 8, 6, 4.5, RED)
+    for side in (-1, 1):
+        for i, y in enumerate((7, 10, 12)):
+            off = 1 if (i + step) % 2 else 0
+            line(img, 11 + side * 5, y, 11 + side * (9 - off), y + 1 + off, RED[1])
+        line(img, 11 + side * 4, 5, 11 + side * 7, 2 + step, RED[2], 2)
+        ball(img, 11 + side * 8, 2 + step, 2.3, 2.3, RED, .1)
+    img.put(9, 4, IRON[0]); img.put(13, 4, IRON[0])
+    done(img)
+
+
+for _f in range(2):
+    def _fn(img, step=_f):
+        crab(img, step)
+    UW[f'crab_{_f}'] = (23, 16, _fn)
+
+
+@frame(UW, 'bigfish', 120, 48)
+def uw_bigfish(img):
+    """Cień wielkiej ryby przepływającej nad dnem — sama ciemna sylwetka (gra rysuje ją półprzezroczyście)."""
+    c = ok(.14, .040, 230)
+    poly(img, curve([(116, 24), (100, 6), (60, 6), (26, 22)], 30) + curve([(26, 22), (60, 40), (100, 42), (116, 24)], 30), c)
+    poly(img, [(30, 23), (4, 6), (12, 24), (4, 42)], c)
+    poly(img, [(70, 9), (54, 0), (60, 10)], c)
+    poly(img, [(80, 38), (62, 47), (68, 36)], c)
+    img.put(104, 19, ok(.60, .10, 160)); img.put(105, 19, ok(.60, .10, 160))
+    return img
+
+
+# ================= Komnaty Pułapek =================
+
+@frame(TV, 'serpent', 112, 72)
+def tv_serpent(img):
+    """Szkielet olbrzymiego węża zwinięty w piasku: kręgi, żebra i czaszka z kłami."""
+    rng = random.Random(251)
+    spine = curve([(8, 18), (26, 2), (56, 8), (50, 34)], 60) + curve([(50, 34), (44, 62), (84, 72), (90, 46)], 60)
+    for i in range(3, len(spine) - 4, 7):
+        (x, y), (nx_, ny_) = spine[i], spine[i + 3]
+        dx, dy = nx_ - x, ny_ - y
+        d = math.hypot(dx, dy) or 1
+        ox, oy = -dy / d, dx / d
+        L = 5 + 8 * math.sin(math.pi * i / len(spine))
+        for side in (-1, 1):
+            pts = curve([(x, y), (x + ox * side * L * .9, y + oy * side * L * .9), (x + ox * side * L - dx / d * 4, y + oy * side * L - dy / d * 4)], 16)
+            tube(img, pts, 2.4, 1.2, BONE)
+    for i in range(0, len(spine), 4):
+        x, y = spine[i]
+        r = 1.8 + 1.6 * min(1.0, i / 30)
+        ball(img, x, y, r, r, BONE, .04)
+    # Czaszka.
+    poly(img, [(80, 36), (96, 26), (108, 30), (110, 40), (100, 50), (84, 48)], lambda x, y: BONE[2] if y < 36 else BONE[1])
+    ball(img, 90, 38, 9, 10, BONE, .02)
+    for ex, ey in ((94, 33), (96, 44)):
+        ell(img, ex, ey, 3, 2.6, ok(.20, .040, 40))
+        img.put(ex, ey, FIRE[1])
+    for x, y, tx, ty in ((106, 33, 111, 25), (106, 41, 111, 50), (102, 46, 104, 54)):
+        tube(img, curve([(x, y), ((x + tx) / 2 + 2, (y + ty) / 2), (tx, ty)], 12), 2.6, 1, BONE, .12)
+    for x, y in ((86, 29), (84, 47)):
+        tube(img, curve([(x, y), (x - 6, y + (-8 if y < 38 else 8)), (x - 14, y + (-7 if y < 38 else 7))], 14), 3.4, 1, BONE, -.06)
+    speckle(img, BONE[0], 70, rng)
+    outline(img, OUT)
+    # Zaspy piasku częściowo przykrywają kości: postrzępione, bez obrysu, w tonach posadzki.
+    for cx, cy, rx in ((22, 11, 12), (49, 50, 13), (83, 61, 15)):
+        for k in range(7):
+            ox = cx + rng.uniform(-rx * .7, rx * .7)
+            oy = cy + rng.uniform(-2, 2)
+            ell(img, ox, oy, rng.uniform(3, rx * .55), rng.uniform(1.6, 3.2),
+                lambda nx, ny: SAND[2] if ny < -.25 else SAND[1])
+        for _ in range(26):
+            x, y = int(cx + rng.gauss(0, rx * .6)), int(cy + rng.gauss(0, 3))
+            img.put(x, y, SAND[rng.choice((1, 2, 3))])
+    return img
+
+
+@frame(TV, 'hand', 56, 64)
+def tv_hand(img):
+    """Kolosalna kamienna dłoń wynurzona z piasku, trzyma kulę z zielonym żarem."""
+    rng = random.Random(252)
+    # Przedramię.
+    poly(img, [(19, 58), (21, 38), (39, 38), (40, 58)], lambda x, y: LIME[3] if x < 26 else LIME[2] if x < 34 else LIME[1])
+    rect(img, 18, 42, 24, 4, GOLD[2]); rect(img, 18, 42, 24, 1, GOLD[3])
+    for x in range(21, 40, 4):
+        img.put(x, 44, LAPIS[2])
+    # Śródręcze i palce obejmujące kulę.
+    ball(img, 29, 34, 13, 9, LIME, .02)
+    for pts, w in (([(20, 34), (9, 26), (11, 14), (16, 9)], 6), ([(23, 31), (18, 20), (20, 10)], 5), ([(36, 31), (44, 22), (42, 10)], 5), ([(40, 35), (50, 30), (48, 18), (44, 14)], 6)):
+        p = curve(pts, 30)
+        tube(img, p, w + 1, w - 1.5, LIME)
+    outline(img, OUT)
+    orb = Img(img.w, img.h)
+    ball(orb, 30, 18, 10, 10, JADE, .06)
+    ball(orb, 30, 18, 5, 5, oks((.70, .12, 170), (.82, .14, 165), (.93, .10, 160)), .1)
+    orb.put(26, 13, EYE); orb.put(27, 13, EYE); orb.put(26, 14, EYE)
+    outline(orb, OUT)
+    img.blit(orb, 0, 0)
+    for x, y in ((24, 36), (33, 37), (30, 41), (27, 50), (26, 51), (35, 33)):
+        img.put(x, y, LIME[0])
+    speckle(img, LIME[1], 36, rng, only={LIME[2], LIME[3]})
+    mound = Img(img.w, img.h)
+    ell(mound, 29, 57, 23, 6, lambda nx, ny: SAND[3] if ny < -.35 else SAND[2] if ny < .35 else SAND[1])
+    outline(mound, OUT)
+    img.blit(mound, 0, 0)
+    for _ in range(6):
+        rect(img, rng.randrange(6, 48), rng.randrange(56, 61), 2, 2, LIME[2])
+    shadow(img, 31, 59, 25, 5)
+    return img
+
+
+def sarcophagus(img, ajar):
+    """Sarkofag leżący wzdłuż (góra = głowa): złoto i lazur, chusta w pasy, skrzyżowane ręce."""
+    shell = curve([(5, 14), (5, 0), (29, 0), (29, 14)], 24) + [(27, 58), (21, 63), (13, 63), (7, 58)]
+    poly(img, shell, lambda x, y: GOLD[2] if x < 17 else GOLD[1])
+    for x, y in shell:
+        img.put(int(x), int(y), GOLD[0])
+    # Chusta: pasy lazuru.
+    poly(img, curve([(8, 16), (7, 2), (27, 2), (26, 16)], 20) + [(29, 24), (5, 24)], lambda x, y: LAPIS[2] if (y // 2) % 2 else GOLD[3])
+    ball(img, 17, 13, 6, 7, GOLD, .12)
+    for ex in (14, 20):
+        rect(img, ex - 1, 12, 3, 1, LAPIS[0])
+    rect(img, 16, 17, 3, 1, GOLD[0])
+    rect(img, 15, 21, 5, 5, LAPIS[1])
+    # Kołnierz.
+    for i, ramp in enumerate((JADE, CRIMSON, LAPIS)):
+        for x, y in curve([(9 - i, 22 + i * 2), (17, 30 + i * 3), (25 + i, 22 + i * 2)], 30):
+            rect(img, x, y, 2, 2, ramp[2])
+    # Ręce skrzyżowane i berła.
+    line(img, 9, 33, 24, 43, GOLD[3], 3)
+    line(img, 25, 33, 10, 43, GOLD[3], 3)
+    line(img, 9, 31, 9, 45, LAPIS[2], 2)
+    line(img, 25, 31, 25, 45, CRIMSON[2], 2)
+    # Pasy na nogach.
+    for y in (47, 52, 57):
+        for x in range(img.w):
+            c = img.get(x, y)
+            if c and c[3]:
+                img.put(x, y, LAPIS[2] if y != 52 else JADE[2])
+    rect(img, 16, 46, 3, 14, GOLD[0])
+    if ajar:
+        # Wieko uchylone: ciemna szczelina z prawej i dwa świecące punkty.
+        poly(img, [(22, 4), (29, 12), (29, 44), (25, 56), (22, 40), (24, 22)], ok(.17, .040, 300))
+        for y in (16, 17):
+            img.put(26, y, EYE)
+            img.put(28, y + 1, EYE)
+        for y in range(30, 36):
+            img.put(25 + (y % 2), y, BONE[1])
+    done(img, (19, 62, 15, 4))
+
+
+@frame(TV, 'sarcophagus_0', 34, 67)
+def tv_sarc0(img):
+    sarcophagus(img, False)
+
+
+@frame(TV, 'sarcophagus_1', 34, 67)
+def tv_sarc1(img):
+    sarcophagus(img, True)
+
+
+def jackal(img, ox, oy):
+    """Siedzący strażnik o długich uszach (lewa-góra ciała w (ox, oy)), czarny bazalt ze złotem."""
+    # Zad i tułów.
+    ball(img, ox + 11, oy + 27, 10, 8, BASALT, .12)
+    poly(img, [(ox + 6, oy + 14), (ox + 17, oy + 14), (ox + 19, oy + 30), (ox + 4, oy + 30)], lambda x, y: BASALT[3] if x < ox + 9 else BASALT[2] if x < ox + 15 else BASALT[1])
+    # Łapy.
+    for x in (ox + 5, ox + 13):
+        rect(img, x, oy + 24, 4, 10, BASALT[2]); rect(img, x, oy + 24, 1, 10, BASALT[3])
+        rect(img, x - 1, oy + 33, 6, 2, BASALT[3])
+    # Głowa z pyskiem i uszy.
+    ball(img, ox + 11, oy + 10, 7, 6, BASALT, .14)
+    poly(img, [(ox + 8, oy + 11), (ox + 14, oy + 11), (ox + 12, oy + 19), (ox + 10, oy + 19)], BASALT[2])
+    rect(img, ox + 10, oy + 18, 2, 2, BASALT[0])
+    for side, x in ((-1, ox + 6), (1, ox + 16)):
+        poly(img, [(x - 3, oy + 8), (x + side * 2, oy - 3), (x + 3, oy + 7)], BASALT[2])
+        line(img, x + side, oy + 1, x, oy + 6, GOLD[1])
+    for ex in (ox + 8, ox + 13):
+        img.put(ex, oy + 9, FIRE[3])
+    # Obroża.
+    rect(img, ox + 6, oy + 18, 11, 3, GOLD[2]); rect(img, ox + 6, oy + 18, 11, 1, GOLD[3])
+    img.put(ox + 11, oy + 21, LAPIS[2]); img.put(ox + 11, oy + 22, LAPIS[2])
+
+
+def plinth(img, x, y, w, h, trim=GOLD):
+    """Cokół: blat i front."""
+    rect(img, x, y, w, 4, LIME[3])
+    rect(img, x, y, w, 1, LIME[4])
+    rect(img, x, y + 4, w, h - 4, LIME[1])
+    rect(img, x, y + 4, 2, h - 4, LIME[2])
+    rect(img, x + w - 2, y + 4, 2, h - 4, LIME[0])
+    for i in range(x + 3, x + w - 3, 4):
+        rect(img, i, y + 6, 2, 2, trim[2] if (i // 4) % 2 else trim[1])
+
+
+@frame(TV, 'jackal', 32, 52)
+def tv_jackal(img):
+    jackal(img, 5, 6)
+    outline(img, OUT)
+    base = Img(32, 52)
+    plinth(base, 3, 40, 26, 10)
+    outline(base, OUT)
+    base.blit(img, 0, 0)
+    shadow(base, 17, 49, 15, 4)
+    return base
+
+
+@frame(TV, 'cat', 24, 36)
+def tv_cat(img):
+    """Posąg kota z jadeitu, z kolczykiem."""
+    ball(img, 12, 24, 8, 7, JADE, .02)
+    poly(img, [(8, 14), (16, 14), (18, 29), (6, 29)], lambda x, y: JADE[3] if x < 10 else JADE[2] if x < 14 else JADE[1])
+    ball(img, 12, 10, 6, 5.5, JADE, .06)
+    for x, side in ((8, -1), (16, 1)):
+        poly(img, [(x - 3, 8), (x + side, 0), (x + 3, 7)], JADE[2])
+    for ex in (10, 14):
+        img.put(ex, 10, GOLD[3])
+    img.put(12, 12, JADE[0])
+    rect(img, 8, 15, 9, 2, GOLD[2])
+    img.put(18, 11, GOLD[3]); img.put(18, 12, GOLD[2])
+    tube(img, curve([(18, 28), (23, 26), (20, 20)], 16), 3, 2, JADE)
+    for x in (8, 13):
+        rect(img, x, 28, 3, 3, JADE[2])
+    rect(img, 3, 31, 18, 3, LIME[2]); rect(img, 3, 31, 18, 1, LIME[3])
+    done(img, (13, 34, 11, 2))
+
+
+GLYPHS = (
+    ('.#.', '###', '.#.', '.#.'),
+    ('###', '#.#', '###', '...'),
+    ('#..', '##.', '.##', '..#'),
+    ('.#.', '#.#', '.#.', '###'),
+    ('###', '.#.', '#.#', '#.#'),
+    ('#.#', '.#.', '.#.', '###'),
+)
+
+
+def glyph(img, x, y, i, c):
+    for dy, row in enumerate(GLYPHS[i % len(GLYPHS)]):
+        for dx, ch in enumerate(row):
+            if ch == '#':
+                img.put(x + dx, y + dy, c)
+
+
+@frame(TV, 'obelisk', 24, 62)
+def tv_obelisk(img):
+    poly(img, [(8, 9), (12, 1), (16, 9), (18, 52), (6, 52)], lambda x, y: LIME[3] if x < 11 else LIME[2] if x < 14 else LIME[1])
+    poly(img, [(8, 9), (12, 1), (16, 9)], lambda x, y: GOLD[3] if x < 12 else GOLD[1])
+    for i, y in enumerate((13, 20, 27, 34, 41)):
+        glyph(img, 10, y, i, JADE[3])
+    rect(img, 4, 52, 16, 6, LIME[1]); rect(img, 4, 52, 16, 2, LIME[3])
+    done(img, (13, 58, 10, 3))
+
+
+def flame(img, cx, base, f, size=1.0):
+    """Płomień (bez obrysu): 4 klatki."""
+    wob = (-1.2, 0.4, 1.2, -0.4)[f]
+    for k, (ramp_i, w, h) in enumerate(((0, 8, 14), (1, 6, 11), (2, 4, 8), (3, 2, 4))):
+        w, h = w * size, h * size
+        tip = (cx + wob * (1.6 - k * .3), base - h - (1 if (f + k) % 2 else 0))
+        pts = curve([(cx - w, base), (cx - w, base - h * .5), tip], 14) + curve([tip, (cx + w, base - h * .5), (cx + w, base)], 14)
+        poly(img, pts, FIRE[ramp_i])
+        ell(img, cx, base - 1, w, 2 * size, FIRE[ramp_i])
+
+
+def brazier(img, f):
+    """Mosiężna misa na trójnogu z ogniem."""
+    for x0, x1 in ((7, 3), (16, 20), (11, 12)):
+        line(img, x0 + 1, 26, x1 + 1, 37, IRON[1], 2)
+    ell(img, 13, 24, 10, 5, lambda nx, ny: BRASS[1] if nx < .2 else BRASS[0])
+    ell(img, 13, 22, 10, 3.5, lambda nx, ny: BRASS[3] if ny < -.2 else BRASS[2])
+    ell(img, 13, 22, 7.5, 2.2, ok(.30, .10, 30))
+    for x in (6, 13, 20):
+        img.put(x, 25, JADE[3])
+    outline(img, OUT)
+    flame(img, 13, 22, f, 1.0)
+    for k in range(3):
+        img.put(13 + (-5, 4, 1)[k] + (f % 2), 5 - (f + k * 2) % 4 + k, FIRE[2])
+    shadow(img, 14, 37, 11, 3)
+
+
+for _f in range(4):
+    def _fn(img, f=_f):
+        brazier(img, f)
+    TV[f'brazier_{_f}'] = (28, 40, _fn)
+
+
+def jar(img, cx, base, head, ramp):
+    ball(img, cx, base - 7, 5.5, 7, ramp, .02)
+    rect(img, cx - 4, base - 2, 8, 2, ramp[1])
+    rect(img, cx - 5, base - 14, 10, 2, GOLD[2])
+    ball(img, cx, base - 17, 4, 3.5, head, .08)
+    if head is BASALT:
+        for s in (-1, 1):
+            poly(img, [(cx + s * 2 - 1, base - 19), (cx + s * 4, base - 24), (cx + s * 4, base - 18)], head[2])
+    elif head is GOLD:
+        rect(img, cx - 4, base - 18, 8, 4, LAPIS[2])
+        ball(img, cx, base - 17, 2.5, 2.5, GOLD, .1)
+    elif head is JADE:
+        rect(img, cx - 1, base - 16, 3, 4, JADE[1])
+    else:
+        rect(img, cx + 1, base - 17, 5, 2, ORANGE[1])
+    img.put(cx - 2, base - 18, OUT); img.put(cx + 1, base - 18, OUT)
+    glyph(img, cx - 1, base - 9, int(cx), ramp[0])
+
+
+@frame(TV, 'jars', 52, 34)
+def tv_jars(img):
+    """Cztery urny z głowami strażników."""
+    for k, head in enumerate((BASALT, GOLD, JADE, BONE)):
+        part = Img(img.w, img.h)
+        jar(part, 8 + k * 12, 30 - (k % 2), head, LIME[1:])
+        outline(part, OUT)
+        img.blit(part, 0, 0)
+    shadow(img, 27, 31, 25, 3)
+
+
+@frame(TV, 'urns', 38, 30)
+def tv_urns(img):
+    rng = random.Random(253)
+    ball(img, 11, 17, 8, 9, TERRA, .03)
+    rect(img, 7, 6, 8, 3, TERRA[3]); ell(img, 11, 6, 4, 2, TERRA[0])
+    for x, y in curve([(3, 17), (11, 20), (19, 17)], 20):
+        img.put(int(x), int(y), GOLD[2])
+        img.put(int(x), int(y) + 2, LAPIS[2])
+    outline(img, OUT)
+    b = Img(img.w, img.h)
+    poly(b, [(20, 19), (24, 13), (27, 18), (31, 14), (34, 22), (31, 27), (23, 27)], lambda x, y: TERRA[2] if x < 27 else TERRA[1])
+    ell(b, 27, 19, 5, 3, TERRA[0])
+    for pts in ([(33, 26), (37, 24), (36, 28)], [(17, 27), (21, 25), (21, 28)]):
+        poly(b, pts, TERRA[2])
+    for _ in range(12):
+        b.put(rng.randrange(20, 34), rng.randrange(25, 29), SAND[3])
+    outline(b, OUT)
+    img.blit(b, 0, 0)
+    shadow(img, 21, 27, 17, 3)
+
+
+@frame(TV, 'camp', 52, 38)
+def tv_camp(img):
+    """Obozowisko pechowca: szkielet oparty o plecak, kapelusz, zgaszona… nie — wciąż płonąca latarnia."""
+    # Plecak i zwinięty koc.
+    ball(img, 14, 13, 9, 9, CLOTH, .02)
+    rect(img, 8, 5, 12, 4, CRIMSON[2]); rect(img, 8, 5, 12, 1, CRIMSON[3])
+    rect(img, 11, 12, 6, 5, DRY[1]); img.put(14, 13, GOLD[3])
+    outline(img, OUT)
+    s = Img(img.w, img.h)
+    # Żebra, miednica, nogi i ręka.
+    for i in range(4):
+        tube(s, curve([(17, 20 + i * 3), (22, 17 + i * 3), (27, 20 + i * 3)], 12), 1.8, 1.8, BONE)
+    line(s, 22, 18, 22, 31, BONE[2], 2)
+    ball(s, 23, 32, 4, 2.5, BONE)
+    tube(s, curve([(24, 32), (33, 28), (42, 34)], 20), 2.4, 2, BONE)
+    tube(s, curve([(22, 34), (30, 36), (36, 36)], 16), 2.4, 2, BONE, -.08)
+    tube(s, curve([(26, 20), (33, 18), (37, 22)], 16), 2, 1.6, BONE)
+    ball(s, 22, 13, 5, 5, BONE, .06)
+    s.put(20, 13, OUT); s.put(21, 13, OUT); s.put(24, 13, OUT); s.put(23, 13, OUT); s.put(22, 16, OUT)
+    ell(s, 22, 9, 8, 2.6, DRY[1]); ball(s, 22, 7, 4.5, 3.4, DRY, .05)
+    rect(s, 18, 8, 9, 1, CRIMSON[1])
+    outline(s, OUT)
+    img.blit(s, 0, 0)
+    l = Img(img.w, img.h)
+    rect(l, 39, 14, 8, 10, IRON[1]); rect(l, 40, 16, 6, 6, BULB[2]); rect(l, 42, 17, 2, 3, BULB[3])
+    rect(l, 40, 12, 6, 2, IRON[2]); line(l, 41, 11, 44, 9, IRON[2]); line(l, 44, 9, 45, 11, IRON[2])
+    rect(l, 38, 24, 10, 2, IRON[2])
+    outline(l, OUT)
+    img.blit(l, 0, 0)
+    for x, y in ((6, 30), (9, 33), (47, 30)):
+        ell(img, x, y, 3, 2, lambda nx, ny: GOLD[2] if ny < 0 else GOLD[0])
+    shadow(img, 26, 35, 24, 4)
+
+
+@frame(TV, 'bush', 28, 24)
+def tv_bush(img):
+    rng = random.Random(254)
+
+    def branch(x, y, a, length, depth):
+        ex, ey = x + math.cos(a) * length, y + math.sin(a) * length
+        line(img, x, y, ex, ey, DRY[1 if depth < 2 else 2])
+        if depth < 3:
+            for d in (-.7, .6):
+                branch(ex, ey, a + d + rng.uniform(-.3, .3), length * .72, depth + 1)
+    for a in (-2.5, -1.9, -1.2, -.6):
+        branch(14, 20, a, rng.uniform(5.5, 7.5), 0)
+    ell(img, 14, 20, 5, 2.5, DRY[0])
+    speckle(img, DRY[3], 14, rng)
+    done(img, (16, 21, 11, 3))
+
+
+@frame(TV, 'skulls', 28, 20)
+def tv_skulls(img):
+    for cx, cy in ((8, 11), (20, 12), (14, 7)):
+        part = Img(img.w, img.h)
+        ball(part, cx, cy, 5, 4.5, BONE, .05)
+        rect(part, cx - 2, cy + 3, 5, 3, BONE[1])
+        for dx in (-2, 1):
+            rect(part, cx + dx, cy, 2, 2, OUT)
+        part.put(cx, cy + 3, OUT)
+        outline(part, OUT)
+        img.blit(part, 0, 0)
+    line(img, 2, 17, 12, 18, BONE[2], 2)
+    shadow(img, 15, 17, 13, 3)
+
+
+def carpet(img, field, border, accent):
+    """Dywan: frędzle, dwie bordiury i romby pośrodku, wytarty."""
+    rng = random.Random(255 + len(field))
+    W, H = img.w, img.h
+    for x in (1, 2, W - 3, W - 2):
+        for y in range(4, H - 4, 2):
+            img.put(x, y, CLOTH[3])
+    rect(img, 3, 2, W - 6, H - 4, border[1])
+    rect(img, 5, 4, W - 10, H - 8, GOLD[1])
+    rect(img, 6, 5, W - 12, H - 10, border[2])
+    rect(img, 10, 8, W - 20, H - 16, field[1])
+    for x in range(8, W - 8, 6):
+        for y in (6, H - 7):
+            img.put(x, y, accent[3]); img.put(x + 1, y, accent[2])
+    cx, cy = W // 2, H // 2
+    for r, c in ((12, accent[2]), (8, field[0]), (5, GOLD[2]), (2, accent[3])):
+        poly(img, [(cx - r * 1.5, cy), (cx, cy - r), (cx + r * 1.5, cy), (cx, cy + r)], c)
+    for sx in (cx - 24, cx + 24):
+        poly(img, [(sx - 5, cy), (sx, cy - 5), (sx + 5, cy), (sx, cy + 5)], GOLD[2])
+        poly(img, [(sx - 2, cy), (sx, cy - 2), (sx + 2, cy), (sx, cy + 2)], field[0])
+    for _ in range(90):
+        x, y = rng.randrange(4, W - 4), rng.randrange(3, H - 3)
+        img.put(x, y, SAND[rng.choice((1, 2))])
+    # Nadgryziony róg.
+    poly(img, [(W - 3, H - 2), (W - 13, H - 2), (W - 7, H - 6), (W - 3, H - 9)], CLR)
+    outline(img, OUT)
+
+
+@frame(TV, 'carpet_0', 76, 46)
+def tv_carpet0(img):
+    carpet(img, LAPIS, CRIMSON, JADE)
+
+
+@frame(TV, 'carpet_1', 76, 46)
+def tv_carpet1(img):
+    carpet(img, CRIMSON, JADE, LAPIS)
+
+
+def figure(img, x, y, skin, cloth, face):
+    """Malowana postać z profilu (płasko, jak na ścianie grobowca)."""
+    rect(img, x + 1, y, 3, 3, skin[2])
+    rect(img, x + 1, y - 1, 3, 1, OUT)
+    img.put(x + (4 if face > 0 else 0), y + 1, skin[2])
+    rect(img, x, y + 3, 5, 4, skin[1])
+    rect(img, x, y + 3, 5, 1, GOLD[2])
+    rect(img, x, y + 7, 5, 3, cloth[2])
+    rect(img, x + 1, y + 10, 1, 3, skin[1]); rect(img, x + 3, y + 10, 1, 3, skin[1])
+    line(img, x + 2, y + 4, x + 2 + face * 5, y + 2, skin[2])
+
+
+def mural(img, variant):
+    W, H = img.w, img.h
+    rect(img, 1, 1, W - 2, H - 2, LIME[3])
+    rect(img, 1, 1, W - 2, 2, CRIMSON[2])
+    rect(img, 1, H - 3, W - 2, 2, LAPIS[2])
+    for x in range(2, W - 2, 4):
+        img.put(x, 3, GOLD[2]); img.put(x + 1, 3, JADE[2]); img.put(x, H - 4, GOLD[2])
+    if variant == 0:
+        # Procesja niosąca dary.
+        for k, cloth in enumerate((JADE, CRIMSON, LAPIS)):
+            figure(img, 6 + k * 14, 8, TERRA, cloth, 1)
+            rect(img, 14 + k * 14 - 2, 8, 3, 3, GOLD[2])
+    elif variant == 1:
+        # Słońce z promieniami i dwa węże.
+        ball(img, W / 2, 11, 5, 5, GOLD, .1)
+        for a in range(0, 360, 30):
+            r = math.radians(a)
+            line(img, W / 2 + math.cos(r) * 6, 11 + math.sin(r) * 6, W / 2 + math.cos(r) * 8, 11 + math.sin(r) * 7, ORANGE[1])
+        for s in (-1, 1):
+            tube(img, curve([(W / 2 + s * 11, 17), (W / 2 + s * 16, 5), (W / 2 + s * 19, 18), (W / 2 + s * 24, 7)], 30), 2.4, 1.6, JADE)
+            img.put(int(W / 2 + s * 24), 6, CRIMSON[3])
+    else:
+        # Oko i skorpion — ostrzeżenie przed tym, co dalej.
+        poly(img, curve([(5, 11), (13, 4), (21, 11)], 16) + curve([(21, 11), (13, 17), (5, 11)], 16), IVORY[3])
+        ball(img, 13, 11, 3, 3, LAPIS)
+        line(img, 5, 14, 3, 18, OUT); line(img, 16, 15, 19, 19, OUT)
+        ball(img, 36, 13, 4, 3, BASALT, .1)
+        for s in (-1, 1):
+            line(img, 36 + s * 3, 12, 36 + s * 7, 8, BASALT[0], 2)
+            for i in range(3):
+                line(img, 36 + s * 3, 13 + i, 36 + s * 7, 14 + i * 2, BASALT[1])
+        tube(img, curve([(36, 15), (46, 19), (45, 7), (40, 6)], 24), 2.4, 1.4, BASALT)
+    # Odpadający tynk.
+    rng = random.Random(260 + variant)
+    for _ in range(4):
+        ell(img, rng.randrange(3, W - 3), rng.randrange(3, H - 3), rng.uniform(1.5, 3), rng.uniform(1, 2.4), LIME[1])
+    outline(img, OUT)
+
+
+for _v in range(3):
+    def _fn(img, v=_v):
+        mural(img, v)
+    TV[f'mural_{_v}'] = (52, 24, _fn)
+
+
+def banner(img, ramp, emblem):
+    rect(img, 1, 1, 18, 3, BRASS[2]); rect(img, 1, 1, 18, 1, BRASS[3])
+    poly(img, [(3, 4), (17, 4), (17, 30), (14, 26), (12, 34), (9, 27), (6, 31), (3, 25)], lambda x, y: ramp[2] if x < 7 else ramp[1] if x < 13 else ramp[0])
+    rect(img, 4, 6, 12, 1, GOLD[2])
+    if emblem == 0:
+        ball(img, 10, 15, 4, 4, GOLD, .05)
+        ell(img, 10, 15, 1.5, 1.5, ramp[0])
+    else:
+        poly(img, [(10, 9), (14, 19), (6, 19)], GOLD[2])
+        img.put(10, 15, ramp[0]); img.put(10, 16, ramp[0])
+    outline(img, OUT)
+
+
+@frame(TV, 'banner_0', 20, 36)
+def tv_banner0(img):
+    banner(img, CRIMSON, 0)
+
+
+@frame(TV, 'banner_1', 20, 36)
+def tv_banner1(img):
+    banner(img, LAPIS, 1)
+
+
+@frame(TV, 'roots', 30, 28)
+def tv_roots(img):
+    rng = random.Random(261)
+    for x0 in (5, 11, 17, 24):
+        length = rng.randrange(14, 26)
+        pts = curve([(x0, 0), (x0 + rng.uniform(-5, 5), length * .4), (x0 + rng.uniform(-5, 5), length * .7), (x0 + rng.uniform(-6, 6), length)], 30)
+        tube(img, pts, 2.8, 1, DRY)
+        mx, my = pts[14]
+        tube(img, curve([(mx, my), (mx + rng.choice((-6, 6)), my + 5)], 10), 1.4, 1, DRY)
+    done(img)
+
+
+@frame(TV, 'sandpile', 36, 18)
+def tv_sandpile(img):
+    rng = random.Random(262)
+    ell(img, 18, 11, 16, 6, lambda nx, ny: SAND[1] if ny > .4 else SAND[2])
+    ell(img, 17, 9, 9, 5, lambda nx, ny: SAND[3] if nx + ny < 0 else SAND[2])
+    speckle(img, SAND[0], 14, rng)
+    speckle(img, SAND[3], 14, rng)
+    for x, y in ((3, 15), (31, 14), (27, 16), (9, 16)):
+        rect(img, x, y, 2, 1, SAND[2])
+
+
+def scarab(img, step):
+    """Skarabeusz głową w prawo."""
+    for s in (-1, 1):
+        for i, x in enumerate((4, 7, 10)):
+            off = 1 if (i + step) % 2 else -1
+            line(img, x, 6 + s * 2, x + off, 6 + s * 5, BASALT[1])
+    ball(img, 6, 6, 4.5, 3.6, JADE, .02)
+    line(img, 2, 6, 8, 6, JADE[0])
+    ball(img, 11, 6, 2.4, 2.6, BASALT, .15)
+    img.put(5, 4, JADE[3]); img.put(6, 4, JADE[3])
+    line(img, 12, 5, 14, 3, BASALT[2]); line(img, 12, 7, 14, 9, BASALT[2])
+    done(img)
+
+
+for _f in range(2):
+    def _fn(img, step=_f):
+        scarab(img, step)
+    TV[f'scarab_{_f}'] = (16, 13, _fn)
+
+
+def snake(img, f):
+    """Wąż głową w prawo, 3 fazy wicia."""
+    pts = [(3 + i * .75, 8 + math.sin(i * .28 + f * 2.09) * 3.2 * min(1, (36 - i) / 14 + .2)) for i in range(37)]
+    tube(img, pts, 1.4, 3.6, DRY, .15)
+    for i in range(4, 34, 6):
+        x, y = pts[i]
+        img.put(int(x), int(y), CRIMSON[2])
+    hx_, hy = pts[-1]
+    ball(img, hx_ + 1, hy, 2.8, 2.3, DRY, .2)
+    img.put(int(hx_) + 2, int(hy) - 1, OUT)
+    img.put(int(hx_) + 4, int(hy), CRIMSON[3])
+    done(img)
+
+
+for _f in range(3):
+    def _fn(img, f=_f):
+        snake(img, f)
+    TV[f'snake_{_f}'] = (36, 16, _fn)
+
+
+# Przykrycia filarów (krok 232): dolne 32×32 zakrywa kafel muru, górne 32 px wystaje nad niego.
+
+def pillar_base(img):
+    """Cokół na cały kafel: blat i front z ornamentem."""
+    rect(img, 1, 33, 30, 30, LIME[1])
+    rect(img, 1, 33, 30, 12, LIME[3])
+    rect(img, 1, 33, 30, 1, LIME[4])
+    rect(img, 1, 44, 30, 1, LIME[2])
+    rect(img, 1, 45, 3, 18, LIME[2])
+    rect(img, 28, 45, 3, 18, LIME[0])
+    rect(img, 1, 57, 30, 2, LIME[2])
+    for i in range(6, 27, 5):
+        rect(img, i, 50, 2, 3, GOLD[2] if i % 2 else LAPIS[2])
+    rect(img, 1, 61, 30, 2, LIME[0])
+
+
+@frame(TV, 'pillar_jackal', 32, 64)
+def tv_pillar_jackal(img):
+    pillar_base(img)
+    outline(img, OUT)
+    f = Img(32, 64)
+    jackal(f, 5, 8)
+    outline(f, OUT)
+    img.blit(f, 0, 0)
+
+
+@frame(TV, 'pillar_obelisk', 32, 64)
+def tv_pillar_obelisk(img):
+    pillar_base(img)
+    outline(img, OUT)
+    o = Img(32, 64)
+    poly(o, [(11, 10), (16, 1), (21, 10), (23, 42), (9, 42)], lambda x, y: LIME[4] if x < 14 else LIME[3] if x < 18 else LIME[1])
+    poly(o, [(11, 10), (16, 1), (21, 10)], lambda x, y: GOLD[3] if x < 16 else GOLD[1])
+    for i, y in enumerate((14, 21, 28, 35)):
+        glyph(o, 15, y, i + 2, JADE[3])
+    outline(o, OUT)
+    img.blit(o, 0, 0)
+
+
+@frame(TV, 'pillar_column', 32, 64)
+def tv_pillar_column(img):
+    """Złamana kolumna z kapitelem w kształcie papirusu."""
+    pillar_base(img)
+    outline(img, OUT)
+    c = Img(32, 64)
+    for y in range(12, 42):
+        for x in range(8, 25):
+            v = lit(LIME, (x + .5 - 16.5) / 8.5, 0, .04)
+            if x % 4 == 0:
+                v = LIME[max(0, LIME.index(v) - 1)]
+            c.put(x, y, v)
+    poly(c, [(8, 12), (10, 6), (13, 10), (17, 4), (20, 11), (25, 9), (24, 13)], LIME[3])
+    for y, ramp in ((19, LAPIS), (22, GOLD), (36, CRIMSON)):
+        rect(c, 8, y, 17, 2, ramp[2])
+        rect(c, 20, y, 5, 2, ramp[1])
+    outline(c, OUT)
+    img.blit(c, 0, 0)
+    for x, y in ((3, 37), (27, 40), (6, 41)):
+        rect(img, x, y, 3, 2, LIME[2])
+
+
+@frame(TV, 'pillar_urn', 32, 64)
+def tv_pillar_urn(img):
+    pillar_base(img)
+    outline(img, OUT)
+    u = Img(32, 64)
+    ball(u, 16, 30, 12, 13, TERRA, .03)
+    rect(u, 11, 13, 10, 6, TERRA[2]); rect(u, 9, 11, 14, 3, TERRA[3])
+    ell(u, 16, 11, 5, 1.6, TERRA[0])
+    for s in (-1, 1):
+        tube(u, curve([(16 + s * 5, 15), (16 + s * 14, 16), (16 + s * 11, 26)], 18), 2.6, 2.6, TERRA)
+    for y, ramp in ((27, GOLD), (33, LAPIS)):
+        for x in range(32):
+            if u.get(x, y) and u.get(x, y)[3]:
+                u.put(x, y, ramp[2])
+                u.put(x, y + 1, ramp[1])
+    for i in range(3):
+        glyph(u, 9 + i * 6, 29, i + 1, TERRA[0])
+    outline(u, OUT)
+    img.blit(u, 0, 0)
+
+
+@frame(TV, 'stub_face', 32, 32)
+def tv_stub(img):
+    """Wystająca cegła jako kamienna maska strażnika (zakrywa kafel)."""
+    rect(img, 1, 1, 30, 30, LIME[1])
+    rect(img, 1, 1, 30, 3, LIME[3])
+    rect(img, 1, 28, 30, 3, LIME[0])
+    ball(img, 16, 16, 11, 12, LIME, .04)
+    poly(img, [(4, 6), (10, 4), (9, 26), (4, 28)], lambda x, y: LAPIS[2] if (y // 3) % 2 else GOLD[2])
+    poly(img, [(28, 6), (22, 4), (23, 26), (28, 28)], lambda x, y: LAPIS[1] if (y // 3) % 2 else GOLD[1])
+    for ex in (12, 20):
+        rect(img, ex - 2, 13, 5, 3, OUT)
+        img.put(ex, 14, FIRE[2])
+        rect(img, ex - 3, 11, 6, 1, LIME[4])
+    rect(img, 15, 15, 2, 6, LIME[4])
+    rect(img, 12, 23, 9, 2, OUT)
+    for x in range(13, 21, 2):
+        img.put(x, 23, BONE[2])
+    outline(img, OUT)
+
+
+# ================= atlasy =================
+
+def pack(sheet, width=512):
+    names = sorted(sheet, key=lambda n: (-sheet[n][1], n))
+    images = {n: make(sheet, n).pil() for n in names}
+    x = y = row = 0
+    places = {}
+    for n in names:
+        im = images[n]
+        if x + im.width + 1 > width:
+            x, y, row = 0, y + row + 1, 0
+        places[n] = (x, y)
+        x += im.width + 1
+        row = max(row, im.height)
+    height = y + row
+    atlas = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+    frames = {}
+    for n in sorted(sheet):
+        px, py = places[n]
+        im = images[n]
+        atlas.paste(im, (px, py))
+        box = {'x': px, 'y': py, 'w': im.width, 'h': im.height}
+        size = {'w': im.width, 'h': im.height}
+        frames[n] = {'frame': box, 'rotated': False, 'trimmed': False, 'spriteSourceSize': {'x': 0, 'y': 0, **size}, 'sourceSize': size}
+    return atlas, frames, images
+
+
+def export(sheet, key):
+    atlas, frames, images = pack(sheet)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    atlas.save(os.path.join(OUT_DIR, f'{key}.png'))
+    meta = {'app': 'tools/biome_props.py', 'version': '1', 'image': f'{key}.png', 'format': 'RGBA8888', 'size': {'w': atlas.width, 'h': atlas.height}, 'scale': '1'}
+    with open(os.path.join(OUT_DIR, f'{key}.json'), 'w', newline='\n') as f:
+        json.dump({'frames': frames, 'meta': meta}, f, indent=1)
+        f.write('\n')
+    return images
+
+
+def preview(images, bg, tint, path, scale=3):
+    width = 640
+    x = y = row = 4
+    spots = []
+    for n, im in images.items():
+        if x + im.width + 6 > width:
+            x, y, row = 4, y + row + 6, 0
+        spots.append((im, x, y))
+        x += im.width + 6
+        row = max(row, im.height)
+    sheet = Image.new('RGBA', (width, y + row + 6), bg)
+    for im, px, py in spots:
+        sheet.alpha_composite(im, (px, py))
+    if tint:
+        r, g, b, a = sheet.split()
+        r, g, b = (ch.point(lambda v, k=k: v * k // 255) for ch, k in zip((r, g, b), tint))
+        sheet = Image.merge('RGBA', (r, g, b, a))
+    sheet.resize((sheet.width * scale, sheet.height * scale), Image.NEAREST).save(path)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--preview')
+    args = ap.parse_args()
+    uw = export(UW, 'uw-props')
+    tv = export(TV, 'vault-props')
+    if args.preview:
+        os.makedirs(args.preview, exist_ok=True)
+        preview(uw, (0x8c, 0x8a, 0x80, 255), None, os.path.join(args.preview, 'uw-props.png'))
+        preview(uw, (0x8c, 0x8a, 0x80, 255), (0x56, 0xa4, 0xb6), os.path.join(args.preview, 'uw-props-tint.png'))
+        preview(tv, (0x8a, 0x6a, 0x38, 255), None, os.path.join(args.preview, 'vault-props.png'))
+
+
+if __name__ == '__main__':
+    main()

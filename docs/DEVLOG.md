@@ -9,7 +9,7 @@ Dokumentacja zmian i procesu tworzenia gry. Aktualizowana po każdym kroku.
 - **Znaczniki do wyszukiwania** (Ctrl+F albo `grep`):
   - `#ocena` — oceny i feedback właściciela po testach w grze;
   - `#decyzja` — decyzje projektowe właściciela;
-  - temat, np. `#matka-pajakow`, `#pajecze-leze`, `#grzybnia`, `#krol-pajakow`, `#mrok`, `#cmentarzysko`, `#wampirzy-lord`, `#grzybowy-pozeracz`, `#ekran-startowy`, `#ekran-smierci`, `#czarodziejka`, `#lucznik`, `#pieklo`, `#kat-otchlani`, `#palacz`, `#baron-dymu`, `#zadymiona-palarnia`, `#nazwa`, `#upgrade`, `#przemiany`, `#elity`, `#wieza`, `#ruiny`, `#zasadzka`, `#hud`, `#areny-bossow`, `#areny-zmienne`, `#balans`, `#sterowanie`, `#coop`, `#wydajnosc`, `#dzwiek`, `#obraz`, `#gniazdownik`, `#czyhacz`, `#sprzataczki`, `#lustrzana-komnata`, `#feedback`, `#ikonka`, `#brudna-wiedzma`, `#bociani-ogrod`, `#przegladarki`, `#mieszkanie-gracza`, `#minimapa`, `#bot-partner`, `#krol-szlamu`, `#lore`, `#zywe-otoczenie`, `#zaduch`, `#ukryta-komnata` — wszystko o danym bossie albo biomie (łącz z `#ocena`).
+  - temat, np. `#matka-pajakow`, `#pajecze-leze`, `#grzybnia`, `#krol-pajakow`, `#mrok`, `#cmentarzysko`, `#wampirzy-lord`, `#grzybowy-pozeracz`, `#ekran-startowy`, `#ekran-smierci`, `#czarodziejka`, `#lucznik`, `#pieklo`, `#kat-otchlani`, `#palacz`, `#baron-dymu`, `#zadymiona-palarnia`, `#nazwa`, `#upgrade`, `#przemiany`, `#elity`, `#wieza`, `#ruiny`, `#zasadzka`, `#hud`, `#areny-bossow`, `#areny-zmienne`, `#balans`, `#sterowanie`, `#coop`, `#wydajnosc`, `#dzwiek`, `#obraz`, `#gniazdownik`, `#czyhacz`, `#sprzataczki`, `#lustrzana-komnata`, `#feedback`, `#ikonka`, `#brudna-wiedzma`, `#bociani-ogrod`, `#przegladarki`, `#mieszkanie-gracza`, `#minimapa`, `#bot-partner`, `#krol-szlamu`, `#lore`, `#zywe-otoczenie`, `#zaduch`, `#ukryta-komnata`, `#zatopiona-cysterna`, `#komnaty-pulapek`, `#wystroj-biomow` — wszystko o danym bossie albo biomie (łącz z `#ocena`).
 
 ---
 
@@ -7617,3 +7617,20 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Czeka na ocenę** `#ocena`: miejsce suwaka pod kciukiem, czy napis „AUTO” wystarcza.
 
+## Krok 232 (laboratorium, gałąź `lab`): wystrój Zatopionej cysterny i Komnat Pułapek `#wystroj-biomow` `#zatopiona-cysterna` `#komnaty-pulapek` `#grafika` `#ocena`
+
+**Skąd (24.12.2026, w nocy):** właściciel: „chciałbym żebyś dodał przez noc dodatkowe przedmioty do uatrakcyjnienia wnętrz biomu podwodnego I pustynnego. Niech Cię poniesie fantazja twórcza.”
+
+**Co powstało.** Wszystko jest samym wyglądem: bez kolizji, bez wpływu na rozgrywkę, z seeda poziomu.
+- **Cysterna — co zatopiło się razem z wieżą:** obalony posąg (wizytówka, prawie na każdym poziomie), łódź, wrak auta ze świecącą lampą, pianino z bąblami, dzwon, kotwica, przewrócona kolumna, automat z napojami, latarnia uliczna, telewizory, nurek w mosiężnym hełmie, amfory, koralowe „mózgi”, ukwiały, muszle z perłą otwierające się, gdy ktoś podpłynie, opona, łańcuchy na murach, rozgwiazdy, jeżowce, gumowe kaczki; żywe: ławice ryb (rozpierzchają się), kraby; z góry promienie światła i co kilkanaście sekund cień wielkiej ryby.
+- **Komnaty Pułapek — krypta:** szkielet olbrzymiego węża zasypany piaskiem, kamienna dłoń z zieloną kulą, sarkofagi (jeden uchylony, ze świecącymi oczami), posągi szakali i kotów, obeliski, urny i dzbany kanopskie, dywany, obóz poprzedniego śmiałka z lampą, kosze z ogniem, malowidła, chorągwie, korzenie i strużki piasku sypiące się z murów; filary z kolizją dostały posągi (góra blednie, gdy stoi się za nimi); żywe: skarabeusze i węże uciekające przed bohaterem; z góry słupy światła.
+
+**Decyzje.** Rzeczy omijają pułapki, linie strzałek, skrzynie, start, wyjście, bańki powietrza i ośmiornice; stojące trzymają się murów, żeby nie udawały przeszkód; wysokie przy północnym murze mają za sobą dość ściany. Pod turkusową nakładką cysterny rzeczy dostają lekką rozjaśnioną kopię (inaczej ginęły).
+
+**Kod:** `tools/biome_props.py` → `public/assets/sprites/biomes/{uw,vault}-props.{png,json}`; `config/biomePropsConfig.ts`, `systems/BiomeProps.ts` (rozmieszczenie), `systems/FishSchool.ts`, `systems/VaultPropSpace.ts`, `effects/BiomePropsView.ts`; sceny `UnderwaterScene`, `TrapVaultScene`.
+
+**Wydajność:** jeden atlas na biom, rzeczy poza kadrem są niewidoczne, na niskiej jakości bez promieni i z połową stworków. Pomiar na emulowanym Pixel 7 (procesor ×4 wolniejszy, bez GPU): praca gry w klatce +1 do +1,4 ms w cysternie i +0,6 do +1 ms w krypcie, liczba klatek bez zmian. Nie sprawdzono na prawdziwym telefonie.
+
+**Testy i weryfikacja:** nowe `tests/systems/biomeProps.test.ts`, `tests/systems/fishSchool.test.ts`, `tests/assets/biomeProps.test.ts`; `npm run build` zielony (3686 testów w chwili kroku), smoke 3 piętra trzema bohaterami bez błędów, obie sceny w Chromium bez błędów konsoli.
+
+**Czeka na ocenę** `#ocena`: gęstość (czy nie za dużo), które rzeczy wyrzucić albo powtórzyć, czy kosze z ogniem nie mylą się z pułapkami.
