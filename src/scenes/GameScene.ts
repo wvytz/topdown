@@ -20,7 +20,7 @@ import type {
   Vector2,
 } from '@/core/types';
 import { SceneKey } from '@/core/types';
-import { SAVE_TEXT } from '@/config/saveConfig';
+import { SAVE_CONFIG, SAVE_TEXT } from '@/config/saveConfig';
 import { SaveStorage } from '@/persistence/SaveStorage';
 import type { SaveData } from '@/systems/SaveGame';
 import { BossSaveLock } from '@/systems/SaveGame';
@@ -1904,7 +1904,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     const data: PauseSceneData = {
       reason,
       onResume: () => this.resumeGame(),
-      onSave: this.checkpoint && !this.saveLock.locked ? (slot) => this.saveToSlot(slot) : null,
+      onSave: SAVE_CONFIG.manualSlots && this.checkpoint && !this.saveLock.locked ? (slot) => this.saveToSlot(slot) : null,
       ...(this.checkpoint && this.saveLock.locked && { saveLocked: true }),
       onQuit: () => this.quitToMenu(),
       ...(openFeedback && { openFeedback: true }),

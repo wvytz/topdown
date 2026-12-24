@@ -7703,6 +7703,20 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Czeka na ocenę** `#ocena`: układ obu sal, czytelność regipsu pod wodą, HP stworków. Backlog: bot może na chwilę wejść w regips (ratuje go teleport), ośmiornice jako cel do bicia, łup z gabinetu.
 
+## Krok 236: czysty ekran główny i świąteczny przelot `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem menu: „oczyśćmy trochę ten przeładowany ekran główny. zostawmy tylko Kontynuuj, Nowa Wspinaczka oraza co-op. tekst stereowanie zastąpmy zębatką i dajmy obok przycisku mute”, a potem: „dodać małą animację z mikołajem oraz gwiazdom betlejemską przelatującymi raz po raz na tle naszego domyślnego widoku”.
+
+**Menu:** trzy pozycje w niższych panelach z większym odstępem. „Sterowanie” to zębatka po lewej od głośnika — ta sama pozycja kursora co dawniej (↑ ↓ / pad), mysz i dotyk jak zwykle; opis pokazuje prawy panel. Podpis głośnika zszedł pod przycisk.
+
+**Schowane, nie usunięte** (kod zostaje, przywraca je wpis w `MENU_ORDER`): „Graj z botem” (dalej `?bot=1`), „Areny bossów” (zakładka na wyborze bohatera zostaje, więc i tablica aren na środku), „Wybór piętra”, „Wczytaj grę”. Skoro nie ma wczytywania, z pauzy zniknęło też „Zapisz grę” i klawisze 1–3 (`SAVE_CONFIG.manualSlots`), żeby nikt nie zapisał czegoś, czego nie odzyska; „Kontynuuj” (autozapis) działa bez zmian. Zapisane wcześniej sloty zostają w przeglądarce.
+
+**Przelot:** Mikołaj z dwoma reniferami (pierwszy z czerwonym nosem) w prawo, przerwa, gwiazda betlejemska z ogonem w lewo, przerwa, w kółko. Przed napisem TOP, pod panelami. Grafika z siatek znaków w `config/holidayConfig.ts`, tor i kalendarz w `systems/holidayFlyby.ts`. Widać go od 1 grudnia do 6 stycznia.
+
+**Testy i weryfikacja:** nowy `tests/systems/holidayFlyby.test.ts`, poprawiony `mainMenu.test.ts`; `npm run build` zielony; Chromium: PC i emulacja Pixel 7 (zębatka z klawiatury, myszy i dotyku, puste wiersze nie reagują), film z 23 s przelotu. Na prawdziwym telefonie i padzie nie sprawdzone.
+
+Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki wzięły go równolegle; następny wolny to 237.
+
 ## Krok 236 (laboratorium, gałąź `lab`): poziomy przedmiotów +1…+5 i pięć miejsc `#przedmioty` `#decyzja` `#ocena`
 
 **Skąd (24.12.2026):** właściciel: „dodajmy poziomy jak w mu online +1 +2 i co trzeci poziom przedmiot będzie ewoluował w mocniejszą wersję siebie”. Po dokumencie projektowym `#decyzja` na karcie: „Tak, z 5 miejscami” — etap 1, tylko laboratorium.

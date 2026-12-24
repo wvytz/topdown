@@ -871,3 +871,10 @@ export const SPEAKER_BUTTON = {
   colors: { fill: 0x0c0c16, fillAlpha: 0.7, border: 0x8a7440, icon: 0xf0d27a, muted: 0xff7a6a, hover: 0xffffff },
   label: { on: 'DŹWIĘK', off: 'BEZ DŹWIĘKU' },
 } as const;
+
+/** Zębatka „Sterowanie” w menu (krok 236): ten sam krążek co głośnik, po jego lewej. */
+export const GEAR_BUTTON = {
+  /** Odstęp środków od głośnika. */
+  offsetX: 44,
+  label: 'STEROWANIE',
+} as const;
