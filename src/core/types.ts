@@ -38,6 +38,12 @@ export enum SceneKey {
   Pause = 'PauseScene',
   /** Ekran co-opu (etap C5): dołączanie i wybór bohaterów. */
   CoopSelect = 'CoopSelectScene',
+  /** Test dasha `?dashtest=1` (krok 210). */
+  DashTest = 'DashTestScene',
+  /** Zatopiona cysterna (krok 222): podwodny poziom po porażce w Zalewanej komnacie. */
+  Underwater = 'UnderwaterScene',
+  /** Komnaty Pułapek (krok 226): piętro niżej po zaliczeniu próby zgniatacza. */
+  TrapVault = 'TrapVaultScene',
 }
 
 export enum TextureKey {
@@ -162,6 +168,8 @@ export interface HudData {
   readonly playerLabel: string;
   /** Co-op (etap C5): panel drugiego gracza; null w grze solo. */
   readonly partner: HudPartnerData | null;
+  /** Zatopiona cysterna (krok 222): paski tlenu P1 (i P2); brak — poza wodą. */
+  readonly oxygen?: readonly import('@/core/underwaterTypes').OxygenHud[];
 }
 
 /** Panel drugiego gracza w HUD (co-op, etap C5). */

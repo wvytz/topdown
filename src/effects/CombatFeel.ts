@@ -80,6 +80,25 @@ class CombatFeelView {
     });
   }
 
+  /**
+   * Scena próby pod piętrem (krok 235) przejmuje płótna swoim `bind`. Wywołać przed nim; zwrócona funkcja, wywołana
+   * po zamknięciu próby, oddaje płótna uśpionemu piętru (o ile nikt w międzyczasie nie podpiął nowej sceny).
+   */
+  suspend(): () => void {
+    const { scene, overDark, halos, debris, projectiles } = this;
+    return () => {
+      if (this.scene !== null) return;
+      this.scene = scene;
+      this.overDark = overDark;
+      this.halos = halos;
+      this.debris = debris;
+      this.projectiles = projectiles;
+      this.sparks = [];
+      this.shatters = [];
+      this.slashes = [];
+    };
+  }
+
   /** Pociski wrogów, które dostają własne małe światło (§13.5). */
   trackProjectiles(group: Phaser.GameObjects.Group): void {
     this.projectiles = group;

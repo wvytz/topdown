@@ -34,7 +34,7 @@ import { TileType } from '@/core/dungeonTypes';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import type { ItemDefinition, ItemId, LootDrop, LootTable } from '@/core/lootTypes';
 import { ItemKind, PickupKind } from '@/core/lootTypes';
-import { itemFrames } from '@/config/spriteConfig';
+import { itemIconName } from '@/config/spriteConfig';
 import { EnemyType } from '@/core/combatTypes';
 import type { Rng } from '@/core/random';
 import { createRng, deriveSeed } from '@/core/random';
@@ -66,6 +66,8 @@ import { AmbushManager, type AmbushBossLink } from '@/combat/AmbushManager';
 import { AMBUSH_CONFIG, AMBUSH_VARIANTS } from '@/config/ambushConfig';
 import { planAmbushRoom } from '@/dungeon/AmbushPlanner';
 import { hasAmbush } from '@/systems/Ambush';
+import { ItemSource } from '@/systems/ItemBudget';
+import { itemSourcesForFloor } from '@/systems/ItemSchedule';
 import { GATE_WAIT_CONFIG } from '@/config/gateWaitConfig';
 import { GateWait } from '@/systems/GateWait';
 import type { Enemy } from '@/entities/Enemy';
@@ -91,6 +93,7 @@ import {
   ITEM_DEFINITIONS,
   ITEM_EFFECTS,
   ITEM_POOL,
+  ITEM_OVERFLOW_GOLD,
   LOOT_SCALING,
   SHRINE_CONFIG,
   STAT_LIMITS,
@@ -103,8 +106,18 @@ import { CURSED_CHEST_CONFIG } from '@/config/cursedChestConfig';
 import { planCursedChest } from '@/systems/CursedChest';
 import { CursedChestSite } from '@/world/CursedChestSite';
 import { CRUSHER_CONFIG } from '@/config/crusherConfig';
-import { planCrusherRoom } from '@/dungeon/CrusherPlanner';
+import { DEADLY_TRIAL_CONFIG } from '@/config/deadlyTrialConfig';
+import { FLOOD_CONFIG } from '@/config/floodConfig';
+import { MEMORY_CONFIG } from '@/config/memoryConfig';
+import { PENDULUM_CONFIG } from '@/config/pendulumConfig';
+import { planDeadlyTrial } from '@/dungeon/DeadlyTrialPlanner';
 import { CrusherSite } from '@/world/CrusherSite';
+import { FloodSite } from '@/world/FloodSite';
+import { MemorySite } from '@/world/MemorySite';
+import { LIGHT_TRIAL_CONFIG, LIGHT_TRIAL_SEED_SALT } from '@/config/lightTrialConfig';
+import { LightTrialSite } from '@/world/LightTrialSite';
+import { PendulumSite } from '@/world/PendulumSite';
+import { DeadlyTrialKind } from '@/systems/DeadlyTrials';
 import { BossEncounter } from '@/combat/BossEncounter';
 import { duetForFloor } from '@/systems/BossDuet';
 import { CeilingDropManager } from '@/combat/CeilingDropManager';
@@ -157,7 +170,10 @@ import { relicForFloor, withRelicCard } from '@/systems/Relics';
 import { RELIC_CONFIG } from '@/config/relicConfig';
 import type { PlayerActions } from '@/entities/Player';
 import { rollLoot } from '@/systems/Loot';
-import { countItems, isItemEvolved, rollRewardChoices } from '@/systems/ItemEvolution';
+import { scaleForFloor } from '@/systems/CombatMath';
+import { countItems, describeRewardCard, isItemEvolved, rollRewardChoices } from '@/systems/ItemEvolution';
+import { canTakeItem, replacementDrop, takeableByAny, usedSlots } from '@/systems/ItemLevels';
+import { itemIconTier } from '@/systems/ItemIconTier';
 import { practiceRestart, withBotPracticeItems } from '@/scenes/practiceStart';
 import { usefulItemPool } from '@/systems/ItemUsefulness';
 import type { RewardSceneData } from '@/scenes/RewardScene';
@@ -175,6 +191,13 @@ import { FEEDBACK_CONFIG } from '@/config/feedbackConfig';
 import { feedbackUi } from '@/diagnostics/FeedbackBox';
 import type { FloorModifierDefinition, FloorModifierEffects } from '@/core/floorModifierTypes';
 import { FLOOR_MODIFIER_CONFIG, FLOOR_MODIFIER_POOL } from '@/config/floorModifierConfig';
+import { ChoiceVaultSite } from '@/world/ChoiceVaultSite';
+import { UNDERWATER_CONFIG } from '@/config/underwaterConfig';
+import type { DiveResult, DiveSceneData } from '@/core/underwaterTypes';
+import { TRAP_VAULT_CONFIG } from '@/config/trapVaultConfig';
+import type { VaultResult, VaultSceneData } from '@/core/trapVaultTypes';
+import { TrapdoorDropView } from '@/effects/TrapdoorDropView';
+import { screenFx } from '@/effects/ScreenFx';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import { drawBurstRing } from '@/effects/EvolutionEffects';
 import { HeroCombat, heroLoadout } from '@/combat/HeroCombat';
@@ -225,6 +248,8 @@ import { BOSS_RUSH_CONFIG, BOSS_RUSH_TEXT } from '@/config/bossRushConfig';
 import { BossRushArena, arenaLabel, isBossRush } from '@/systems/BossRush';
 
 /** Sole dla RNG — każdy system losuje ze swojego strumienia, niezależnie od pozostałych. */
+/** Sól strumienia RNG komnaty wyboru po cysternie (krok 223). */
+const CHOICE_VAULT_SEED_SALT = 0xc401;
 const ENCOUNTER_SEED_SALT = 0xe11e;
 const LOOT_SEED_SALT = 0x1007;
 const SHRINE_SEED_SALT = 0x5419;
@@ -258,7 +283,7 @@ function hudItems(counts: readonly { readonly id: ItemId; readonly count: number
       name: evolved && evolution ? evolution.name : ITEM_DEFINITIONS[id].name,
       count,
       color: ITEM_DEFINITIONS[id].color,
-      frame: itemFrames(id, ITEM_DEFINITIONS[id].kind)[0] ?? '',
+      frame: itemIconName(id, ITEM_DEFINITIONS[id].kind, itemIconTier(id, ITEM_DEFINITIONS[id].kind, count, ITEM_EFFECTS.evolution)),
       rare: ITEM_DEFINITIONS[id].kind === ItemKind.Effect,
       relic: ITEM_DEFINITIONS[id].kind === ItemKind.Relic,
       evolved,
@@ -272,9 +297,12 @@ const SECRET_ROOM_SEED_SALT = 0x5ec7;
 const SPIKE_SEED_SALT = 0x5b1e;
 const AMBUSH_ROOM_SEED_SALT = 0xa3b0;
 const AMBUSH_SEED_SALT = 0xa3b1;
-/** Ołtarz zgniatacza (krok 193): wybór pokoju i układ luk — własne strumienie RNG. */
+/** Zabójcze próby (kroki 193, 195): wybór pokoju i rodzaju oraz układ próby — własne strumienie RNG. */
 const CRUSHER_ROOM_SEED_SALT = 0xc7a0;
 const CRUSHER_SEED_SALT = 0xc7a1;
+const MEMORY_SEED_SALT = 0xc7a2;
+const FLOOD_SEED_SALT = 0xc7a3;
+const PENDULUM_SEED_SALT = 0xc7b3;
 const DART_SEED_SALT = 0xda27;
 const BREAKABLE_SEED_SALT = 0xb7ea;
 const AMBIENT_SEED_SALT = 0x11fe;
@@ -339,6 +367,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private puffballs: PuffballManager | null = null;
   private wallDogs: WallDogManager | null = null;
   private secretArea: SecretArea | null = null;
+  /** Źródła przedmiotów zaplanowane na piętrze przez budżet (krok 212); null — budżet wyłączony. */
+  private itemSources: ReadonlySet<ItemSource> | null = null;
   private minimap: MinimapExplorer | null = null;
   private minimapRoute: MinimapRoute | null = null;
   private gamePaused = false;
@@ -399,9 +429,19 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private shrine: ShrineSite | null = null;
   /** Przeklęta skrzynia (krok U8b). */
   private cursedChest: CursedChestSite | null = null;
-  /** Ołtarz zgniatacza (krok 193): pokój z ołtarzem na piętrze; null — brak albo areny bossów. */
+  /** Zabójcza próba piętra (kroki 193, 195): ołtarz zgniatacza albo Memory; null — brak albo areny bossów. */
   private crusher: CrusherSite | null = null;
-  private crusherRoomId: number | null = null;
+  private memory: MemorySite | null = null;
+  private lightTrial: LightTrialSite | null = null;
+  private flood: FloodSite | null = null;
+  private pendulums: PendulumSite | null = null;
+  private trialRoomId: number | null = null;
+  private trialKind: DeadlyTrialKind | null = null;
+  /** Zatopiona cysterna (krok 222): ekipa jest pod wodą, ta scena śpi. `diveMark` — chwila zejścia (do wycięcia z osi czasu). */
+  private diving = false;
+  /** Komnata wyboru po wynurzeniu z cysterny (krok 223): każdy bierze jeden z pięciu przedmiotów. */
+  private vault: ChoiceVaultSite | null = null;
+  private diveMark = 0;
   private arenaGates!: ArenaGates;
   /** Krok 99: cofa gracza przepchniętego przez mur lub kratę (i poza zamkniętą arenę). */
   private containment = new Map<Player, PlayerContainment>();
@@ -465,7 +505,14 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.shrine = null;
     this.cursedChest = null;
     this.crusher = null;
-    this.crusherRoomId = null;
+    this.memory = null;
+    this.lightTrial = null;
+    this.flood = null;
+    this.diving = false;
+    this.vault = null;
+    this.pendulums = null;
+    this.trialRoomId = null;
+    this.trialKind = null;
     this.floorNumber = data.floor;
     this.run = new RunState(data.run);
     this.startHp = data.run.hp;
@@ -496,6 +543,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.lastReviveAt = 0;
     this.leashFrom = null;
     this.ambush = null;
+    this.itemSources = null;
     this.roomEvents = null;
     this.ambushGhosts = new Set();
     this.stolenItem = null;
@@ -522,27 +570,33 @@ export class GameScene extends Phaser.Scene implements HudSource {
     // Ukryta komnata (krok 46): rysujemy piętro z komnatą w przebraniu muru; prawdziwy obraz czeka na odsłonięcie.
     // Zasadzka (krok 49): co 1–2 piętra jeden zwykły pokój staje się pokojem zasadzki — przed dekorowaniem (kraty).
     this.ambushRoomId = null;
+    // Budżet przedmiotów (krok 212): które dodatkowe źródła (kapliczka, zasadzka, skrzynia, próba) są na tym piętrze.
+    this.itemSources = itemSourcesForFloor(this.runSeed, this.floorNumber);
     const forcedAmbush = parseStartOverrides(window.location.search).ambush;
-    if (!this.bossRush && (forcedAmbush || hasAmbush(this.runSeed, this.floorNumber, AMBUSH_CONFIG))) {
+    if (!this.bossRush && (forcedAmbush || this.sourceScheduled(ItemSource.Ambush, hasAmbush(this.runSeed, this.floorNumber, AMBUSH_CONFIG)))) {
       const plan = planAmbushRoom(this.dungeon, AMBUSH_CONFIG, createRng(deriveSeed(this.dungeon.seed, AMBUSH_ROOM_SEED_SALT)));
       if (plan) {
         this.dungeon = plan.floor;
         this.ambushRoomId = plan.roomId;
       }
     }
-    // Ołtarz zgniatacza (krok 193): jeden zwykły pokój staje się pustym pokojem z ołtarzem — przed dekorowaniem (kraty).
-    this.crusherRoomId = null;
-    if (!this.bossRush) {
-      const crusherPlan = planCrusherRoom(
+    // Zabójcza próba (kroki 193, 195): najwyżej jedna na piętro — zwykły pokój staje się pustym pokojem z ołtarzem.
+    this.trialRoomId = null;
+    this.trialKind = null;
+    const forcedTrial = parseStartOverrides(window.location.search).trial ?? null;
+    if (!this.bossRush && (forcedTrial !== null || this.sourceScheduled(ItemSource.Trial, true))) {
+      const trialPlan = planDeadlyTrial(
         this.dungeon,
         this.floorNumber,
-        CRUSHER_CONFIG,
+        { trial: DEADLY_TRIAL_CONFIG, crusher: CRUSHER_CONFIG, memory: MEMORY_CONFIG, light: LIGHT_TRIAL_CONFIG, flood: FLOOD_CONFIG, pendulums: PENDULUM_CONFIG },
         createRng(deriveSeed(this.dungeon.seed, CRUSHER_ROOM_SEED_SALT)),
-        parseStartOverrides(window.location.search).crusher ?? false,
+        // Budżet przedmiotów (krok 212) sam rzucił szansę próby — planer tylko szuka pokoju (null = stare losowanie).
+        forcedTrial ?? (this.itemSources === null ? null : 'any'),
       );
-      if (crusherPlan) {
-        this.dungeon = crusherPlan.floor;
-        this.crusherRoomId = crusherPlan.roomId;
+      if (trialPlan) {
+        this.dungeon = trialPlan.floor;
+        this.trialRoomId = trialPlan.roomId;
+        this.trialKind = trialPlan.kind;
       }
     }
     // Zmienne warunki areny (krok 160): rekwizyty i grube mury z gruzu stoją od początku piętra.
@@ -606,7 +660,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.setupSecretRoom();
     this.setupAmbush();
     const beforeTrial = this.children.length;
-    this.setupCrusher();
+    this.setupTrial();
     this.cullTrialArt(beforeTrial);
     this.createStairsPrompt();
     this.stairsGlow = new StairsGlow(this, this.dungeon.stairs, tileset.colors.ash.map(hexColor));
@@ -633,6 +687,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (!this.scene.isActive(SceneKey.Hud)) {
       const hudData: HudSceneData = { source: this };
       this.scene.launch(SceneKey.Hud, hudData);
+    } else {
+      // Nowy run po śmierci w cysternie: HUD wciąż czytał ze sceny podwodnej.
+      (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
     }
 
     if (this.bossRush) {
@@ -649,6 +706,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.cameras.main.fadeIn(250, 0, 0, 0);
     this.setupDiagnostics();
     this.setupAudio();
+    // `?flooded=1` (krok 222): test Zatopionej cysterny bez próby wody.
+    if (parseStartOverrides(window.location.search).flooded && !this.bossRush) this.time.delayedCall(900, () => this.diveUnderwater());
+    // `?trapvault=1` (krok 226): od razu klapa i Komnaty Pułapek, bez próby zgniatacza.
+    if (parseStartOverrides(window.location.search).trapvault && !this.bossRush) this.time.delayedCall(900, () => this.beginTrapDrop());
     // Autozapis „Kontynuuj” (krok 91): stan z wejścia na piętro; po śmierci znika.
     // Arena bossów to od razu walka (krok 121) — stary autozapis z poprzedniej areny też znika.
     if (this.checkpoint) {
@@ -836,6 +897,11 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.shrine?.update(interactOf);
     this.cursedChest?.update(time, interactOf);
     this.crusher?.update(time, interactOf);
+    this.memory?.update(time, interactOf);
+    this.lightTrial?.update(time, interactOf);
+    this.flood?.update(time, interactOf);
+    this.pendulums?.update(time, interactOf);
+    this.vault?.update(time, interactOf);
     this.updateRevives(time);
 
     // Co-op: run trwa, dopóki stoi choć jeden bohater (powalonego wskrzesza partner).
@@ -863,7 +929,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       enemiesAlive: ready ? this.enemies.aliveCount : 0,
       stairsUnlocked: this.stairsUnlocked,
       onStairs: this.onStairs,
-      canInteract: ready && !this.player.isDead && (this.onStairs || (this.shrine?.canOffer ?? false) || (this.cursedChest?.canOpen ?? false) || (this.crusher?.canActivate ?? false)),
+      canInteract: ready && !this.player.isDead && (this.onStairs || (this.shrine?.canOffer ?? false) || (this.cursedChest?.canOpen ?? false) || (this.crusher?.canActivate ?? false) || (this.memory?.canActivate ?? false) || (this.lightTrial?.canActivate ?? false) || (this.flood?.canActivate ?? false) || (this.pendulums?.canActivate ?? false) || (this.vault?.canTake ?? false)),
       isPlayerDead: ready && this.party.isDown,
       minimap: ready ? this.minimapData() : null,
       boss: ready ? this.bossFight.getStatus() : null,
@@ -939,7 +1005,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         rooms: this.dungeon.rooms,
         shrine: this.shrine?.markerTile ?? null,
         ambushRoomId: this.ambush && !this.ambush.cleared ? this.ambushRoomId : null,
-        crusherRoomId: this.crusher?.markerPending ? this.crusherRoomId : null,
+        trialRoomId: this.crusher?.markerPending || this.memory?.markerPending || this.lightTrial?.markerPending || this.flood?.markerPending || this.pendulums?.markerPending ? this.trialRoomId : null,
         elites: [...this.enemies.living].filter((e) => isElite(e.definition)).map((e) => DungeonView.worldToTile(e.x, e.y)),
       }),
     };
@@ -965,8 +1031,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
       warp: (to) => this.warpBot(partner, to),
       // Krok U11b: bot zna czerwień — odskakuje z pasa ataku kary.
       threats: () => this.punish?.threats() ?? [],
-      // Krok 193: gdy ściany ołtarza zgniatacza jadą, bot chowa się w najbliższej luce.
-      refuge: (from) => this.crusher?.refugeFor(from) ?? null,
+      // Kroki 193, 195: gdy ściany ołtarza zgniatacza jadą, bot chowa się w najbliższej luce; w próbie Memory idzie
+      // po kaflach omijających płytki do swojej płytki albo stoi.
+      refuge: (from) => this.crusher?.refugeFor(from) ?? this.memory?.refugeFor(from) ?? this.lightTrial?.refugeFor(from, this.time.now) ?? this.flood?.refugeFor(from, this.time.now) ?? this.pendulums?.refugeFor(from) ?? null,
       // Krok U9a: bossa bot goni po całej arenie.
       bosses: () => this.bossFight.fightingPositions,
     });
@@ -1419,6 +1486,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       enemies: this.enemies,
       effects: this.effects,
       rng: createRng(deriveSeed(this.dungeon.seed, AMBUSH_SEED_SALT)),
+      itemPool: this.dropPool(),
       spawnLoot: (at, drops) => this.loot.spawn(at, drops),
       onGhost: (ghost) => this.ambushGhosts.add(ghost),
       toast: (text) => this.showToast(text),
@@ -1436,32 +1504,55 @@ export class GameScene extends Phaser.Scene implements HudSource {
     });
   }
 
+  /** Zabójcza próba piętra (kroki 193, 195): pokój z ołtarzem, kraty i mechanika wybranej próby. */
   /** Krok 233: wszystko, co komnata próby dodała do sceny, rysujemy tylko, gdy komnata jest blisko kadru. */
   private cullTrialArt(before: number): void {
-    const room = this.crusherRoomId === null ? undefined : this.dungeon.rooms[this.crusherRoomId];
+    const room = this.trialRoomId === null ? undefined : this.dungeon.rooms[this.trialRoomId];
     const added = this.children.list.slice(before);
     if (!room || added.length === 0) return;
     cullWhenOffscreen(this, added, { x: room.x * TILE_SIZE, y: room.y * TILE_SIZE, width: room.width * TILE_SIZE, height: room.height * TILE_SIZE });
   }
 
-  /** Ołtarz zgniatacza (krok 193): pokój z ołtarzem, kraty, ściany-tłoki i nagroda. */
-  private setupCrusher(): void {
-    const room = this.crusherRoomId === null ? undefined : this.dungeon.rooms[this.crusherRoomId];
-    if (!room) return;
-    this.crusher = new CrusherSite({
+  private setupTrial(): void {
+    const room = this.trialRoomId === null ? undefined : this.dungeon.rooms[this.trialRoomId];
+    if (!room || this.trialKind === null) return;
+    const common = {
       scene: this,
       floor: this.dungeon,
       floorNumber: this.floorNumber,
       room,
-      config: CRUSHER_CONFIG,
+      trial: DEADLY_TRIAL_CONFIG,
       view: this.dungeonView,
       party: this.party,
       effects: this.effects,
-      rng: createRng(deriveSeed(this.dungeon.seed, CRUSHER_SEED_SALT)),
-      gather: (anchor, gatherRoom) => this.gatherParty(anchor, gatherRoom),
-      poolFor: (hero) => this.usefulPoolFor(hero),
-      dropLoot: (at, drops) => this.loot.spawn(at, drops),
+      gather: (anchor: Player, gatherRoom: Room) => this.gatherParty(anchor, gatherRoom),
+      poolFor: (hero: Player) => this.usefulPoolFor(hero),
+      dropLoot: (at: Vector2, drops: readonly LootDrop[]) => this.loot.spawn(at, drops),
       onPlayerHit: () => this.effects.playerHit(),
+    };
+    if (this.trialKind === DeadlyTrialKind.Flood) {
+      this.flood = new FloodSite({ ...common, isBot: (hero: Player) => this.botPartner && hero === this.partner, config: FLOOD_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, FLOOD_SEED_SALT)), onSink: () => this.diveUnderwater() });
+      return;
+    }
+    if (this.trialKind === DeadlyTrialKind.Pendulums) {
+      this.pendulums = new PendulumSite({ ...common, config: PENDULUM_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, PENDULUM_SEED_SALT)) });
+      return;
+    }
+    if (this.trialKind === DeadlyTrialKind.Memory) {
+      this.memory = new MemorySite({ ...common, config: MEMORY_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, MEMORY_SEED_SALT)) });
+      return;
+    }
+    if (this.trialKind === DeadlyTrialKind.Torches) {
+      this.lightTrial = new LightTrialSite({ ...common, config: LIGHT_TRIAL_CONFIG, rng: createRng(deriveSeed(this.dungeon.seed, LIGHT_TRIAL_SEED_SALT)) });
+      return;
+    }
+    this.crusher = new CrusherSite({
+      ...common,
+      config: CRUSHER_CONFIG,
+      axis: this.trialKind === DeadlyTrialKind.CrusherVertical ? 'y' : 'x',
+      rng: createRng(deriveSeed(this.dungeon.seed, CRUSHER_SEED_SALT)),
+      // Krok 226: po zaliczeniu próby ściany pod ekipą otwiera się klapa do Komnat Pułapek.
+      onSurvived: () => this.beginTrapDrop(),
     });
   }
 
@@ -1554,14 +1645,36 @@ export class GameScene extends Phaser.Scene implements HudSource {
       walls: this.dungeonView.collisionLayer,
       party: this.party,
       // Mikstury zostają na ziemi, dopóki gracz ma pełne HP — można po nie wrócić.
+      // Krok 236: przedmiot bierze tylko ten, kto ma na niego miejsce albo poziom (w co-opie drugi zostawia go partnerowi).
       canCollect: (drop, collector) =>
-        (drop.kind !== PickupKind.Health || !collector.health.isFull) && (this.ambush?.canCollect(drop) ?? true),
+        (drop.kind !== PickupKind.Health || !collector.health.isFull) &&
+        (drop.kind !== PickupKind.Item || canTakeItem(this.itemsOf(collector), drop.itemId, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution)) &&
+        (this.ambush?.canCollect(drop) ?? true),
+      // Zamknięta przynęta zasadzki czeka na koniec walki, więc jej nie zamieniamy.
+      substitute: (drop) =>
+        this.ambush?.canCollect(drop) === false
+          ? drop
+          : replacementDrop(drop, {
+              pool: ITEM_POOL,
+              heroes: this.party.members.map((hero) => this.itemsOf(hero)),
+              definitions: ITEM_DEFINITIONS,
+              rules: ITEM_EFFECTS.evolution,
+              rng: this.lootRng,
+              gold: scaleForFloor(ITEM_OVERFLOW_GOLD, this.floorNumber, LOOT_SCALING.goldPerFloor),
+            }),
       // Co-op (etap C4): złoto do wspólnej sakiewki runu, mikstura i przedmiot dla tego, kto podniósł.
       onCollect: (drop, position, collector) => this.collect(drop, position, collector),
     });
   }
 
+  /** Czy dodatkowe źródło przedmiotów jest na piętrze: z budżetu albo (gdy wyłączony) ze swojej dawnej szansy `legacy`. */
+  private sourceScheduled(source: ItemSource, legacy: boolean): boolean {
+    return this.itemSources === null ? legacy : this.itemSources.has(source);
+  }
+
   private setupShrine(): void {
+    // Krok 212: kapliczka tylko na części pięter (budżet przedmiotów).
+    if (!this.sourceScheduled(ItemSource.Shrine, true)) return;
     this.shrine = new ShrineSite({
       scene: this,
       floor: this.dungeon,
@@ -1586,7 +1699,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
     const shrineTile = planShrineLocation(this.dungeon, createRng(deriveSeed(this.dungeon.seed, SHRINE_SEED_SALT)));
     const avoid = [...(shrineTile ? [shrineTile] : []), ...this.lurkerDens];
     const forced = parseStartOverrides(window.location.search).cursedChest ?? false;
-    const plan = planCursedChest(this.dungeon, this.floorNumber, CURSED_CHEST_CONFIG, rng, avoid, forced);
+    // Budżet przedmiotów (krok 212) sam rzucił szansę skrzyni; nie zaplanowana — pomijamy bez losowania.
+    if (!forced && !this.sourceScheduled(ItemSource.Chest, true)) return;
+    const plan = planCursedChest(this.dungeon, this.floorNumber, CURSED_CHEST_CONFIG, rng, avoid, forced || this.itemSources !== null);
     if (!plan) return;
     this.cursedChest = new CursedChestSite({
       scene: this,
@@ -1606,7 +1721,12 @@ export class GameScene extends Phaser.Scene implements HudSource {
   }
 
   private dropLoot(position: Vector2, table: LootTable): void {
-    this.loot.spawn(position, rollLoot(table, this.floorNumber, LOOT_SCALING, ITEM_POOL, this.lootRng));
+    this.loot.spawn(position, rollLoot(table, this.floorNumber, LOOT_SCALING, this.dropPool(), this.lootRng));
+  }
+
+  /** Krok 236: z wrogów i urn wypada tylko to, co ktoś z drużyny może wziąć. */
+  private dropPool(): ItemDefinition[] {
+    return takeableByAny(ITEM_POOL, this.party.members.map((hero) => this.itemsOf(hero)), ITEM_DEFINITIONS, ITEM_EFFECTS.evolution);
   }
 
   private collect(drop: LootDrop, position: Vector2, collector: Player = this.player): void {
@@ -1803,7 +1923,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     return heroes.map(({ hero, items }) => {
       const tag = this.playerTag(hero);
       const name = HERO_DEFINITIONS[this.heroIdOf(hero)].name;
-      return { title: tag ? `${tag} — ${name}` : name, rows: summarizeBuild(items, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution) };
+      const slots = `miejsca ${usedSlots(items, ITEM_DEFINITIONS)}/${ITEM_EFFECTS.evolution.slots}`;
+      return { title: tag ? `${tag} — ${name} · ${slots}` : `${name} · ${slots}`, rows: summarizeBuild(items, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution) };
     });
   }
 
@@ -1884,7 +2005,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       // Krok 150: karta rozwoju — gdy bohater ma przedmiot w trakcie budowy (1–2 kopie), jedna karta to on.
       const roll = rollRewardChoices(this.usefulPoolFor(hero), BOSS_REWARD.choices, rng, this.itemsOf(hero), ITEM_EFFECTS.evolution);
       // Krok 170 (decyzja właściciela 4a): jedna z kart to zawsze relikwia tego bossa, póki bohater jej nie ma.
-      const relic = relicForFloor(this.floorNumber, TOWER_CONFIG.floorsPerLoop, RELIC_CONFIG);
+      const relic = relicForFloor(this.floorNumber, TOWER_CONFIG.floorsPerLoop, RELIC_CONFIG, this.bossRush);
       const choices = withRelicCard(roll.choices, relic, this.itemsOf(hero), roll.development);
       this.offerRewardTo(hero, choices, offerNext, roll.development);
     };
@@ -2001,18 +2122,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (!this.itemNotice) return null;
     const remainingMs = ITEM_NOTICE_MS - (this.time.now - this.itemNotice.at);
     const item = ITEM_DEFINITIONS[this.itemNotice.itemId];
-    // Krok 150: przy przemianie napis mówi, w co zmienił się przedmiot.
-    const copies = this.itemNotice.copies;
-    const evolution = ITEM_EFFECTS.evolution;
-    const evo = evolution.items[item.id];
-    const evolvedNow = copies === evolution.copies;
-    const text = !evo
-      ? { name: copies > 1 ? `${item.name} ×${copies}` : item.name, effect: item.effect }
-      : evolvedNow
-      ? { name: `PRZEMIANA: ${evo.name}`, effect: evo.effect }
-      : copies > evolution.copies
-        ? { name: `${evo.name} ×${copies}`, effect: evo.after ?? item.effect }
-        : { name: copies > 1 ? `${item.name} ${copies}/${evolution.copies}` : item.name, effect: item.effect };
+    // Krok 150/234: napis jak karta nagrody — nazwa z poziomem, przy przemianie w co się zmienił.
+    const card = describeRewardCard(item, this.itemNotice.copies - 1, ITEM_EFFECTS.evolution);
+    const title = card.kind === 'evolution' ? `PRZEMIANA: ${card.title}` : card.kind === 'relic' ? card.title : `${card.title} +${this.itemNotice.copies}`;
+    const text = { name: title, effect: card.effect };
     const name = this.itemNotice.tag ? `${this.itemNotice.tag}: ${text.name}` : text.name;
     return remainingMs > 0 ? { name, effect: text.effect, remainingMs } : null;
   }
@@ -2157,6 +2270,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       if (chosen) return;
       chosen = true;
       this.deathPad = null;
+      this.scene.stop(SceneKey.Underwater); // tło POLEGŁEŚ po utonięciu (krok 224)
       action();
     };
     const restart = once(() => {
@@ -2265,6 +2379,186 @@ export class GameScene extends Phaser.Scene implements HudSource {
       .setOrigin(0.5, 1)
       .setDepth(RENDER_DEPTH.worldText)
       .setVisible(false);
+  }
+
+  /**
+   * Zatopiona cysterna (krok 222): po porażce w próbie wody ekipa spada pod wodę. Ta scena zasypia (stan piętra zostaje
+   * nietknięty, jej czas gry jest wycinany po powrocie), a scena podwodna zwraca wynik w `surfaceFromDive`.
+   */
+  private diveUnderwater(): void {
+    if (this.diving || this.isTransitioning || this.deathHandled || !UNDERWATER_CONFIG.enabled) return;
+    this.diving = true;
+    const cam = this.cameras.main;
+    cam.fadeOut(450, 0, 20, 30);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      const clock = this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined;
+      this.diveMark = clock?.mark() ?? 0;
+      const living = this.party.members;
+      const data: DiveSceneData = {
+        runSeed: this.runSeed,
+        floorNumber: this.floorNumber,
+        heroes: living.map((hero) => ({ hero: this.heroIdOf(hero), items: this.itemsOf(hero), hp: Math.max(1, hero.health.value) })),
+        devices: this.coop ? this.coop.devices : null,
+        botPartner: this.botPartner,
+        baseHud: () => this.getHudData(),
+        onSurface: (result) => this.surfaceFromDive(result),
+      };
+      diag.note('dive-from-floor', { floor: this.floorNumber, heroes: living.length });
+      this.scene.sleep();
+      this.scene.launch(SceneKey.Underwater, data);
+    });
+  }
+
+  /** Powrót z cysterny: scena piętra się budzi dokładnie taka, jaką ją zostawiono; zmieniają się tylko HP, złoto i miejsce ekipy. */
+  private surfaceFromDive(result: DiveResult): void {
+    if (!this.diving) return;
+    const defeat = result.outcome === 'defeat';
+    // Porażka: scena podwodna zostaje na ekranie jako tło POLEGŁEŚ (krok 224) — piętro budzi się pod nią tylko po to,
+    // by przeprowadzić zwykły koniec runu (wynik, tablica, R/C/M). Ekran śmierci HUD czyta przez scenę podwodną.
+    if (!defeat) this.scene.stop(SceneKey.Underwater);
+    (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
+    this.scene.wake();
+    if (!defeat) (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
+    this.input.keyboard?.resetKeys();
+    this.diving = false;
+    const now = this.time.now;
+    const cam = this.cameras.main;
+    cam.resetFX();
+    if (!defeat) cam.fadeIn(600, 0, 20, 30);
+    // HP z cysterny (utonięcie zabiera, leczenia pod wodą nie ma); poległy pod wodą wraca jako powalony.
+    this.party.members.forEach((hero, i) => {
+      const hp = result.hp[i];
+      if (hp === undefined) return;
+      const lost = hero.health.value - hp;
+      if (lost > 0 || hp <= 0) hero.applyTrialPenalty(Math.max(lost, hp <= 0 ? hero.health.value : 0), now);
+      hero.setVelocity(0, 0);
+    });
+    this.run.addGold(result.gold);
+    if (defeat) {
+      diag.note('dive-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
+      this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
+      return;
+    }
+    // Wynurzenie: w środku osuszonej komnaty (albo przy starcie piętra, gdy zeszliśmy testem `?flooded=1`).
+    const at = this.flood?.rescue() ?? DungeonView.tileToWorldCenter(this.dungeon.playerSpawn);
+    if (!this.flood) {
+      this.party.members.forEach((hero, i) => (hero.body as Phaser.Physics.Arcade.Body).reset(at.x + i * 20, at.y));
+    }
+    this.leashFrom = null;
+    sound.play(SoundCue.Splash, at);
+    this.openChoiceVault();
+    diag.note('dive-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
+  }
+
+  /**
+   * Komnaty Pułapek (krok 226): po zaliczeniu zgniatacza pod ekipą pęka posadzka i otwiera się klapa. Jak przy cysternie
+   * ta scena zasypia (stan piętra zostaje, czas gry wycinany po powrocie), a scena `TrapVaultScene` oddaje wynik w `climbFromVault`.
+   */
+  private beginTrapDrop(): void {
+    if (this.diving || this.isTransitioning || this.deathHandled || !TRAP_VAULT_CONFIG.enabled) return;
+    this.diving = true;
+    this.time.delayedCall(TRAP_VAULT_CONFIG.dropDelayMs, () => {
+      if (this.isTransitioning || this.deathHandled) {
+        this.diving = false;
+        return;
+      }
+      const hatch = new TrapdoorDropView(this, () => this.party.living.map((hero) => ({ x: hero.x, y: hero.y + 4 })));
+      sound.play(SoundCue.AmbRumble, this.player);
+      screenFx.shake(this.cameras.main, 650, 0.004, { force: true });
+      hatch.play(
+        () => {
+          sound.play(SoundCue.GatesSlam, this.player);
+          screenFx.shake(this.cameras.main, 420, 0.008, { force: true });
+          this.showToast('KLAPA!');
+        },
+        () => {
+          hatch.destroy();
+          this.dropToTrapVault();
+        },
+      );
+    });
+  }
+
+  private dropToTrapVault(): void {
+    const cam = this.cameras.main;
+    cam.fadeOut(350, 10, 5, 0);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      const clock = this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined;
+      this.diveMark = clock?.mark() ?? 0;
+      const living = this.party.members;
+      const data: VaultSceneData = {
+        runSeed: this.runSeed,
+        floorNumber: this.floorNumber,
+        heroes: living.map((hero) => ({ hero: this.heroIdOf(hero), items: this.itemsOf(hero), hp: Math.max(1, hero.health.value) })),
+        devices: this.coop ? this.coop.devices : null,
+        botPartner: this.botPartner,
+        baseHud: () => this.getHudData(),
+        onClimb: (result) => this.climbFromVault(result),
+      };
+      diag.note('vault-from-floor', { floor: this.floorNumber, heroes: living.length });
+      this.scene.sleep();
+      this.scene.launch(SceneKey.TrapVault, data);
+    });
+  }
+
+  /** Powrót drabiną: piętro budzi się dokładnie takie, jakie zostawiono; zmieniają się tylko HP, złoto i miejsce ekipy (przy ołtarzu). */
+  private climbFromVault(result: VaultResult): void {
+    if (!this.diving) return;
+    // Porażka w komnatach (decyzja właściciela 21.12): POLEGŁEŚ ma się pokazać na tle biomu, a nie na piętrze —
+    // scena komnat zostaje zamrożona i widoczna, piętro budzi się ukryte tylko po to, by poprowadzić ekran śmierci.
+    const lost = result.outcome === 'defeat';
+    if (!lost) this.scene.stop(SceneKey.TrapVault);
+    (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
+    this.scene.wake();
+    if (lost) {
+      this.scene.setVisible(false, SceneKey.Game);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.stop(SceneKey.TrapVault));
+    }
+    (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
+    this.input.keyboard?.resetKeys();
+    this.diving = false;
+    const now = this.time.now;
+    const cam = this.cameras.main;
+    cam.resetFX();
+    if (!lost) cam.fadeIn(600, 10, 5, 0);
+    // HP z komnat (pułapki ranią, leczenia tam nie ma); poległy w komnatach wraca jako powalony.
+    this.party.members.forEach((hero, i) => {
+      const hp = result.hp[i];
+      if (hp === undefined) return;
+      const lost = hero.health.value - hp;
+      if (lost > 0 || hp <= 0) hero.applyTrialPenalty(Math.max(lost, hp <= 0 ? hero.health.value : 0), now);
+      hero.setVelocity(0, 0);
+    });
+    this.run.addGold(result.gold);
+    const at = this.crusher?.surfacePoint() ?? DungeonView.tileToWorldCenter(this.dungeon.playerSpawn);
+    this.party.members.forEach((hero, i) => (hero.body as Phaser.Physics.Arcade.Body).reset(at.x + (i === 0 ? -14 : 14), at.y));
+    this.leashFrom = null;
+    if (!lost) sound.play(SoundCue.Elevator, at);
+    // Komnata wyboru z pięcioma przedmiotami (decyzja właściciela 21.12): każdy bohater bierze jeden, rząd pod północnym murem pokoju ołtarza.
+    if (result.outcome === 'climbed') this.openChoiceVault();
+    diag.note('vault-return', { floor: this.floorNumber, outcome: result.outcome, gold: result.gold });
+    if (result.outcome === 'defeat' && !this.party.isDown) this.party.members.forEach((hero) => hero.applyTrialPenalty(hero.health.value, now));
+  }
+
+  /**
+   * Komnata wyboru (krok 223, decyzja właściciela): po wynurzeniu z cysterny pięć przedmiotów, każdy bohater bierze jeden.
+   * Pula to suma przydatnych obu bohaterom; rząd stoi pod północnym murem osuszonej komnaty.
+   */
+  private openChoiceVault(): void {
+    const seen = new Map<ItemId, ItemDefinition>();
+    for (const hero of this.party.members) for (const def of this.usefulPoolFor(hero)) seen.set(def.id, def);
+    const row = this.flood?.vaultRow() ?? this.crusher?.vaultRow() ?? { center: { x: DungeonView.tileToWorldCenter(this.dungeon.playerSpawn).x, y: DungeonView.tileToWorldCenter(this.dungeon.playerSpawn).y - 72 }, maxWidthPx: 200 };
+    this.vault = new ChoiceVaultSite({
+      scene: this,
+      center: row.center,
+      maxWidthPx: row.maxWidthPx,
+      party: this.party,
+      pool: [...seen.values()],
+      rng: createRng(deriveSeed(this.dungeon.seed, CHOICE_VAULT_SEED_SALT)),
+      grantItem: (hero, itemId) => this.grantItem(itemId, hero),
+      canTake: (hero, itemId) => canTakeItem(this.itemsOf(hero), itemId, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution),
+      isBot: (hero) => this.botPartner && hero === this.partner,
+    });
   }
 
   private goToNextFloor(): void {

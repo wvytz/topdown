@@ -4,6 +4,7 @@ import { LOOT_ATLAS } from '@/config/spriteConfig';
 import { UI_PALETTE, UI_TEXT_COLORS } from '@/config/uiConfig';
 import { UiText, uiText } from '@/ui/UiText';
 import { drawFrame } from '@/ui/UiFrame';
+import { slotRow } from '@/systems/ItemLevels';
 
 /** Ramka slotu: kość = przedmiot bazowy, złoto = z efektem broni, karmazyn = relikwia, błękit = przemiana (krok 150). */
 export const ITEM_FRAME_COLORS = {
@@ -17,10 +18,9 @@ export function itemFrameColor(item: Pick<HudItem, 'evolved' | 'relic' | 'rare'>
   return item.evolved ? ITEM_FRAME_COLORS.evolved : item.relic ? ITEM_FRAME_COLORS.relic : item.rare ? ITEM_FRAME_COLORS.rare : ITEM_FRAME_COLORS.common;
 }
 
-/** Licznik kopii pod slotem: ×2, ★ (przemiana), ★4. */
-export function itemCountLabel(item: Pick<HudItem, 'evolved' | 'count'>): string {
-  if (item.evolved) return item.count > 3 ? `★${item.count}` : '★';
-  return item.count > 1 ? `×${item.count}` : '';
+/** Poziom przedmiotu pod slotem (krok 236): +1 … +5; relikwie nie mają poziomów. */
+export function itemCountLabel(item: Pick<HudItem, 'count' | 'relic'>): string {
+  return item.relic ? '' : `+${item.count}`;
 }
 
 export interface ItemSlotLayout {
@@ -28,11 +28,13 @@ export interface ItemSlotLayout {
   readonly y: number;
   readonly size: number;
   readonly gap: number;
-  /** Skala ikony 16×16 z atlasu łupów (1 = piksel w piksel). */
+  /** Skala ikony 28×28 z atlasu łupów (1 = piksel w piksel). */
   readonly iconScale: number;
   readonly capacity: number;
   /** Ile slotów w rzędzie (domyślnie wszystkie w jednym). */
   readonly perRow?: number;
+  /** Krok 236 (HUD): tyle miejsc na przedmioty — wolne rysowane jako puste ramki, relikwie za nimi. */
+  readonly slots?: number;
 }
 
 /**
@@ -42,7 +44,7 @@ export interface ItemSlotLayout {
 export class ItemSlotView {
   private readonly icons: Phaser.GameObjects.Image[];
   private readonly counts: UiText[];
-  private items: readonly HudItem[] = [];
+  private items: readonly (HudItem | null)[] = [];
   private signature = '';
 
   constructor(scene: Phaser.Scene, private layout: ItemSlotLayout) {
@@ -80,13 +82,14 @@ export class ItemSlotView {
 
   /** Ramki (na `g`, co klatkę) i — przy zmianie przedmiotów — ikony i liczniki. */
   update(items: readonly HudItem[], g: Phaser.GameObjects.Graphics | null): void {
-    const signature = items.map((i) => `${i.frame}:${i.count}:${i.evolved ? 1 : 0}`).join('|');
+    const row = slotRow(items, this.layout.slots);
+    const signature = row.map((i) => (i ? `${i.frame}:${i.count}:${i.evolved ? 1 : 0}` : '-')).join('|');
     if (signature !== this.signature) {
       this.signature = signature;
-      this.items = items.slice(0, this.layout.capacity);
+      this.items = row.slice(0, this.layout.capacity);
       this.icons.forEach((icon, i) => {
         const item = this.items[i];
-        icon.setVisible(item !== undefined);
+        icon.setVisible(!!item);
         if (item) icon.setFrame(item.frame);
       });
       this.counts.forEach((count, i) => {
@@ -103,7 +106,8 @@ export class ItemSlotView {
     const { size } = this.layout;
     this.items.forEach((item, i) => {
       const { x, y } = this.slotPosition(i);
-      drawFrame(g, x, y, size, size, { edge: itemFrameColor(item), fill: UI_PALETTE.panel, fillAlpha: 0.8, bevel: null });
+      const edge = item ? itemFrameColor(item) : UI_PALETTE.edge;
+      drawFrame(g, x, y, size, size, { edge, fill: UI_PALETTE.panel, fillAlpha: item ? 0.8 : 0.35, bevel: null });
     });
   }
 

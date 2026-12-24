@@ -18,6 +18,8 @@ export interface LootManagerDeps {
   /** Czy ten bohater może teraz zebrać ten łup (np. mikstura przy pełnym HP — nie). */
   readonly canCollect: (drop: LootDrop, collector: Player) => boolean;
   readonly onCollect: (drop: LootDrop, position: Vector2, collector: Player) => void;
+  /** Krok 236: przedmiot, którego nikt nie może już wziąć, zamienia się na inny łup (ten sam obiekt = bez zmian). */
+  readonly substitute: (drop: LootDrop) => LootDrop;
 }
 
 /**
@@ -51,6 +53,7 @@ export class LootManager {
     this.lastUpdate = now;
     for (const child of [...this.group.getChildren()]) {
       if (!(child instanceof Pickup) || now < child.collectableAt) continue;
+      if (this.replaceStale(child)) continue;
       const player = this.collectorFor(child, party, canCollect);
       if (!player) continue;
 
@@ -65,6 +68,16 @@ export class LootManager {
         child.setVelocity(dir.x * PICKUP_CONFIG.magnetSpeed, dir.y * PICKUP_CONFIG.magnetSpeed);
       }
     }
+  }
+
+  /** Krok 236: ikona na ziemi zawsze pokazuje to, co da się wziąć. */
+  private replaceStale(pickup: Pickup): boolean {
+    const next = this.deps.substitute(pickup.drop);
+    if (next === pickup.drop) return false;
+    const at = { x: pickup.x, y: pickup.y };
+    pickup.destroy();
+    this.spawn(at, [next]);
+    return true;
   }
 
   /** Moneta leci do bohatera coraz szybciej; w locie nie zderza się ze ścianami (inaczej utknęłaby za rogiem). */
@@ -97,7 +110,7 @@ export class LootManager {
     for (const child of [...this.group.getChildren()]) {
       if (!(child instanceof Pickup)) continue;
       // Areny bossów są tylko dla gry solo — łup bierze pierwszy gracz.
-      this.deps.onCollect(child.drop, { x: child.x, y: child.y }, this.deps.party.leader);
+      this.deps.onCollect(this.deps.substitute(child.drop), { x: child.x, y: child.y }, this.deps.party.leader);
       child.destroy();
     }
   }

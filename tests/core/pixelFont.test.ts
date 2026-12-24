@@ -106,8 +106,17 @@ describe('pikselowy krój pisma (krok U7)', () => {
     expect(fontLook(8, UI_FONT_LOOK)).toMatchObject({ px: 8, outline: 2, shadow: 4, strip: 2 });
     expect(fontLook(1, UI_FONT_LOOK)).toMatchObject({ px: 1, outline: 1, strip: 1, shadow: 0, effects: false });
     expect(fontLook(2, UI_FONT_LOOK)).toMatchObject({ shadow: 0, effects: false });
-    // Szersze odstępy: przy pikselu 2 odstęp liter to 3 px płótna zamiast 2.
-    expect(fontLook(2, UI_FONT_LOOK).gap).toBe(3);
+    // Krój z lat 80 (krok 230) jest szeroki — odstęp liter to 1 piksel fontu, jak w automatach.
+    expect(fontLook(2, UI_FONT_LOOK).gap).toBe(2);
+  });
+
+  it('każda polska litera ma własny znak: akcent leży nad literą, ogonek pod nią', () => {
+    for (const [char, base] of [['Ą', 'A'], ['Ć', 'C'], ['Ę', 'E'], ['Ł', 'L'], ['Ń', 'N'], ['Ó', 'O'], ['Ś', 'S'], ['Ź', 'Z'], ['Ż', 'Z']] as const) {
+      const glyph = FONT_GLYPHS.get(char);
+      const plain = FONT_GLYPHS.get(base);
+      expect(glyph?.pixels, char).not.toEqual(plain?.pixels);
+      if (char !== 'Ł') expect(glyph?.width, char).toBe(plain?.width);
+    }
   });
 
   it('rampa lica: akcent bierze pierwszy ton, spód wersalika i ogonek — ostatni', () => {

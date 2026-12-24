@@ -10,6 +10,8 @@ import { pickRetinueTiles } from '@/systems/BossRetinue';
 export interface HordeConfig {
   readonly roomChanceByFloor: readonly number[];
   readonly wavesByFloor: readonly number[];
+  /** Sufit liczby fal w grze solo (krok 212); co-op bez sufitu — `wavesByFloor` obowiązuje w całości. */
+  readonly soloMaxWaves: number;
   readonly perWave: { readonly base: number; readonly perFloor: number; readonly max: number };
   readonly coopExtraPerWave: number;
   readonly firstWaveDelayMs: number;
@@ -44,7 +46,7 @@ export function hordeWaveSize(config: HordeConfig, floor: number): number {
  */
 export function planHordeRooms(floor: Pick<DungeonFloor, 'rooms'>, floorNumber: number, config: HordeConfig, coop: boolean, rng: Rng): HordeRoomPlan[] {
   const chance = byFloor(config.roomChanceByFloor, floorNumber);
-  const waveCount = byFloor(config.wavesByFloor, floorNumber);
+  const waveCount = coop ? byFloor(config.wavesByFloor, floorNumber) : Math.min(config.soloMaxWaves, byFloor(config.wavesByFloor, floorNumber));
   const size = hordeWaveSize(config, floorNumber) + (coop ? config.coopExtraPerWave : 0);
   const plans: HordeRoomPlan[] = [];
   for (const room of floor.rooms) {

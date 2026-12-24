@@ -118,8 +118,6 @@ export const TOUCH_ESCAPE = {
   range: 200,
   /** Tyle wolnej drogi (px świata) sprawdzamy, żeby nie zrywać się w ścianę. */
   probe: 80,
-  /** Tyle ms kierunek ucieczki zostaje po stuknięciu ZRYW. */
-  holdMs: 110,
 } as const;
 
 /** Tryb arcade (krok 227): atak automatyczny na telefonie. Zasięgi w px świata, liczone do brzegu celu. */

@@ -1,5 +1,9 @@
+import { FONT_DATA } from '@/core/pixelFontData';
+
 /**
  * Pikselowy krój pisma interfejsu (krok U7): jeden font na wszystkich ekranach gry, bez silnika.
+ *
+ * Litery i cyfry pochodzą z kroju z lat 80 (krok 230, `tools/pixel_font.py` → `pixelFontData.ts`).
  *
  * Siatka znaku: wiersz 0 = góra wersalika, wersaliki i cyfry mają 7 wierszy (0–6), małe litery — 5 (2–6),
  * wydłużenia w górę sięgają wiersza 0, w dół — do 8. Akcenty wersalików leżą w wierszach −3…−2 (wiersz −1
@@ -39,119 +43,12 @@ export interface FontGlyph {
 }
 
 const caps = (...rows: string[]): GlyphPattern => ({ top: 0, rows });
-const lower = (...rows: string[]): GlyphPattern => ({ top: 2, rows });
 const at = (top: number, ...rows: string[]): GlyphPattern => ({ top, rows });
 
-/** Wzory znaków podstawowych. */
-const PATTERNS: Readonly<Record<string, GlyphPattern>> = {
-  A: caps('.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'),
-  B: caps('####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'),
-  C: caps('.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'),
-  D: caps('####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'),
-  E: caps('#####', '#....', '#....', '####.', '#....', '#....', '#####'),
-  F: caps('#####', '#....', '#....', '####.', '#....', '#....', '#....'),
-  G: caps('.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.####'),
-  H: caps('#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'),
-  I: caps('###', '.#.', '.#.', '.#.', '.#.', '.#.', '###'),
-  J: caps('..###', '...#.', '...#.', '...#.', '#..#.', '#..#.', '.##..'),
-  K: caps('#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'),
-  L: caps('#....', '#....', '#....', '#....', '#....', '#....', '#####'),
-  M: caps('#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'),
-  N: caps('#...#', '##..#', '#.#.#', '#.#.#', '#..##', '#...#', '#...#'),
-  O: caps('.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'),
-  P: caps('####.', '#...#', '#...#', '####.', '#....', '#....', '#....'),
-  Q: caps('.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'),
-  R: caps('####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'),
-  S: caps('.###.', '#...#', '#....', '.###.', '....#', '#...#', '.###.'),
-  T: caps('#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'),
-  U: caps('#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'),
-  V: caps('#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'),
-  W: caps('#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'),
-  X: caps('#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'),
-  Y: caps('#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'),
-  Z: caps('#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'),
-  Ł: caps('#....', '#....', '#.#..', '##...', '#....', '#....', '#####'),
-
-  a: lower('.##.', '...#', '.###', '#..#', '.###'),
-  b: caps('#...', '#...', '###.', '#..#', '#..#', '#..#', '###.'),
-  c: lower('.###', '#...', '#...', '#...', '.###'),
-  d: caps('...#', '...#', '.###', '#..#', '#..#', '#..#', '.###'),
-  e: lower('.##.', '#..#', '####', '#...', '.###'),
-  f: caps('.##', '#..', '###', '#..', '#..', '#..', '#..'),
-  g: lower('.###', '#..#', '#..#', '#..#', '.###', '...#', '###.'),
-  h: caps('#...', '#...', '###.', '#..#', '#..#', '#..#', '#..#'),
-  i: caps('#', '.', '#', '#', '#', '#', '#'),
-  j: caps('.#', '..', '.#', '.#', '.#', '.#', '.#', '.#', '#.'),
-  k: caps('#...', '#...', '#..#', '#.#.', '##..', '#.#.', '#..#'),
-  l: caps('#.', '#.', '#.', '#.', '#.', '#.', '.#'),
-  m: lower('##.#.', '#.#.#', '#.#.#', '#.#.#', '#.#.#'),
-  n: lower('###.', '#..#', '#..#', '#..#', '#..#'),
-  o: lower('.##.', '#..#', '#..#', '#..#', '.##.'),
-  p: lower('###.', '#..#', '#..#', '#..#', '###.', '#...', '#...'),
-  q: lower('.###', '#..#', '#..#', '#..#', '.###', '...#', '...#'),
-  r: lower('#.##', '##..', '#...', '#...', '#...'),
-  s: lower('.###', '#...', '.##.', '...#', '###.'),
-  t: caps('.#.', '.#.', '###', '.#.', '.#.', '.#.', '..#'),
-  u: lower('#..#', '#..#', '#..#', '#..#', '.###'),
-  v: lower('#...#', '#...#', '.#.#.', '.#.#.', '..#..'),
-  w: lower('#...#', '#...#', '#.#.#', '#.#.#', '.#.#.'),
-  x: lower('#..#', '#..#', '.##.', '#..#', '#..#'),
-  y: lower('#..#', '#..#', '#..#', '#..#', '.###', '...#', '###.'),
-  z: lower('####', '...#', '.##.', '#...', '####'),
-  ł: caps('.#.', '.#.', '.##', '##.', '.#.', '.#.', '.#.'),
-
-  '0': caps('.##.', '#..#', '#..#', '#..#', '#..#', '#..#', '.##.'),
-  '1': caps('..#.', '.##.', '..#.', '..#.', '..#.', '..#.', '.###'),
-  '2': caps('.##.', '#..#', '...#', '..#.', '.#..', '#...', '####'),
-  '3': caps('###.', '...#', '...#', '.##.', '...#', '...#', '###.'),
-  '4': caps('#..#', '#..#', '#..#', '####', '...#', '...#', '...#'),
-  '5': caps('####', '#...', '###.', '...#', '...#', '#..#', '.##.'),
-  '6': caps('.##.', '#...', '#...', '###.', '#..#', '#..#', '.##.'),
-  '7': caps('####', '...#', '..#.', '..#.', '.#..', '.#..', '.#..'),
-  '8': caps('.##.', '#..#', '#..#', '.##.', '#..#', '#..#', '.##.'),
-  '9': caps('.##.', '#..#', '#..#', '.###', '...#', '...#', '.##.'),
-
-  ' ': at(0, '..'),
-  '.': at(6, '#'),
-  ',': at(6, '.#', '#.'),
-  ':': at(3, '#', '.', '.', '#'),
-  ';': at(3, '.#', '..', '..', '.#', '#.'),
-  '!': caps('#', '#', '#', '#', '#', '.', '#'),
-  '?': caps('.##.', '#..#', '...#', '..#.', '.#..', '....', '.#..'),
-  '-': at(4, '###'),
-  '−': at(4, '####'),
-  '–': at(4, '####'),
-  '—': at(4, '#####'),
-  '_': at(7, '#####'),
-  '·': at(4, '#'),
-  '•': at(3, '##', '##'),
-  '/': caps('..#', '..#', '.#.', '.#.', '.#.', '#..', '#..'),
-  '\\': caps('#..', '#..', '.#.', '.#.', '.#.', '..#', '..#'),
-  '|': caps('#', '#', '#', '#', '#', '#', '#'),
-  '(': caps('.#', '#.', '#.', '#.', '#.', '#.', '.#'),
-  ')': caps('#.', '.#', '.#', '.#', '.#', '.#', '#.'),
-  '[': caps('##', '#.', '#.', '#.', '#.', '#.', '##'),
-  ']': caps('##', '.#', '.#', '.#', '.#', '.#', '##'),
-  '%': caps('##..#', '##..#', '...#.', '..#..', '.#...', '#..##', '#..##'),
-  '+': at(3, '.#.', '###', '.#.'),
-  '×': at(3, '#.#', '.#.', '#.#'),
-  '=': at(3, '####', '....', '####'),
-  '<': at(1, '..#', '.#.', '#..', '.#.', '..#'),
-  '>': at(1, '#..', '.#.', '..#', '.#.', '#..'),
-  "'": at(0, '#', '#'),
-  '"': at(0, '#.#', '#.#'),
-  '„': at(6, '#.#', '#.#'),
-  '”': at(0, '#.#', '#.#'),
-  '“': at(0, '#.#', '#.#'),
-  '…': at(6, '#.#.#'),
-  '#': at(1, '.#.#.', '#####', '.#.#.', '#####', '.#.#.'),
-  '*': at(1, '#.#', '.#.', '#.#'),
-  '&': caps('.##..', '#..#.', '#.#..', '.#...', '#.#.#', '#..#.', '.##.#'),
-  '@': caps('.###.', '#...#', '#.###', '#.#.#', '#.###', '#....', '.###.'),
-  '$': caps('..#..', '.####', '#.#..', '.###.', '..#.#', '####.', '..#..'),
-  '^': at(0, '.#.', '#.#'),
-  '~': at(3, '.#.#', '#.#.'),
-  '°': at(0, '###', '#.#', '###'),
+/** Symbole, których krój z zewnątrz nie ma — rysowane ręcznie. */
+const SYMBOLS: Readonly<Record<string, GlyphPattern>> = {
+  ' ': at(0, '...'),
+  '−': at(3, '######'),
   '★': at(1, '..#..', '..#..', '#####', '.###.', '.#.#.', '#...#'),
   '☆': at(1, '..#..', '..#..', '##.##', '.#.#.', '.#.#.', '#...#'),
   '♥': at(2, '##.##', '#####', '.###.', '..#..'),
@@ -178,34 +75,42 @@ const PATTERNS: Readonly<Record<string, GlyphPattern>> = {
   '💬': at(0, '#####', '#...#', '#.#.#', '#...#', '#####', '.#...', '#....'),
 };
 
-/** Kreska nad wersalikiem i nad małą literą. */
-const ACUTE_CAP: readonly FontPixel[] = [{ x: 3, y: -3 }, { x: 2, y: -2 }];
-const ACUTE_LOW: readonly FontPixel[] = [{ x: 2, y: -1 }, { x: 1, y: 0 }];
-/** Kropka nad Ż / ż. */
-const DOT_CAP: readonly FontPixel[] = [{ x: 2, y: -2 }];
-const DOT_LOW: readonly FontPixel[] = [{ x: 1, y: 0 }, { x: 2, y: 0 }];
-/** Ogonek pod Ą, Ę, ą, ę. */
-const OGONEK_CAP: readonly FontPixel[] = [{ x: 3, y: 7 }, { x: 4, y: 8 }];
-const OGONEK_LOW: readonly FontPixel[] = [{ x: 2, y: 7 }, { x: 3, y: 8 }];
+/** Wzory wszystkich znaków bez akcentów: krój z lat 80 (`pixelFontData.ts`) i ręczne symbole. */
+const PATTERNS: Readonly<Record<string, GlyphPattern>> = { ...SYMBOLS, ...FONT_DATA };
 
-/** Litery z akcentem: litera bazowa + piksele akcentu. */
-const ACCENTED: Readonly<Record<string, { readonly base: string; readonly marks: readonly FontPixel[] }>> = {
-  Ą: { base: 'A', marks: OGONEK_CAP },
-  Ć: { base: 'C', marks: ACUTE_CAP },
-  Ę: { base: 'E', marks: OGONEK_CAP },
-  Ń: { base: 'N', marks: ACUTE_CAP },
-  Ó: { base: 'O', marks: ACUTE_CAP },
-  Ś: { base: 'S', marks: ACUTE_CAP },
-  Ź: { base: 'Z', marks: ACUTE_CAP },
-  Ż: { base: 'Z', marks: DOT_CAP },
-  ą: { base: 'a', marks: OGONEK_LOW },
-  ć: { base: 'c', marks: ACUTE_LOW },
-  ę: { base: 'e', marks: OGONEK_LOW },
-  ń: { base: 'n', marks: ACUTE_LOW },
-  ó: { base: 'o', marks: ACUTE_LOW },
-  ś: { base: 's', marks: ACUTE_LOW },
-  ź: { base: 'z', marks: ACUTE_LOW },
-  ż: { base: 'z', marks: DOT_LOW },
+type Accent = 'acute' | 'dot' | 'ogonek';
+
+/**
+ * Piksele akcentu dla litery o szerokości `width`: wersalik ma akcent w wierszach −3…−2 (wiersz −1 pusty),
+ * mała litera w −1…0; ogonek schodzi z prawej nogi w wiersze 7–8. Kreska i kropka mają 2 piksele grubości.
+ */
+function accentPixels(accent: Accent, width: number, upper: boolean): FontPixel[] {
+  const middle = Math.floor((width - 2) / 2);
+  const top = upper ? -3 : -1;
+  const pair = (x: number, y: number): FontPixel[] => [{ x, y }, { x: x + 1, y }];
+  if (accent === 'dot') return [...pair(middle, top), ...pair(middle, top + 1)];
+  if (accent === 'acute') return [...pair(middle + 1, top), ...pair(middle, top + 1)];
+  return [...pair(width - 3, 7), ...pair(width - 2, 8)];
+}
+
+/** Litery z akcentem: litera bazowa + akcent. */
+const ACCENTED: Readonly<Record<string, { readonly base: string; readonly accent: Accent }>> = {
+  Ą: { base: 'A', accent: 'ogonek' },
+  Ć: { base: 'C', accent: 'acute' },
+  Ę: { base: 'E', accent: 'ogonek' },
+  Ń: { base: 'N', accent: 'acute' },
+  Ó: { base: 'O', accent: 'acute' },
+  Ś: { base: 'S', accent: 'acute' },
+  Ź: { base: 'Z', accent: 'acute' },
+  Ż: { base: 'Z', accent: 'dot' },
+  ą: { base: 'a', accent: 'ogonek' },
+  ć: { base: 'c', accent: 'acute' },
+  ę: { base: 'e', accent: 'ogonek' },
+  ń: { base: 'n', accent: 'acute' },
+  ó: { base: 'o', accent: 'acute' },
+  ś: { base: 's', accent: 'acute' },
+  ź: { base: 'z', accent: 'acute' },
+  ż: { base: 'z', accent: 'dot' },
 };
 
 function buildGlyph(pattern: GlyphPattern, marks: readonly FontPixel[] = []): FontGlyph {
@@ -222,9 +127,11 @@ function buildGlyph(pattern: GlyphPattern, marks: readonly FontPixel[] = []): Fo
 function buildGlyphs(): ReadonlyMap<string, FontGlyph> {
   const glyphs = new Map<string, FontGlyph>();
   for (const [char, pattern] of Object.entries(PATTERNS)) glyphs.set(char, buildGlyph(pattern));
-  for (const [char, { base, marks }] of Object.entries(ACCENTED)) {
+  for (const [char, { base, accent }] of Object.entries(ACCENTED)) {
     const pattern = PATTERNS[base];
-    if (pattern) glyphs.set(char, buildGlyph(pattern, marks));
+    if (!pattern) continue;
+    const { width } = buildGlyph(pattern);
+    glyphs.set(char, buildGlyph(pattern, accentPixels(accent, width, base === base.toUpperCase())));
   }
   return glyphs;
 }

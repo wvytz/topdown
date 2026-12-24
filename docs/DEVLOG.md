@@ -9,7 +9,7 @@ Dokumentacja zmian i procesu tworzenia gry. Aktualizowana po każdym kroku.
 - **Znaczniki do wyszukiwania** (Ctrl+F albo `grep`):
   - `#ocena` — oceny i feedback właściciela po testach w grze;
   - `#decyzja` — decyzje projektowe właściciela;
-  - temat, np. `#matka-pajakow`, `#pajecze-leze`, `#grzybnia`, `#krol-pajakow`, `#mrok`, `#cmentarzysko`, `#wampirzy-lord`, `#grzybowy-pozeracz`, `#ekran-startowy`, `#ekran-smierci`, `#czarodziejka`, `#lucznik`, `#pieklo`, `#kat-otchlani`, `#palacz`, `#baron-dymu`, `#zadymiona-palarnia`, `#nazwa`, `#upgrade`, `#przemiany`, `#elity`, `#wieza`, `#ruiny`, `#zasadzka`, `#hud`, `#areny-bossow`, `#areny-zmienne`, `#balans`, `#sterowanie`, `#coop`, `#wydajnosc`, `#dzwiek`, `#obraz`, `#gniazdownik`, `#czyhacz`, `#sprzataczki`, `#lustrzana-komnata`, `#feedback`, `#ikonka`, `#brudna-wiedzma`, `#bociani-ogrod`, `#przegladarki`, `#mieszkanie-gracza`, `#minimapa`, `#bot-partner`, `#krol-szlamu`, `#lore`, `#zywe-otoczenie`, `#zaduch`, `#ukryta-komnata` — wszystko o danym bossie albo biomie (łącz z `#ocena`).
+  - temat, np. `#matka-pajakow`, `#pajecze-leze`, `#grzybnia`, `#krol-pajakow`, `#mrok`, `#cmentarzysko`, `#wampirzy-lord`, `#grzybowy-pozeracz`, `#ekran-startowy`, `#ekran-smierci`, `#czarodziejka`, `#lucznik`, `#pieklo`, `#kat-otchlani`, `#palacz`, `#baron-dymu`, `#zadymiona-palarnia`, `#nazwa`, `#upgrade`, `#przemiany`, `#elity`, `#wieza`, `#ruiny`, `#zasadzka`, `#hud`, `#areny-bossow`, `#areny-zmienne`, `#balans`, `#sterowanie`, `#coop`, `#wydajnosc`, `#dzwiek`, `#obraz`, `#gniazdownik`, `#czyhacz`, `#sprzataczki`, `#lustrzana-komnata`, `#feedback`, `#ikonka`, `#brudna-wiedzma`, `#bociani-ogrod`, `#przegladarki`, `#mieszkanie-gracza`, `#minimapa`, `#bot-partner`, `#krol-szlamu`, `#lore`, `#zywe-otoczenie`, `#zaduch`, `#ukryta-komnata`, `#zatopiona-cysterna`, `#komnaty-pulapek`, `#wystroj-biomow` — wszystko o danym bossie albo biomie (łącz z `#ocena`).
 
 ---
 
@@ -6764,14 +6764,13 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 1. *Oznaczenie:* wspólny język — czerwona czaszka w świecie, czerwona ikonka na minimapie, czerwony napis; zwykłe wydarzenia (pochodnia, sakiewka, ciemny pokój, skrzynia) zostają fioletowe i złote.
 2. *Wybór, nie zasadzka:* próba zaczyna się wyłącznie od [E] gracza, jest w pustym pokoju (ślepa odnoga, gdy się da) i można ją ominąć; nigdy w pokoju z nawałą, na arenie ani na drodze do schodów.
 3. *Rzadkość:* najwyżej jedna na piętro, 20–35% szansy (od piętra 2), nie w arenach bossów.
-4. *Kara:* co najmniej 75% maks. HP albo śmierć — bez „łaski” i bez drugiej szansy w pokoju (poza przeniesieniem do luki).
+4. *Kara:* co najmniej 75% maks. HP albo śmierć — bez „łaski” i bez drugiej szansy w pokoju (poza przeniesieniem do luki). **Od kroku 196: porażka zawsze zostawia bohaterowi 25 HP.**
 5. *Nagroda:* wyraźnie ponad zwykłe wydarzenia — 2 przedmioty i ok. 2–3× więcej złota.
 6. *Kolejne pomysły do rozważenia:* zalewana komnata (woda/szlam podnosi się, bezpieczne wyspy), pokój kul ognia (kule z murów, schron za filarami), ruchome kolce w posadzce z lukami w rytmie. Gdy powstanie drugi przykład, wspólne liczby (barwa, szansa „max 1 na piętro”, mnożnik nagrody) przenosimy do `config/deadlyTrialConfig.ts`.
 
 **Testy:** `tests/systems/crusher.test.ts` (kara 75%, nie zabija z pełnego zdrowia). `npm run build` zielony.
 
 **Weryfikacja w grze:** `?floor=2&seed=7&crusher=1` — stojący pośrodku traci 75 HP z 100 (jedno zgniecenie, bez drugiego), ląduje w luce; dociskanie do ściany i skręt w bok ślizga bez zacięć.
-
 
 ## Krok 195 — Zabójcze próby: poziomy zgniatacz, kategoria w kodzie i nowa próba Memory (laboratorium) `#decyzja` `#smiertelne-proby` `#oltarz-zgniatacza` `#memory`
 
@@ -6868,19 +6867,7 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Czeka na ocenę:** tempo (3,0 → 1,75 s) i czas narastania, szerokość okna przy ścianie, czytelność czerwonych pasów w ciemnych piętrach, wygląd belki (rysowana w kodzie), hak kosy, wymiana płytek wstrzymania (2 s) w co-opie, czy 3 pasy wystarczą.
 
-## Krok 201 — Tablica wyników: kolejka nie blokuje się na odrzuconym wpisie; bezpiecznik kart uśpionych w raportach awarii (laboratorium; numer 201, bo 200 to PR #138) `#uwagi-testera` `#tablica-wynikow` `#diagnostyka`
-
-**Skąd:** uwaga testera bulermiszcz z 2.11 („tablica highscore nie dodaje nowych wyników, cały czas są te same”) i zestawienie testerów z 16.12: crashe w skrzynce to głównie karty w tle (Android Firefox), czyli fałszywe alarmy wykrywacza „sesja urwana”. Właściciel 20.12: „zbadaj sprawę tablicy wyników i dodaj bezpiecznik dla uśpionych kart”.
-
-**Śledztwo (tablica):** worker i baza działają — tabela `scores` ma 55 wpisów, ostatni z 7.12, odczyt `GET /scores` jest `no-store`, limit 50 wpisów, serwer przyjmuje poprawne wyniki. W bazie nie ma żadnego wyniku bulermiszcza z 2.11 (jego wpisy: 17.10, 7.11, 13.11), więc albo grał w tym czasie bez zapisu, albo wynik nie doszedł. Dwie przyczyny w kodzie:
-- **Projekt ekranu (najpewniejsze):** ekran startowy pokazuje tylko top 3 oraz *najlepszy* własny wynik. Run z piętra 1 (złoto 0–300) nigdy nie wejdzie do top 3 i nie zmienia „najlepszego własnego” (u niego 855, miejsce 6), więc lista wygląda zawsze tak samo. Nowe wyniki widać tylko na ekranie śmierci. **Propozycja, nie wdrożona (zmiana wyglądu menu):** dopisać do sekcji wiersz „Ostatni: N zł · piętro P · miejsce M”.
-- **Błąd (naprawiony):** kolejka niewysłanych wyników (`SharedHighscores.flushOutbox`) przy KAŻDYM błędzie przerywała wysyłkę. Wpis odrzucony na stałe przez workera (400 „invalid entry” — np. zegar komputera przesunięty o >24 h, zły bohater; 403 — zły origin) zostawał na czele kolejki na zawsze i blokował wszystkie późniejsze wyniki. Teraz odmowa 4xx (poza 408/429) wyrzuca wpis z kolejki i wysyłka idzie dalej; błędy tymczasowe (sieć, 429, 503, 5xx) nadal zatrzymują kolejkę do następnej próby. Wyrzucenie zapisuje zdarzenie `score-rejected` w dzienniku (F9). Czy to dotknęło bulermiszcza — nie da się stwierdzić (kolejka jest w jego przeglądarce).
-
-**Bezpiecznik kart uśpionych:** przeglądarki usypiają i zwalniają ukryte karty bez `pagehide`, więc następny start widział „sesję urwaną” i (za zgodą) wysyłał raport `crash`. Teraz: (1) dziennik zapamiętuje, czy karta była ukryta w chwili ostatniego zapisu (`DiagSession.hidden`, ustawiane z `visibilitychange`); urwana sesja z `hidden` to zdarzenie informacyjne `previous-session-ended-in-background`, bez pytania o zgodę i bez wysyłki, a `abnormalPrev` w raporcie jej nie liczy (`endedInBackground`, `endedAbnormally`); (2) utrata WebGL na ukrytej karcie to `webgl-context-lost-hidden` (ostrzeżenie, nie krytyczne); (3) `webglcontextrestored` anuluje oczekujące zgłoszenie z utraty WebGL (`AutoReportPolicy.onRecovered`). Prawdziwe błędy JS i awarie widocznej karty działają jak dotąd.
-
-**Testy:** `sharedHighscores.test.ts` (400 nie blokuje kolejki, 429/503 zatrzymują, `permanent`), `remoteScores.test.ts` (kod HTTP w błędzie), `autoReport.test.ts` (karta uśpiona w tle, anulowanie po przywróceniu WebGL), `diagnostics.test.ts` (`endedInBackground`, stary zapis bez pola).
-
-## Krok 201b — Czarodziejka po przejściu gry (numer 201 dzielony z wpisem „Tablica wyników”): słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
+## Krok 201b — Czarodziejka po przejściu gry (numer 201 dzielony z wpisem „Tablica wyników”; kolejność scalenia: Tablica 201, reset 202, Czarodziejka 201b): słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
 
 **Skąd:** właściciel (20.12.2026) przeszedł grę Czarodziejką (7 pięter, 886 zł, 22 przedmioty, 2 przemiany): „wydaje się zbyt silna, a jej superumiejętność jest bardzo niewidoczna i brakuje jej impactu”. Rdzeń klasy (ciągły promień + chód ze spowolnieniem) zostaje bez zmian (decyzja z kroku 180).
 
@@ -6919,6 +6906,18 @@ Bot-partner tego nie pokazuje (nie trzyma PPM jak człowiek): na piętrze 3 z ze
 
 **Czeka na ocenę:** czy 75–80% barbarzyńcy w pojedynkę to dobra półka (nie za mało w nawale?), długość rozbiegu 0,45 s, siła 170 + Przeciążenie, czytelność błysku i pierścieni na jasnej posadzce (ruiny) i w ciemnych piętrach, czy Przeciążenie powinno też dawać szybszy chód.
 
+## Krok 201 — Tablica wyników: kolejka nie blokuje się na odrzuconym wpisie; bezpiecznik kart uśpionych w raportach awarii (laboratorium; numer 201, bo 200 to PR #138) `#uwagi-testera` `#tablica-wynikow` `#diagnostyka`
+
+**Skąd:** uwaga testera bulermiszcz z 2.11 („tablica highscore nie dodaje nowych wyników, cały czas są te same”) i zestawienie testerów z 16.12: crashe w skrzynce to głównie karty w tle (Android Firefox), czyli fałszywe alarmy wykrywacza „sesja urwana”. Właściciel 20.12: „zbadaj sprawę tablicy wyników i dodaj bezpiecznik dla uśpionych kart”.
+
+**Śledztwo (tablica):** worker i baza działają — tabela `scores` ma 55 wpisów, ostatni z 7.12, odczyt `GET /scores` jest `no-store`, limit 50 wpisów, serwer przyjmuje poprawne wyniki. W bazie nie ma żadnego wyniku bulermiszcza z 2.11 (jego wpisy: 17.10, 7.11, 13.11), więc albo grał w tym czasie bez zapisu, albo wynik nie doszedł. Dwie przyczyny w kodzie:
+- **Projekt ekranu (najpewniejsze):** ekran startowy pokazuje tylko top 3 oraz *najlepszy* własny wynik. Run z piętra 1 (złoto 0–300) nigdy nie wejdzie do top 3 i nie zmienia „najlepszego własnego” (u niego 855, miejsce 6), więc lista wygląda zawsze tak samo. Nowe wyniki widać tylko na ekranie śmierci. **Propozycja, nie wdrożona (zmiana wyglądu menu):** dopisać do sekcji wiersz „Ostatni: N zł · piętro P · miejsce M”.
+- **Błąd (naprawiony):** kolejka niewysłanych wyników (`SharedHighscores.flushOutbox`) przy KAŻDYM błędzie przerywała wysyłkę. Wpis odrzucony na stałe przez workera (400 „invalid entry” — np. zegar komputera przesunięty o >24 h, zły bohater; 403 — zły origin) zostawał na czele kolejki na zawsze i blokował wszystkie późniejsze wyniki. Teraz odmowa 4xx (poza 408/429) wyrzuca wpis z kolejki i wysyłka idzie dalej; błędy tymczasowe (sieć, 429, 503, 5xx) nadal zatrzymują kolejkę do następnej próby. Wyrzucenie zapisuje zdarzenie `score-rejected` w dzienniku (F9). Czy to dotknęło bulermiszcza — nie da się stwierdzić (kolejka jest w jego przeglądarce).
+
+**Bezpiecznik kart uśpionych:** przeglądarki usypiają i zwalniają ukryte karty bez `pagehide`, więc następny start widział „sesję urwaną” i (za zgodą) wysyłał raport `crash`. Teraz: (1) dziennik zapamiętuje, czy karta była ukryta w chwili ostatniego zapisu (`DiagSession.hidden`, ustawiane z `visibilitychange`); urwana sesja z `hidden` to zdarzenie informacyjne `previous-session-ended-in-background`, bez pytania o zgodę i bez wysyłki, a `abnormalPrev` w raporcie jej nie liczy (`endedInBackground`, `endedAbnormally`); (2) utrata WebGL na ukrytej karcie to `webgl-context-lost-hidden` (ostrzeżenie, nie krytyczne); (3) `webglcontextrestored` anuluje oczekujące zgłoszenie z utraty WebGL (`AutoReportPolicy.onRecovered`). Prawdziwe błędy JS i awarie widocznej karty działają jak dotąd.
+
+**Testy:** `sharedHighscores.test.ts` (400 nie blokuje kolejki, 429/503 zatrzymują, `permanent`), `remoteScores.test.ts` (kod HTTP w błędzie), `autoReport.test.ts` (karta uśpiona w tle, anulowanie po przywróceniu WebGL), `diagnostics.test.ts` (`endedInBackground`, stary zapis bez pola).
+
 ## Znane ograniczenia i backlog
 
 Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w „Archiwum backlogu” na końcu pliku.
@@ -6940,7 +6939,8 @@ Porządek z kroku U0 (10.11.2026). Dawny backlog (kroki 20–184a) w całości w
 - **U5 postacie — zrobione (kroki U5a–U5b, czeka na ocenę):** bezruch, trafienie, dash i śmierć wszystkich trzech bohaterów, akcent barwy barbarzyńcy, Totem z generatora, znaczniki P1/P2 w co-opie. Do oceny: czy ciała po śmierci i oddech w bezruchu „siedzą”.
 - **U6 bossowie — zrobione (krok U6):** karta wejścia, kreski faz na pasku HP, śmierć Pożeracza i Palacza, błysk pazurów Matki Pająków, rekwizyty aren 6–7 z `tools/arena_props.py` (czeka na ocenę). Do rozważenia: osobny okrzyk/efekt w świecie przy zmianie fazy u bossów bez ryku.
 - **U7 interfejs — zrobione (krok U7):** pikselowy krój na wszystkich ekranach, nowy HUD, karty w ramkach z rombami postępu, pauza/menu/wybór/minimapa w jednym stylu, „Moje przedmioty” i podpis runu na ekranie końca (czeka na ocenę). Do rozważenia: ikony przemian z generatora łupów zamiast samej ramki.
-- **Ołtarz zgniatacza (krok 193)** `#oltarz-zgniatacza`: czeka na ocenę — tempo, czytelność luk, kara, wygląd (rysowane w kodzie; ewentualny generator w `tools/`). Pomysły na później: zgniatacz poziomy (ściany z góry i dołu), wariant z wrogami w pokoju.
+- **Pochodnie (krok 197, laboratorium)** `#pochodnie`: czeka na ocenę — czas palenia, jasność mroku, czytelność barw w co-opie.
+- **Ołtarz zgniatacza (krok 193)** `#oltarz-zgniatacza`: czeka na ocenę — tempo, czytelność luk, kara, wygląd (rysowane w kodzie; ewentualny generator w `tools/`). Zgniatacz poziomy — krok 195 (laboratorium). Pomysł na później: wariant z wrogami w pokoju.
 - **U8 rozgrywka — zrobione (kroki U8a–U8g, czeka na ocenę):** wydarzenia w pokojach (pochodnia, sakiewka, ciemny pokój), przeklęta skrzynia, Rozdeptanie, skok pajączka, pomiar botem (`docs/balance/U8e-2026-11-14.md`; propozycje liczb czekają na zgodę), złapanie Uciekiniera, własni wrogowie Lustrzanej komnaty i Bocianiego Ogrodu (U8g: polerka, spryskiwacz, wiadro z pianą, Odbicie; strach na wróble, sowa, ropucha, Cierniak — weszli do `main` w kroku 189).
 - **U9 platformy — zrobione (kroki U9a–U9d):** U9a (bot goni bossa, wybiera przemianę, „Graj z botem” w menu), U9b (zmiana imienia w pauzie, filtr wulgaryzmów), U9c (usuwanie zapisów i wybór piętra dotykiem, podpowiedzi zależne od urządzenia), U9d (dźwięki ciężkiego zamachu, skoku pajączka i Rozdeptania) — etap zrobiony, czeka na ocenę.
 - **U11 system wag** (`docs/WAGI.md`, pomysł właściciela 12.11.2026, `#wagi`): wagi ataków, Oddech i automatyczna garda, Zadyszka i atak kary, Szala (Passa i Odsłonięcie), arcade'owa sygnalizacja trafień zamiast krwi. **14.11.2026 `#decyzja` właściciel wybrał wersję lekką (§11): combo, pęknięcia i atak kary; Oddech i garda odłożone.** **U11a zrobione (czeka na ocenę):** Passa, pęknięcia, atak kary Kitera i Rushera/Czyhacza, `?wagi=0|1`. **U11b zrobione, U11a–U11b przyjęte przez właściciela 14.11.2026 (`#ocena`):** „!” w ciężkim zamachu, ciężkie ciosy Passy III, kara bossów, licznik na telefonie, unik bota, `npm run bench:wagi`. Dalej: strojenie liczb po ocenie właściciela; Oddech i garda tylko, jeśli wersja lekka okaże się za łatwa.
@@ -7149,6 +7149,414 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 - **Uwaga do wdrożenia:** dopóki gracze mają starą wersję gry, ich kolejka (v1) może wysłać stare wyniki po resecie; po wdrożeniu tej zmiany warto jeszcze raz uruchomić skrypt (kopia + skasowanie są idempotentne).
 - **Testy:** `tests/persistence/highscoreBoards.test.ts` (klucze v2 różne od v1, kasowanie starych razem z `.mobile`, bez rzucania); istniejące testy biorą klucze z konfiguracji. Pełny `vitest` 3397 zielonych, `tsc` czysty.
 
+## Krok 203 — Archiwum starych prób w laboratorium (laboratorium) `#decyzja` `#laboratorium`
+
+**Skąd:** zgoda właściciela 20.12.2026 na zasadę „stare próby idą do archiwum”, żeby lista w `/topdown/lab/` nie rosła w nieskończoność. Tylko strona `public/lab.html`, bez zmian w grze.
+
+- **Zasada:** wpis `EXPERIMENTS` ma 4. element — datę dodania lub ostatniej zmiany (`RRRR-MM-DD`; przy zmianie próby podbijamy datę). Wpis starszy niż `ARCHIVE_AFTER_DAYS` (30, jedna stała w kodzie strony) trafia sam do zwiniętej sekcji „Archiwum (N)” pod listą. Linki w archiwum działają jak dotąd, kod prób w grze nie jest ruszany. Wpis bez daty nigdy nie jest archiwizowany. Sekcja jest ukryta, gdy archiwum jest puste. Na stronie jedno zdanie opisuje zasadę.
+- **Daty początkowe** (z historii gita): Czarodziejka (krok 201) 2026-12-20, wszystkie próby i zgniatacze 2026-12-16 (krok 196–199 zmieniały je ostatnio). Pierwsze wpisy trafią więc do archiwum po 15.01.2027.
+- **Podgląd bez czekania:** `?dzis=RRRR-MM-DD` podstawia „dzisiaj” (np. `lab/?dzis=2027-01-17` — Czarodziejka na liście, 7 prób w archiwum).
+- **Weryfikacja:** strona w Playwrightcie z trzema datami (dziś: 8 na liście; 17.01.2027: 1 + 7; 1.03.2027: 0 + 8), bez błędów w konsoli, zrzut sekcji rozwiniętej.
+
+## Krok 204 — Zalewana komnata po ocenie: płyty toną po kolei, bez wajchy; aura ołtarza prób (laboratorium) `#ocena` `#smiertelne-proby` `#zalewana-komnata` `#aura-oltarza`
+
+**Skąd:** ocena właściciela (20.12.2026) po obejrzeniu próby wody: (1) widok kapliczki/ołtarza jest mało atrakcyjny i szczegółowy — ma dostać mroczną obwódkę z emanującą energią, która eksploduje nieszkodliwą „mityczną” energią; (2) mechanika wody jest niedopracowana — potrzebny schemat odległości, żeby łatwo było przeskoczyć na kolejną płytkę, ale nie dało się przypadkiem wpaść do wody; (3) wajcha zdradza, która płytka ratuje — płytki mają być lekko wypiętrzone i zalewane jedna po drugiej, a gracz ratuje się skacząc z jednej na drugą. Zachowane: kara zabójczych prób (zostaje 25 HP), wspólna nagroda, bot-partner, co-op; arcade, bez krwi.
+
+**Nowa zasada próby (zamiast przełącznika):**
+- Po [E] kraty opadają, woda zalewa podłogę od muru do środka (jak dotąd), zostają same płyty, **wypiętrzone** nad posadzką (ściana boczna, cień).
+- Potem płyty **toną po jednej** w losowej kolejności. Każda zapowiada się `warnMs` = 1,5 s wcześniej: przybywa pęknięć, drży, zalewa ją zielony nacieg od brzegów, bąble. Pierwsze zatonięcie po 2,6 s od końca zalewania, kolejne co 2,4 → 2,2 → … → 1,8 s (zapowiedź zawsze krótsza niż odstęp, więc naraz zapowiada się jedna płyta).
+- Zostaje **jedna płyta** (nie wiadomo z góry która); po ostatnim zatonięciu jeszcze 2,2 s na suchym i wygrana. Nie ma wajchy ani innej wskazówki — liczy się czytanie zapowiedzi.
+- Kolejność jest dobrana tak (`planFloodLayout`), że **stojące płyty zawsze tworzą spójny zbiór**, a pierwsza nie jest płytą startową: z płyty, która ma utonąć, zawsze jest skok na inną stojącą. Płyta po zatonięciu opada i zostaje jej ciemny obrys pod wodą.
+
+**Schemat odległości (`config/floodConfig.ts`):** płyta 64 px, przerwa 24 px (siatka od 3×2 do 3×3, pokój ≥ 8×5 albo 5×8). Dash ma ok. 70 px (barbarzyńca), a Czarodziejki 77 px, ale rzeczywista długość waha się o kroki fizyki (77–95 px, przy niskim FPS więcej). **Dash z środka płyty ląduje w głębi sąsiedniej przy każdej długości 68–95 px** (test); startujesz z wewnętrznych ok. 45% płyty, nie z piksela. Z samej krawędzi długi dash może przelecieć dalej — to celowa granica „skok świadomy, nie przypadkiem”. Przekątna jest krótsza (34 px między rogami).
+- **Brnięcie zamiast piechoty:** kto stoi w wodzie poza dashem, idzie ×0,4 (`wade`, `applyTerrainSlow`) i po `waterGraceMs` = 140 ms tonie (zapas 5 px przy krawędzi na przypadkowe stąpnięcie). Przerwy 24 px nie da się przejść pieszo, a stąpnięcie na brzeg i cofnięcie się nic nie kosztuje.
+
+**Bot:** `planFloodHop` zna kolejność zatonięć; stoi na płycie do `hopLeadMs` = 2 s przed jej zatonięciem (czekając w punkcie, z którego dash `dashPx` = 76 ląduje w środku celu), po czym skacze na sąsiednią płytę, która utonie najpóźniej (ocalała — nigdy). Poprawka po teście w przeglądarce: wcześniej bot startował z samej krawędzi i dash dłuższy od nominalnego wyrzucał go za płytę.
+
+**Aura ołtarza (`effects/AltarAura.ts`, `systems/AltarAura.ts`, `config/altarAuraConfig.ts`):** ciemna obwódka (elipsa z ząbkami i fioletową krawędzią) wokół ołtarza, z której unoszą się smugi energii (fiolet, błękit, złote iskry); co 5,2 s energia się zbiera (1,5 s: obwódka się zwęża i jaśnieje, drobiny lecą do środka), po czym **wybucha** (1,1 s): błysk, pierścień, promienie i iskry — nic nie rani (czysta ozdoba, barwa celowo inna niż czerwień kary). Po uruchomieniu ołtarza ostatni, większy wybuch i obwódka gaśnie. Cykl to czysta funkcja czasu. Aura jest przy ołtarzu **Zalewanej komnaty, zgniatacza, Memory i Pochodni** (wspólny wygląd kategorii); **Wahadła** (dwa ołtarze) bez zmian — do decyzji, czy dać aurę też start/meta.
+
+**Pliki:** `systems/Flood.ts` (przepisany: płyty, kolejność, fazy `Sinking`, zapowiedź, `wading`), `config/floodConfig.ts`, `effects/FloodView.ts`, `world/FloodSite.ts`, `dungeon/DeadlyTrialPlanner.ts` (`fitsFlood` dostaje rozmiar kafla), `public/lab.html` (opis i data próby oraz ołtarzy z aurą).
+
+**Testy:** `tests/systems/flood.test.ts` (40: dopasowanie pokoju, siatka i przerwy, schemat dasha 68–95 px, kolejność zatonięć spójna i bez płyty startowej na początku, czasy i zapowiedź, woda i zwłoka, wygrana dopiero po czasie na suchym, **symulacja bota 7 rozmiarów × 80 seedów**, także z dashem 77 px i losową rozbieżnością ±12 px), `tests/systems/altarAura.test.ts` (cykl: spokój → ładowanie → wybuch, bez nakładania). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1` — aura w czterech fazach cyklu, zalewanie, płyty z zapowiedzią i zatonięciem, porażka stojącego bohatera (25 HP); `?bot=barbarian` z P1 na ocalałej płycie — bot przeskoczył na ocalałą płytę i próba skończyła się wygraną, bez błędów w konsoli. Uwaga środowiska: Chromium bez GPU daje ok. 23 FPS i wtedy dash Czarodziejki leci ponad 100 px, więc bot-Czarodziejka bywa tam za daleko; przy 60 FPS rozrzut to 77–95 px.
+
+**Czeka na ocenę** `#ocena`: tempo zatonięć (2,6 → 1,8 s) i długość zapowiedzi (1,5 s), czy płyty 64 px / przerwa 24 px są „łatwe, ale nie przypadkowe”, wygląd aury i rytm wybuchu (co 5,2 s), czy aura ma trafić też do Wahadeł.
+
+## Krok 205 — Zalewana komnata: tury zatonięć, dwie płyty naraz i szybsze tempo (laboratorium) `#ocena` `#smiertelne-proby` `#zalewana-komnata`
+
+**Skąd:** ocena właściciela po obejrzeniu kroku 204 (20.12.2026): ołtarz wygląda dobrze („detale później”), a tempo płyt: „np. dwie płyty odpadają w drugiej turze, a w reszcie skracamy czas o połowę”.
+
+**Jak rozumiem „tury”** (wybrana wersja; do poprawienia, jeśli chodziło o co innego): tura = jedno zatonięcie (albo jedna para), po którym następuje przerwa.
+- **Tura 1:** jedna płyta (jak dotąd, nie startowa), odstęp 2,6 s od końca zalewania, zapowiedź 1,5 s.
+- **Tura 2:** **dwie płyty naraz** (losowa para), odstęp 2,4 s, zapowiedź 1,5 s.
+- **Od tury 3:** po jednej płycie, ale **czas o połowę krótszy** — i odstęp, i zapowiedź (`rounds.fastFactor` 0,5): odstępy ok. 1,1 → 1,0 → 0,9 s (minimum 1,8 s × 0,5), zapowiedź 0,75 s zamiast 1,5 s. Liczby w `config/floodConfig.ts` (`rounds`, `timing`).
+- Cała próba w pokoju 3×3 trwa po zalaniu ok. 7 tur zamiast 8 pojedynczych zatonięć, a w 3×2 cztery tury (1 + 2 + 1 + 1).
+
+**Gwarancja skoku (`planFloodLayout`):** po każdej turze stojące płyty są spójne, a **każda tonąca płyta ma sąsiada, który zostaje po całej turze** — przy parze to sprawdzane osobno (płyta nie może mieć jedynego wyjścia na drugą tonącą). Para jest losowana spośród pasujących par; gdy żadna nie pasuje (nie zdarza się w rozmiarach pokoi próby), tura zostaje pojedyncza. Pierwsza tura nadal nie obejmuje płyty startowej.
+
+**Bot** bez zmian w logice (zna kolejność, skacze `hopLeadMs` = 2 s przed zatonięciem na sąsiada, który utonie najpóźniej); wygrywa na wszystkich rozmiarach × 80 seedów, także z dashem 77 px i rozrzutem ±12 px.
+
+**Testy:** `tests/systems/flood.test.ts` (44): tury (każda płyta raz, ocalała zostaje, spójność, **skok z każdej tonącej płyty na stojącą**, druga tura = dwie płyty, reszta po jednej), czasy tur i zapowiedzi (zapowiedź krótsza niż odstęp, ≥ 700 ms także w szybkich turach), zapowiedź per płyta, plus nowa **symulacja ludzkiego gracza** (czeka na zapowiedź, reaguje po 250/350/450 ms, dash z odnowieniem 700 ms, skok na płytę tonącą najpóźniej) — przechodzi próbę we wszystkich pokojach i seedach, więc najkrótsza zapowiedź (0,75 s) nie jest nie do przejścia. `npm run build` zielony (3429 testów).
+
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=barbarian` z P1 przypiętym na ocalałej płycie — bot przeszedł obie fazy tempa, próba skończyła się wygraną, bez błędów w konsoli.
+
+**Czeka na ocenę** `#ocena`: czy 0,75 s zapowiedzi i ok. 1 s między turami to dobry „arcade” czy za ciasno (pokrętła: `rounds.fastFactor`, `timing.warnMs`), czy dwie płyty naraz wystarczy w turze 2, czy dać dwie płyty także w dalszych turach przy pokoju 3×3.
+
+## Krok 206 — Zalewana komnata: mostki, więcej głębi płyt i losowa trasa przy każdym podejściu (laboratorium) `#ocena` `#smiertelne-proby` `#zalewana-komnata`
+
+**Skąd:** ocena właściciela po kroku 205 (20.12.2026): jest trudniej; (1) dodać wąskie połączenia między płytami, po których w ostateczności „na farcie” da się przebiec na sąsiednią; (2) więcej głębi i kontrastu między płytami a wodą, żeby czuć podniesienie; (3) do testów losowo znikające płyty — po pierwszym razie wiadomo już, gdzie iść.
+
+- **Mostki** (`FloodLayout.bridges`, `config/floodConfig.ts` → `bridge`): wąski pas (6 px) na środku przerwy między płytami sąsiadującymi w osi (nie po przekątnej). Bezpieczny pas to szerokość mostka plus zapas 3 px na bok, czyli ok. 12 px — trzeba trafić środkiem ciała w wąski pas, więc to ostateczność „na farcie”, a nie zamiennik dasha (przy przerwie 24 px samo brnięcie w wodzie nadal topi). Mostek stoi, dopóki stoją obie łączone płyty, i znika razem z tonącą; stojący na nim w tej chwili wpada. Bot mostków nie używa.
+- **Głębia i kontrast** (`effects/FloodView.ts`, `FLOOD_VISUAL`): woda ciemniejsza, kamień płyt jaśniejszy; ściana boczna 14 px (górna połowa jaśniejsza, dolna przy wodzie ciemna) z zielonym odbiciem i pianką na linii wody, trójwarstwowy cień rzucony na wodę, skosy światła na wierzchu płyty, mostki na poziomie płyt z własnym cieniem.
+- **Losowa trasa (test):** `rerollEachAttempt` — przy każdym [E] kolejność zatonięć losuje się od nowa (`replanFloodRounds`, ten sam układ płyt, ołtarz i mostki), a strumień RNG pochodzi z chwili uruchomienia, nie z seeda piętra. Wyjątek od zasady „losowość deterministyczna” świadomie dla laboratorium: gracz ma za każdym razem inną trasę (w testach 40 losowań dało ponad 20 różnych kolejności). Gwarancje tur zostają (spójne stojące płyty, skok z każdej tonącej na stojącą). Wyłączenie: `rerollEachAttempt: false`.
+
+**Testy:** `tests/systems/flood.test.ts` (49): mostki (tylko osie, w przerwie, wąskie, pas bezpieczny wąski, znikają z płytą), replan (te same płyty/mostki/start, nowe tury z gwarancjami, różnorodność, deterministyczny dla strumienia). `npm run build` zielony.
+
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1` — zrzuty zalewania i tonięcia (płyty wyraźnie podniesione nad wodą, mostki widoczne, zapowiedź nacieku); `bot=barbarian` z graczem na ocalałej płycie wygrywa po przelosowaniu trasy, bez błędów w konsoli.
+
+**Czeka na ocenę** `#ocena`: czy pas mostka (ok. 12 px) to „na farcie”, a nie za łatwo/za trudno; czy kontrast i głębia wystarczają; czy losowanie przy każdym [E] zostaje też poza testami.
+
+## Krok 207 (laboratorium, gałąź `lab`): lej i zjazd płyty — Zalewana komnata
+
+**Skąd:** prośba właściciela (20.12.2026) `#decyzja` `#zalewana-komnata`: „na środku pomieszczenia jest otwór, a całe pomieszczenie to wielki lej, który po aktywacji zapełni się wodą i zostawi te 9 płyt… po skończonej próbie nasza płyta zjedzie na dół i ruszymy dalej”.
+
+- **Lej** (`effects/FloodView.ts`, rysowany raz): posadzka ciemnieje ku środkowi tarasami (pierścienie od otworu), między tarasami ciemny uskok i jasna krawędź, w środku czarny otwór ze zielonym żarem, który pulsuje i drży mocniej w zapowiedzi. Lej zostaje w pokoju po próbie jako dekoracja.
+- **Woda z otworu:** `tileRing` liczy teraz odległość (Czebyszewa) od środka pokoju, więc woda tryska z otworu (gejzer piany) i rozlewa się ku murom (`ringMs` 430).
+- **Zjazd:** po wygranej (`descentMs` 2800, dawniej `winHoldMs`) ocalała płyta z bohaterami (także partnerem) jedzie w otwór: rozwiera się szyb, płyta maleje i gaśnie, kamera drży i ciemnieje (`FloodState.descent(now)` daje postęp 0..1), bohaterowie są unieruchomieni na płycie. Po zjeździe lądują przy wejściu do pokoju („piętro niżej” = dalszy ciąg piętra), kraty idą w górę, nagroda wypada obok nich.
+- Zasady próby bez zmian (kara 25 HP, wspólna nagroda, tury zatonięć, mostki, losowanie przy [E], bot).
+
+**Testy:** `tests/systems/flood.test.ts` (49): pierścienie od środka, woda od otworu, `descent()`. `npm run build` zielony.
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1&bot=barbarian`: lej i woda z otworu, zjazd, fade, lądowanie przy wejściu z otwartymi kratami i nagrodą, 0 błędów konsoli. Czarodziejka i co-op z człowiekiem nie sprawdzane w przeglądarce.
+
+**Czeka na ocenę** `#ocena`: czy lej i otwór czytelnie „tłumaczą” próbę; czy lądowanie przy wejściu to dobry sens „ruszamy dalej” (alternatywa: prawdziwe przejście do nowego pokoju).
+
+## Krok 208 (laboratorium, gałąź `lab`): asysta dasha i ostatnia para płyt — Zalewana komnata
+
+**Skąd:** ocena właściciela (20.12.2026) `#ocena` `#zalewana-komnata`: skok po skosie na dwie ostatnie płyty jest nieprecyzyjny, ok. 1 próba na 10 kończy się chybionym dashem; czy da się delikatna asysta bez psucia „jednakowości ruchu w każdej lokacji”.
+
+- **Układ:** ostatnia para płyt (ostatnia tonąca i ocalała) zawsze sąsiaduje **w osi**, nigdy tylko po przekątnej (`FloodConfig.finalPairOrthogonal`, `planSinkRounds`: tury, w których zostaje 2 płyty po przekątnej, są odrzucane, do 60 prób, potem plan bez reguły). Gwarancje skoku z kroków 204–205 bez zmian. Okno trafienia w płytę po przekątnej to ok. ±15° (z kąta do jej środka), w osi znacznie szersze, a między sąsiadami w osi jest też mostek.
+- **Asysta dasha** (`systems/Flood.ts` → `assistDashDirection`, `config` → `dashAssist`): tylko w fazie tonięcia i tylko dla ludzkich bohaterów próby (`Player.dashAssist` ustawiany przez `FloodSite` na czas próby i zdejmowany na końcu; bot nie dostaje, poza próbą dash jest taki sam jak wszędzie). Celem jest punkt stojącej płyty najbliższy nominalnemu lądowaniu (długość dasha × kierunek), cofnięty od brzegu o 10 px. Jeśli leży w **stożku ±16°** od kierunku gracza i nie dalej niż **120 px**, kierunek jest dociągany o **85%** odchylenia. Płyta, która utonie w ciągu 150 ms, nie jest celem; kierunek, który już ląduje na płycie, nie jest zmieniany. Działa też dla blinku Czarodziejki (długość = prędkość × czas dasha, 77 px). Efektywne okno trafienia w płytę po skosie jest ok. 1,5–2× szersze.
+- **Wyłączniki:** `FLOOD_CONFIG.dashAssist.enabled` i `?floodAssist=0` w adresie (porównanie).
+- Ograniczenie: asysta zmienia tylko kierunek, nie długość dasha, więc z miejsca, z którego skok po skosie fizycznie nie sięga płyty, nie pomoże.
+
+**Testy:** `tests/systems/floodAssist.test.ts` (14): stożek, zasięg, flaga, fazy poza tonięciem, płyty tonące, szersze okno trafienia, ostatnia para w osi (7 rozmiarów × 120 seedów, także po przelosowaniu przy każdym [E]), gwarancja skoku i spójność. Pełny `npm run build` zielony.
+**Weryfikacja w grze:** `?floor=2&seed=7&flood=1` (solo): asysta ustawiona u gracza, brak z `&floodAssist=0`, dash po przekątnej działa, 0 błędów konsoli. Nie sprawdzano ręcznie Czarodziejki ani wpływu na odczucie ruchu.
+
+**Czeka na ocenę** `#ocena`: czy stożek ±16° i 85% to „delikatnie” (można podnieść/obniżyć w `dashAssist`).
+
+## Krok 209 (laboratorium, gałąź `lab`): ostatni klawisz na osi i dokładna długość dasha, diagnostyka `?input=1`
+
+**Skąd:** ocena właściciela (20.12.2026) `#ocena`: (1) przy szybkim combo (lewo/prawo/góra + Spacja, dash po skosie) postać „stoi zamrożona”; (2) Czarodziejką trudniej trafić w zamierzone miejsce; asysta dasha z kroku 208 nie jest zauważalna.
+
+**Wnioski z kodu:**
+- Klawisze czyta Phaser (`addKey`, bez `repeat`, `JustDown` dla Spacji, reset na `blur`/ukrytej karcie) — silnik **obsługuje wiele klawiszy naraz**; sam nie blokuje żadnej kombinacji. Zamrożenie ma dwie możliwe przyczyny: (a) **sprzęt** — większość klawiatur (zwłaszcza membranowych) nie rozróżnia np. 3 strzałek + Spacji (ghosting), wtedy przeglądarka w ogóle nie dostaje zdarzenia ostatniego klawisza; (b) **kod** — przeciwne kierunki liczyły się jako 0 (`prawo − lewo`), więc przy przerzucaniu A→D (D wciśnięte, zanim A puszczone) ruch na chwilę gasł, a dash z zerowym ruchem leciał **w stronę myszy**, nie w stronę ruchu.
+- Długość dasha: prędkość × czas było liczone po zegarze, a ciało porusza się co klatkę (krok 114), więc dash trwał do końca klatki, w której minął limit: blink Czarodziejki (nominalnie 77 px) lądował **77–95 px** przy 60 FPS, 77–83 przy 144 Hz, a >100 px przy ~23 FPS. Asysta z kroku 208 celowała w nominalne 77 px, więc przy takim rozrzucie często nie widać efektu.
+
+**Zrobione:**
+- **Ostatni klawisz** (`systems/axisInput.ts`, `resolveAxis`): przy przeciwnych klawiszach (WASD i strzałki razem) wygrywa wciśnięty później (`Key.timeDown`); puszczenie świeższego oddaje oś starszemu; remis = 0. Dotyczy lewo/prawo i góra/dół.
+- **Dokładna długość dasha** (`systems/DashTravel.ts`, `config/dashTravelConfig.ts`, `Player`): dash liczy przebytą drogę wzdłuż kierunku; ostatnia klatka dostaje prędkość, która zatrzymuje ciało co do piksela (`min(prędkość, reszta / czas klatki)`), przelot (skok klatki) jest cofany wzdłuż toru. Zegar dasha ma zapas ×1,6 tylko jako bezpiecznik (ściana — dash stoi w miejscu). Dotyczy **wszystkich** bohaterów (średnia długość bez zmian: barbarzyńca 70 px, Czarodziejka 77 px, tylko bez rozrzutu). Wyłącznik: `DASH_TRAVEL_CONFIG.enabled`.
+- **Diagnostyka `?input=1`** (`diagnostics/InputOverlay.ts`, `systems/InputTrace.ts`, `systems/inputProbe.ts`): nakładka w prawym górnym rogu — co widzi przeglądarka (surowe `keydown`/`keyup` z czasami), rekord klawiszy naraz, co gra z tego rozumie (kierunek ruchu), licznik wciśnięć Spacji i dashy, długość ostatniego dasha. Jeśli przy kombinacji ostatniego klawisza **nie ma** na liście „przeglądarka widzi”, to klawiatura/system go nie wysłał (nie błąd gry).
+- Asysta dasha z kroku 208: nie zmieniałem jej siły; jest aktywna tylko w próbie wody, u ludzkich bohaterów. Po tej poprawce celuje w faktyczne lądowanie, więc powinna być odczuwalna.
+
+**Druga tura (ten sam krok, po uwadze: „bezprzewodowa klawiatura do Surface Booka, sprawdź dogłębnie, multiplatformowość”):**
+- **Czytanie źródeł Phasera 3.90:** klawiatura = nasłuch na `window`, zdarzenia trafiają do kolejki czyszczonej co klatkę i są przetwarzane tylko, gdy scena „przyjmuje wejście” (`canInput`); zdarzenie z `defaultPrevented` jest pomijane. Skutek: **zgubiony `keyup` zostawia klawisz „wciśniętym”**, a wtedy przeciwny kierunek dawał 0 — dokładnie objaw „postać stoi jak zamrożona”, niezależnie od sprzętu. Bezprzewodowa klawiatura (Bluetooth, uśpienie, gubienie pakietów) dokłada własne gubienie `keyup`/`keydown` — tego z poziomu strony nie da się naprawić, ale da się odróżnić.
+- **Samonaprawa zawieszonych klawiszy** (`input/RawKeys.ts`, `staleKeyCodes`): niezależny od Phasera zapis klawiszy z `window` (faza przechwytywania, nic nie blokuje). Co klatkę `InputController` puszcza klawisz, który Phaser ma wciśnięty, a przeglądarka już puściła; w dzienniku `input-stale-key-released`, licznik w nakładce. Odwrotnego przypadku nie ruszamy. Działa na każdej platformie (PC/Mac/Linux, każda przeglądarka); dotyk na telefonie ma osobne sterowanie.
+- **Bufor Spacji** (`DASH_TRAVEL_CONFIG.inputBufferMs` = 110): dash wciśnięty do 110 ms przed końcem odnowienia albo w trakcie poprzedniego rusza, gdy tylko może (wcześniej przepadał, co przy szybkim combo wyglądało jak „nic się nie dzieje”). Zaplątanie czyści bufor.
+- **Nakładka `?input=1`** pokazuje też położenie kursora i „ile ms temu ruszył” (touchpad Windows na chwilę po pisaniu bywa wyciszany — celowanie stoi w miejscu, to nie błąd gry) oraz licznik puszczonych zawieszonych klawiszy.
+- **Jak odróżnić sprzęt od kodu:** nakładka → „przeglądarka widzi”. Jeśli przy kombinacji (np. ← → ↑ + Spacja) któregoś klawisza tam **brak**, klawiatura/sterownik go nie wysłała (ghosting/rollover) — gra nie ma na to wpływu. Jeśli jest tam, a „gra rozumie ruch” jest inne, to błąd kodu.
+
+**Testy:** `tests/systems/axisInput.test.ts`, `DashTravel.test.ts` (blink = 77 px przy 20–240 FPS i różnych fazach klatki), `InputTrace.test.ts`. Pełny `npm run build` zielony.
+**Weryfikacja w przeglądarce (Chromium, ~25 FPS):** zgubiony keyup (keyup z `defaultPrevented`): ruch 0 → 1 zawieszony klawisz puszczony, potem D → x=+1; dwa Spacje 620 ms po sobie (odnowienie 700 ms) → 2 dashe dzięki buforowi.  `?hero=sorceress&input=1`: A potem D → ruch x=+1 (świeższy), po puszczeniu D → x=−1; 8 dashów po skosie: 77,0 px (jeden 64 — ściana) wobec 77–117 px przed zmianą; 0 błędów.
+
+## Krok 210 (laboratorium, gałąź `lab`): test dasha `?dashtest=1`, gubione stuknięcie Spacji i opóźniony wybór kierunku
+
+**Skąd:** ocena właściciela (20.12.2026) `#ocena`: nakładka `?input=1` jest nieczytelna — „możemy zmierzyć skuteczność i precyzję dasha w inny sposób zrozumiały dla nas obu?”; „dodaj ten test do laba”.
+
+**Test dasha** (`scenes/DashTestScene.ts`, logika w `systems/DashTest.ts`, progi w `config/dashTestConfig.ts`, panel wyniku po polsku): puste pole, krzyżyk startu, zielony cel w odległości dasha (barbarzyńca 70, Czarodziejka 77 px). 20 prób: 8 kierunków (osie i skosy) × 2 + 4 „przerzuty” (najpierw przeciwny klawisz, potem właściwy + Spacja), losowa kolejność i przerwy. Bohater stoi na krzyżyku (liczy się sam skok). Wynik: trafienia (lądowanie do 16 px od środka) ogółem i osobno oś/skos/przerzut, średni i najgorszy błąd w px, faktyczna długość dasha, zły kierunek (>20°), czas reakcji, Spacje, których dash nie wykonał, oraz **podział winy**: SPRZĘT (przeglądarka nie dostała klawisza kierunku nawet 150 ms po Spacji), KOLEJNOŚĆ (klawisz doszedł po Spacji, średnio X ms), GRA (klawisze były, a gra ich nie przyjęła/zła kierunek/„stój”). Ostatnie 8 wyników zostaje w przeglądarce do porównań (bohater, data, opóźnienie kierunku); H — inny bohater, R — powtórz, C — kopiuj. Wynik nie trafia na żadną tablicę.
+
+**Znaleziony błąd gry:** Phaser 3.90 w `Key.onUp` zeruje `_justDown`, więc **stuknięcie Spacji, w którym `keydown` i `keyup` wpadły w jedną klatkę, znikało** (dash się nie wykonywał). Przy 60 FPS to tylko bardzo krótkie tapnięcia, ale przy 24–30 FPS (słabszy laptop, Surface Book bez GPU) klatka ma 33–42 ms i szybkie stuknięcia giną. Poprawka: `systems/PressBuffer.ts` + `input/RawKeys.consumePress` — świeże wciśnięcia (do 150 ms, nie z pól tekstowych, czyszczone na `blur`) czekają na odczyt; dotyczy Spacji, E i R. Wykryte przez sam test (bot dostał 1/20 trafień).
+
+**Kolejność palców:** bot, który wciska Spację 0–30 ms PRZED drugim klawiszem skosu, trafia tylko 20–50% (dash startuje w tej samej klatce z kierunkiem osi/myszy). Test to wykrywa i nazywa „KOLEJNOŚĆ”. Do porównania dodany **opóźniony wybór kierunku** (`systems/DashSettle.ts`, `DASH_TRAVEL_CONFIG.directionSettleMs`, domyślnie **0 = wyłączone**; `?settle=40` włącza w adresie): dash rusza `settle` ms po Spacji z kierunkiem z tamtej chwili; skos wciśnięty przed Spacją startuje od razu. W teście bota 50% → 100% trafień kosztem 40 ms opóźnienia dashów z osi/z miejsca. **Czeka na ocenę** `#ocena`: czy włączyć na stałe (i ile ms).
+
+**Testy:** `tests/systems/DashTest.test.ts` (8), `PressBuffer.test.ts`, `DashSettle.test.ts`; pełny `npm run build` zielony. **Weryfikacja w Chromium (~25–40 FPS, bot z Playwright):** idealne wciśnięcie 20/20 (Czarodziejka, błąd 0 px, długość 77,0), Spacja po 0–30 ms przed kierunkiem 20–50% (KOLEJNOŚĆ), z `settle=40` 100%.
+
+## Krok 211 (laboratorium, gałąź `lab`): opóźniony wybór kierunku dasha włączony na stałe (30 ms)
+
+**Skąd:** wynik testu dasha od właściciela (21.12.2026, `#ocena`, Czarodziejka, bezprzewodowa klawiatura Surface Booka): trafione 14/20 (70%), po skosie 4/8; w 5 próbach drugi klawisz skosu doszedł średnio 11 ms po Spacji (KOLEJNOŚĆ), w 3 próbach przeglądarka nie dostała klawisza w ogóle lub po ponad 150 ms (SPRZĘT); zamrożeń 0, zgubionych Spacji 0.
+
+- `DASH_TRAVEL_CONFIG.directionSettleMs` = **30 ms** (było 0): ok. 2 klatki, z zapasem nad zmierzonymi 11 ms. Skos wciśnięty przed Spacją rusza od razu; opóźnienie dotyczy dashy po osi i z miejsca (nie da się odróżnić „oś” od „skos z drugim klawiszem tuż po Spacji”). Tylko Spacja z klawiatury — pad nie czeka. `?settle=0` wyłącza (porównanie), `?settle=N` ustawia inną wartość.
+- Panel wyniku testu zna opóźnienie i odpowiednio opisuje „KOLEJNOŚĆ”; `lab.html`: link „bez opóźnienia kierunku” do porównań.
+- Nie do naprawienia w grze: 3 próby bez klawisza (klawiatura/połączenie albo zbyt późne wciśnięcie) — sprzęt.
+
+**Weryfikacja (Chromium, bot, Spacja 0 ms przed kierunkiem, średnio 17 ms spóźnienia):** domyślnie 20/20, `?settle=0` 14/20; test na osiach bez spóźnienia nadal 20/20; `npm run build` zielony (3498 testów).
+**Czeka na ocenę** `#ocena`: czy 30 ms nie przeszkadza w dashu po osi / z miejsca.
+
+## Krok 212 (laboratorium, gałąź `lab`): budżet przedmiotów, najwyżej 2 fale nawały solo, Pogrzebacz poza arenami `#ocena` `#balans`
+
+**Skąd:** uwagi właściciela po biegu łucznikiem (21.12.2026): „31 przedmiotów to przesada, niemal w każdym pokoju był event gwarantujący przedmiot, za dużo mikro mobków — czasem trzy fale w single”; po bossach 2. piętra miał już 6 typów przedmiotów. Dodatkowo: relikwia Pogrzebacz Palacza na Arenie Bossów nie ma tam efektu, a napis „RELIKWIA BOSSA” nachodził na drugą linię nazwy.
+
+**Gdzie brały się przedmioty (pomiar: `tests/balance/itemBudget.test.ts`, odtwarza planowanie pięter 1–7 dla 200 seedów, zakłada, że gracz bierze wszystko i zabija wszystkich):**
+
+| źródło | przed | po |
+| --- | --- | --- |
+| karta za bossa | 7,0 | 7,0 |
+| kapliczka (była na każdym piętrze) | 7,0 | 1,9 |
+| zasadzka | 4,5 | 1,9 |
+| przeklęta skrzynia | 4,1 | 1,8 |
+| zabójcza próba (2 przedmioty) | 4,2 | 1,5 |
+| skarbiec pająków | 1,0 | 1,0 |
+| elity (szansa 25%, 2–3 elity na piętro) | 7,0 | 1,4 |
+| zwykli wrogowie | 1,1 | 0,6 |
+| **razem na run** | **35,8** (26–43) | **17,1** (16–18) |
+| po 2 pierwszych piętrach | 9,5 | 5,5 |
+
+- **Budżet** (`config/itemBudgetConfig.ts`, `systems/ItemBudget.ts`, `systems/ItemSchedule.ts`): kapliczka, zasadzka, skrzynia i próba dzielą budżet — piętro 1 najwyżej 1 przedmiot, dalej 2, w kręgu 7 (budżet narasta równo z piętrami, więc nie wyczerpuje się na początku; próba może pożyczyć 1 z następnych pięter). Źródła dalej losują swoje szanse (zasadzka — harmonogram z seeda), budżet odcina nadmiar; harmonogram zależy tylko od seeda runu (zapis, wybór piętra). Kapliczka ma szansę 60% na piętro (ofiara kosztuje wynik). `enabled: false` wraca do dawnego stanu. `?ambush=`, `?trial=`, `?chest=1` dalej wymuszają źródło.
+- **Elity** `ELITE_CONFIG.loot.itemChance` 25% → 6%, **wrogowie** `ENEMY_LOOT` 4–6% → 2–3%. Zestaw szybkiego startu (`PracticeLoadout`) liczy źródła z tego samego budżetu (dochodzą skrzynia, próba i elity).
+- **Nawała solo:** `HORDE_CONFIG.soloMaxWaves` = 2 (piętra 5–7 miały 3 fale); co-op zostaje przy `wavesByFloor`. Zasadzka (3 fale upiorów) bez zmian.
+- **Pogrzebacz Palacza:** `RELIC_CONFIG.inertInArenas` — na arenach bossów (są tam tylko bossowie i świta) relikwia nie jest oferowana; we wspinaczce działa jak dotąd.
+- **Karta nagrody:** dwuwierszowa nazwa przesuwa podtytuł, kropki i opis o drugi wiersz (`RewardScene.createCard`).
+
+**Weryfikacja:** `npm run build`; podgląd karty w Chromium (Pogrzebacz Palacza, Elektryczna strzała — dwa wiersze nazwy, bez nakładania). Liczby to model planowania, nie pełne biegi bota — **czeka na ocenę** `#ocena`: czy ok. 17 przedmiotów na run jest dobre, czy kapliczka na ~2 z 7 pięter nie jest za rzadka.
+
+## Krok 213 (laboratorium, gałąź `lab`): wir miotły sprzątaczek `#sprzataczki` `#ocena`
+
+**Skąd:** uwaga właściciela (21.12.2026): „sprzątaczki jeszcze nigdy nie zadały mi więcej niż jednego uderzenia; niech zaczną się kręcić wokół siebie z miotłą — duże obrażenia na dużym obszarze”.
+
+**Dlaczego prawie nie trafiały (kod + pomiar botem przed zmianą):**
+- Jedyny cios obszarowy to cios miotłą: strefa promienia 36–42 px, środek 30–34 px przed bossem, czyli zasięg ok. 66–76 px, z telegrafem 0,6 s. Kto trzyma dystans (łucznik, Czarodziejka) albo robi dash, praktycznie nie jest w zasięgu. Chlust to 6 obrażeń, plątanie 4 — oba lekkie; wiadro (tylko blondynka) działa z dystansu, ale ma 5 s odstępu i zadaje 5 + 14.
+- Walka jest krótka: blondynka walczy tylko do 2/3 HP (potem ucieka windą), brunetka do połowy (wraca blondynka z 1/3 HP). Przy zestawie z ok. 15–30 przedmiotów to kilka sekund ataków — pierwszy atak blondynki zaczyna się po 1,2 s otwarcia i 0,75 s telegrafu, a pierwszy atak ze wzoru to chlust (6 obrażeń).
+- Mierzone botem (`npm run bench:sprzataczki`, piętro 6, areny z `?boss=1`, 2 seedy × 3 bohaterowie, bot i P1 jako cele, dolewanie HP): walka trwa 35–55 s, 17–27 ataków ze wzoru, bot dostaje 19–28 trafień, ale większość to chlust (6) i plątanie (4); cios miotłą trafia 3–10 razy. Bot stoi w zasięgu — człowiek z unikami dostaje wielokrotnie mniej. Błędu (boss, który nie atakuje albo ginie przed ciosem) nie znalazłem: ataki ruszają zgodnie z `openingDelayMs`, ogłuszenie i poślizg na własnej kałuży tylko odsuwają kolejny atak (to zamierzone).
+
+**Zrobione:**
+- Nowy atak `BossAttackKind.BroomSpin` we wzorze obu sprzątaczek (`ai/cleanerAttacks.ts`, `core/bossTypes.ts` `BroomSpinDefinition`, `config/bossConfig.ts` `CLEANER_BROOM_SPIN`): telegraf **0,95 s** — cały pierwszy krąg (promień **80** px blondynka / **84** brunetka) świeci od zamachu, więc jest czas na odskok (bieg + dash ≈ 235 px). Potem **2 obroty co 0,45 s**, każdy o 14 px szerszy (odrzut z pierwszego obrotu zwykle nie wystarcza — trzeba odbiec), we wściekłości **3 obroty** i krótszy telegraf (×0,8). Obrażenia na trafienie: **15** blondynka, **18** brunetka (bazowo; na piętrze 6 po skalowaniu ok. 20 — to wartość zmierzona botem); skalują się z piętrem jak inne ataki (`scaleBossForFloor`). Odrzut 240/260. Po wirze **0,85 s** „zawrotu głowy” (po ciosie miotłą jest 0,6–0,65 s) — okno na kontratak. Boss w wirze stoi (strefy leżą na jego pozycji z chwili planu).
+- Wygląd: ten sam telegraf co inne strefy (czerwień, zaciskający się pierścień); od `spinUpMs` = 0,3 s przed pierwszym uderzeniem boss **obraca się** (kierunek postaci w 8 kierunkach razem z ramieniem, pętla animacji „polerowania” z błyskami), a od bossa do zasięgu kręgu biegnie **ramię miotły** (jasny pas z ciemnym obrysem i włosiem na końcu; `CLEANER_FX_VISUAL.spin`, `BossFight.updateBroomSpin`). Każdy obrót kończy wybuch w barwie mydlin (jasny błękit zamiast ognia). Okrzyki: „Zakręcę ci w głowie!”, „Wirówka!”, „Uwaga, zamiatam!”. Używa istniejącej klatki 'broom' na zamach i 'polish' w obrocie — bez nowych arkuszy.
+- Wyłącznik do porównań: `?spin=0` (sprzątaczki bez wiru; `withoutBroomSpin`). Liczby w `CLEANER_BROOM_SPIN` (blondynka) i nadpisaniu w `CLEANER_DARK`.
+- Narzędzie: `npm run bench:sprzataczki -- [--heroes …] [--seeds N] [--spin 0,1]` (`tools/cleaner-bench.mjs`) — walka z botem na `?floor=6&boss=1`, liczy ataki, trafienia i HP wg rodzaju ataku.
+
+**Pomiar botem (średnia z 2 seedów, piętro 6, wejście `?boss=1`; wir 0 → 1):**
+
+| bohater | walka (s) | trafień | HP przyjęte | trafień wirem na użycie |
+| --- | --- | --- | --- | --- |
+| barbarzyńca | 44 → 46 | 28,5 → 34 | 319 → 525 | ok. 1,7 |
+| łucznik | 35 → 45 | 19,5 → 30,5 | 203 → 485 | ok. 1,75 |
+| Czarodziejka | 41 → 44 | 26 → 32,5 | 268 → 477 | ok. 1,3 |
+
+Wir to teraz 5–7 użyć na walkę, a bot trafiony zostaje średnio 1,3–1,75 razy na użycie (stoi w zasięgu i dopiero potem odbiega); zadaje ok. 20 HP na trafienie. Łączne obrażenia wzrosły o ok. 60–140% względem walki bez wiru. Bot nie unika celowo (to prosty „wabik”), więc to **górna granica** — człowiek, który odskakuje w czasie telegrafu, dostanie 0–1 trafienia na wir; zdecydowanie bardziej niż wcześniej wymusza ruch i dash, ale nie zabija w ciemno.
+**Testy:** `tests/ai/BroomSpin.test.ts` (10: strefy, okno na reakcję i dystans ucieczki, kontratak, wściekłość, ruch ramienia, skalowanie piętra, animacje w arkuszu, wzór bez wiru, mózg bossa naprawdę go losuje). `npm run build` zielony. **Weryfikacja w przeglądarce** (Chromium, `?hero=barbarian&seed=1&floor=6&boss=1`, gra zatrzymana i krokowana): zrzuty telegrafu, zakrętu, obu uderzeń i końca wiru w `screens/krok213-wir-miotly/`; 0 błędów w konsoli.
+
+**Czeka na ocenę** `#ocena`: czy 15/18 obrażeń i telegraf 0,95 s są dobre (zbyt miękkie/zbyt twarde), czy sprzątaczki mają kręcić się tak samo często (wir to 1 z 3–4 ataków ze wzoru), czy ramię miotły ma być widoczniejsze. Nie sprawdzano ręcznie co-opu ani telefonu (wir używa zwykłych stref, więc działa u każdego bohatera).
+
+## Krok 214 (laboratorium, gałąź `lab`): upgrade wizualny bossów, paczka 1 — Król Szlamu, pajęczy duet, Pożeracz `#bossowie` `#ocena`
+
+**Skąd:** Wicio oddał stery („zrób super wizualny upgrade wszystkich bossów”). Zasada paczki: bez zmian mechaniki, hitboxów i projektów postaci — tylko oprawa; kolejne paczki dołożą pozostałych bossów (Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma).
+
+**Zrobione (nowa warstwa, bez ruszania arkuszy — arkusze Matki Pająków nietknięte):**
+- `config/bossFxConfig.ts` — motyw każdego bossa (barwy, kształt i tempo cząstek aury, poświata, wejście, śmierć) i wspólne liczby kształtu `BOSS_FX_SHAPE`; wpis bossa bez motywu = brak oprawy.
+- `effects/BossStageFx.ts` — oprawa jednego bossa: **aura** (kwadraciki albo bąble 5×5 unoszą się/opadają wokół ciała, we wściekłości dochodzi druga warstwa w czerwieniach i poświata przyspiesza), **poświata na posadzce** (ADD, pasma z pikseli, pulsuje; tint czerwieni we wściekłości), **wejście** (pierścień pyłu rozchodzi się po posadzce + lekkie drżenie, raz przy pierwszym przebudzeniu), **śmierć** (dwa pierścienie odłamków w barwach bossa, deszcz odłamków z łukiem opadania, krótki błysk ADD w miejscu bossa zamiast zalewania ekranu). Cząstki skalują się z jakością (`screenFx.particles`) i szanują „mniej błysków”.
+- Podpięcie w `combat/BossFight.ts` (cztery miejsca: utworzenie, `update`, `defeat`, `clearFight`). Śmierć w locie przenosi zwłoki na miejsce lądowania — oprawa śmierci wybucha tam, gdzie leży boss. Wyłącznik do porównań: `?bossFx=0`.
+- Motywy paczki 1: Król Szlamu (fioletowe bąble, fiolet), Matka Pająków (zielone zarodniki i jedwab), Król Pająków (fioletowo-zielone zarodniki), Grzybowy Pożeracz (blade zarodniki opadające jak śnieg).
+- Zrzuty przed/po: `screens/krok214-bossowie/`.
+
+**Testy:** logika bez zmian; `npm run build` zielony; w przeglądarce (Chromium) piętra 1–3 z `?boss=1`: wejście, aura, wściekłość, śmierć — 0 błędów w konsoli.
+**Uwaga zastana:** `deathBurst` (płaska tarcza) przy śmierci w locie ląduje na starej pozycji, zwłoki i nowa oprawa — na miejscu lądowania; nie ruszane.
+
+## Krok 215 (laboratorium, gałąź `lab`): upgrade wizualny bossów, paczka 2 — Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma `#bossowie` `#ocena`
+
+Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `config/bossFxConfig.ts`: **Palacz** (iskry z pieca, rozgrzana poświata), **Baron Dymu** (kłęby szarego dymu, nie świecą nad mrokiem), **sprzątaczki** (bańki mydlin u blondynki, chłodniejsze bańki z chloru u brunetki), **Brudna Wiedźma** (opadające liście i pióra, pomarańczowe iskry, fioletowa poświata). Dodatkowo motywy Kata Otchłani i Strażnika Bram (poza wspinaczką). Bez zmian mechaniki, hitboxów i arkuszy. Zrzuty: `screens/krok214-bossowie/paczka2-przed-po.png`. `?bossFx=0` wyłącza. **Weryfikacja:** `npm run build`; Chromium, piętra 4–7 z `?boss=1`, 0 błędów. **Czeka na ocenę** `#ocena`: siła aur (czy mocniej/subtelniej), czy poświata ma być widoczniejsza.
+
+## Krok 216 (laboratorium, gałąź `lab`): ekran wyboru nagrody za bossa — oprawa wg rzadkości `#ocena` `#interfejs`
+
+**Skąd:** prośba właściciela (21.12.2026, zrzut „BOSS POKONANY / Wybierz nagrodę”): ekran ma być bardziej artystyczny i zdobiony, czytelność dalej ważniejsza; na zrzucie tytuły kart (ISKROWNIK, BUTY, MOKRY MOP) ledwo widać, a „PRZEMIANA” nachodzi na kropki poziomu.
+
+**Usterki ze zrzutu (przyczyna → naprawa):**
+- Tytuły ciemne: napis nazwy był tworzony **przed** grafiką karty, więc ramka z wypełnieniem 97% rysowała się nad nim. Teraz wszystko siedzi w kontenerze karty w kolejności: ramka → poświata → ikona → napisy; nazwa ma własną ciemną tabliczkę i jasną barwę rzadkości (przy krótkiej nazwie wielkość 3, przy długiej 2 z łamaniem).
+- „PRZEMIANA” nachodzi na kropki: układ wnętrza karty był na sztywno (kropki 150 px od góry), a podtytuł „ELEKTRYCZNA STRZAŁA → PRZEMIANA” łamał się na dwa wiersze. Wnętrze liczy się teraz kolejno od góry (nazwa → podtytuł → kropki → opis), a postęp i stopka kotwiczą od dołu. Karta urosła z 292 do 312 px (`REWARD_CARD.height`), żeby zmieścić dwuwierszową nazwę i podtytuł.
+
+**Oprawa (wszystko w pikselach, ten sam język co HUD z kroku U7):**
+- **Rzadkości** (`config/rewardScreenConfig.ts`, `systems/RewardRarity.ts`, 5 poziomów): bazowa (stal, czysta ramka), efekt broni (bursztyn, narożniki), karta rozwoju (zieleń), **przemiana** (złoto) i **relikwia** (karmazyn) — te dwie mają drugą ramkę, klejnoty w rogach i na bokach, ruchome iskry wokół karty oraz błysk przebiegający po karcie co 3,4 s. Kolejność rozstrzygania jak od kroku 170 (przemiana, relikwia, rozwój, efekt, baza); teraz też stopka mówi o rodzaju („▲ rozwija twój przedmiot”).
+- **Karta** (`ui/RewardDecor.ts`): ramka z kroku U7 + wewnętrzna linia i kątowniki, górna poświata w barwie rzadkości, ciemna stopka, klawisz wyboru w osobnej ramce, wstążka jako płytka, cokół ikony z pulsującą poświatą (trzy dyski ADD), rozdzielacze z rombem, tabliczka pod nazwą, romby postępu z miękką poświatą. Ikona unosi się o 3 px (kroki całkowite).
+- **Tło:** winieta, dwa wolno obracające się wachlarze promieni (złoty; przy relikwii dodatkowo karmazynowy, w przeciwną stronę) i wznoszące się iskry w barwach kart na ekranie (złote, karmazynowe przy relikwii, zielone przy rozwoju).
+- **Nagłówek:** złota sześciokątna tabliczka z zawijasami po bokach, wjazd z powiększenia (`Back.easeOut`), błyskająca gwiazdka na rogu napisu; długi napis („SPRZĄTACZKA UCIEKŁA!”) zmniejsza się sam. Legenda pod kartami to trzy romby w barwach rzadkości (zamiast „zielona/karmazynowa wstążka”).
+- **Animacje:** karty wjeżdżają z dołu po kolei i są przygaszone do końca czasu ochronnego (`armDelayMs`, bez zmian: 900 ms), potem rozjaśniają się i stają aktywne; najechanie myszą / zaznaczenie padem unosi kartę o 5 px, dodaje poświatę i jaśniejszą ramkę; po wyborze wybrana karta urasta i sypie iskry, reszta gaśnie (300 ms, potem gra rusza — wybór nadal blokuje podwójne kliknięcie).
+- **Dostępność i wydajność:** „Mniej błysków” wyłącza ruch (promienie, iskry, błysk, pulsowanie, iskry wyboru), jakość Niska ma połowę iskier, bez promieni i migotania gwiazdek; telefon (jakość Niska) działa na tych samych danych. Sterowanie bez zmian (mysz, 1–3, pad ← → A).
+- Nowe liczby tylko w `config/rewardScreenConfig.ts`; test `tests/systems/rewardRarity.test.ts`.
+
+**Weryfikacja:** `npm run build` (typy, testy, build) zielony; Chromium (`?hero=barbarian&seed=7&floor=4&boss=1`, w trybie dev **B** pokonuje bossa → ekran nagrody) i ekran wywołany z konsoli z trzema zestawami kart (przemiana + rozwój + relikwia; 2 relikwie + przemiana; baza + efekt + relikwia z dwuwierszową nazwą i nagłówkiem „SPRZĄTACZKA UCIEKŁA!”), kliknięcie wybiera właściwy przedmiot, 0 błędów w konsoli. Zrzuty przed/po: `screens/krok214-ekran-nagrody/`. Nie sprawdzano ręcznie pada, telefonu ani co-opu (ta sama obsługa wejść; co-op dopisuje tylko linię „P2 — … wybiera” pod nagłówkiem).
+
+**Czeka na ocenę** `#ocena`: czy oprawa nie jest za bogata (iskry/promienie można zdjąć jednym przełącznikiem w configu), czy błysk po karcie przemiany/relikwii pasuje, czy bazowa karta (sama stal) nie wypada zbyt ubogo przy pozostałych. Ulepszenie wyglądu samych bossów — osobny etap.
+
+**Poprawka po ocenie właściciela (21.12.2026, krok 216b):** „ramki są spoko, ten błysk niekoniecznie; dodaj klimatyczne mroczne tła, żeby tekst odróżniał się od koloru nagrody; kolor ma być motywem przewodnim, a nie wypełniać pełni pola”. **Błysk po karcie usunięty** (kod też). Tło karty jest teraz prawie czarne z cieniem rzadkości (`REWARD_THEMES[*].fill`), ciemnieje ku dołowi, ma winietę przy krawędziach, mgiełkę i runiczny pierścień za ikoną oraz rozsypany pył (`drawCardBackdrop`, `REWARD_SCREEN.card.dust`); kolor niosą obwódki, klejnoty, wstążka, tabliczka nazwy, kropki i stopka, a poświata za ikoną i górny pas są kilka razy słabsze. Ramki bez zmian. Zrzuty: `screens/krok214-ekran-nagrody/` (pliki `6-…`).
+
+
+## Krok 217 (laboratorium, gałąź `lab`): nowe ikony przedmiotów, relikwii i przemian `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** prośba właściciela (21.12.2026): ramki ekranu nagrody są OK, teraz przerobić same obrazy przedmiotów — bogatsze, czytelniejsze, w stylu gry. Bez zmian mechaniki, identyfikatory i nazwy klatek zostają.
+
+**Co powstało:**
+- **Ikony 16×16 zamiast 12×12** (`tools/loot_icons.py`, nowy plik; siatki ASCII i szkice liniami/wzorem — miecz, szuriken, kokon, lotka). Wszystkie 12 przedmiotów i 7 relikwii narysowane od nowa: pełniejsze bryły, rampa 4 tonów ze światłem z lewej góry, własny detal na przedmiot (rysa i jelec miecza, odbłysk serca, sprzączka i klamra butów, knykcie rękawicy, piasek i opadający strumień klepsydry, łuk lodu itd.). Przerobione sylwetki, które były nieczytelne: Elektryczna strzała (grot + trzon + wyładowania), Kołczan (lotki, pas, klamra), Burzowy pęd (chmura z piorunem i smugami), Jedwab pająków (kokon z oplotem), Fajka Barona (z dymem), Mokry mop (z kroplami), Pióro bociana (pełna broda i czarny koniec).
+- **Komórka atlasu 20×20** (`ITEM_CELL`): ciało 16×16 + obrys 1 px + obwódka rzadkości 1 px (złota — efekt broni, karmazynowa — relikwia, bez zmian). Ikony zajmują w HUD slot 24×24 prawie w całości (było 14 px w 24).
+- **Ikony przemian** (`item_<id>_evo_0`, 12 sztuk, bez relikwii — te się nie przemieniają): rampa o stopień jaśniejsza, błękitna obwódka (`#9fe8ff`, ta sama co ramka przemiany w HUD) i dwie iskry. Pokazują się w HUD po 3. kopii, na karcie przemiany w ekranie nagrody i na stronie „Przedmioty” w pauzie (`itemFrames(id, kind, evolved)`, `itemIconFrame(id, evolved)`). Przedmioty leżące na ziemi i w zasadzkach bez zmian (bazowa ikona, relikwie i efekty iskrzą jak dawniej).
+- Ekran nagrody: ramka ikony 62 → 70 px (`iconFrameSize`, `iconCenterY`, `titleTop` w `config/rewardScreenConfig.ts`), bo ikona 20 px × skala 3 = 60 px dotykała ramki.
+- Pauza, strona „Przedmioty”: ikona w rzędzie przesunięta o 2 px (większa komórka).
+- Generator: `python tools/loot_sprites.py` przebudowuje atlas (`loot.png` 320×164, 108 klatek); walidacja generatora (bez półprzezroczystości i czystej czerni/bieli) i test czytelności na posadzce (WCAG, STYLEGUIDE §6a) przechodzą bez poprawek progów.
+
+**Testy:** `tests/assets/loot.test.ts` — komórka 20×20 każdej ikony, istnienie i błękitna obwódka ikon przemian, różność ikon bazowej i przemiany, relikwie bez wariantu przemiany; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev, `?hero=barbarian&floor=1&seed=7&items=...` ze wszystkimi 19 przedmiotami): HUD z pełnym rzędem, ekran nagrody z kartą bazową, efektu broni, relikwii i przemiany (wywołany z konsoli jak w kroku 216). Arkusz przed/po i zrzuty w `screens/krok217-ikony/`.
+
+**Czeka na ocenę** `#ocena`: czy ikony są rozpoznawalne w HUD (24 px) — najwięcej wątpliwości: Elektryczna strzała, Wampirzy kieł (zostały bliskie dawnym sylwetkom), Fajka Barona. Osobne ikony „na kartę” (większe niż HUD) są możliwe, ale wymagałyby nowego rozmiaru atlasu.
+
+## Krok 218 (laboratorium, gałąź `lab`): ekran nagrody bez „świętowania” — surowo i ponuro `#ocena` `#interfejs`
+
+**Skąd:** uwaga właściciela (21.12.2026): „ten ekran wygląda jak z jakiegoś SLOTS — jednorękiego bandyty; my tu nie świętujemy jackpotów, tylko przemy na przód byle przeżyć. Nie chodzi o to, by karty były ciemniejsze; zwiększ szczegółowość spriteów, bo trudno się domyślić, że to pięść albo but.”
+
+**Zrobione (tło i kolory kart zostają jak po kroku 216b — karty nie ciemnieją):**
+- **Usunięte wszystko, co świętuje:** obracające się promienie, kolorowe iskry i cząstki, migoczące gwiazdki wokół kart i przy nagłówku, pulsująca poświata i runiczny pierścień za ikoną, poświata wokół karty pod myszą, wybuch iskier po wyborze, klejnoty i druga ramka na przemianie/relikwii, odbicie `Back.easeOut` przy wejściu.
+- **Nagłówek:** zwykły kostny napis (`#d8ccb0`) i cienka linia z krzyżem pod nim — ten sam język co ekran „POLEGŁEŚ”; bez złotej tabliczki i zawijasów.
+- **Barwy rzadkości stłumione** (matowe złoto, wyblakła zieleń i czerwień, `REWARD_THEMES`), nadal tylko na obwódkach, wstążce, tabliczce nazwy, kropkach i stopce; romby legendy zastąpiły małe kwadraciki.
+- **Ruch:** krótkie wyblaknięcie i podjazd o 14 px (`Quad`), unoszenie karty pod myszą o 3 px, po wyborze reszta kart gaśnie (180 ms); ikony stoją w miejscu.
+- Kod ekranu jest krótszy: z `ui/RewardDecor.ts` zniknęły promienie, gwiazdki, tabliczka nagłówka, zawijasy i dyski poświaty; „Mniej błysków” nie ma już czego wyłączać na tym ekranie.
+
+**Sprite'y:** nowe, bardziej szczegółowe ikony przedmiotów (16×16, rzadkości, relikwie, przemiany) wprowadził osobny krok 217 — ekran nagrody używa ich (przemiana ma ikonę przemiany); iskierki na ikonie przemiany są częścią tego sprite'a (zasada z HUD-u), nie ozdobą ekranu.
+
+**Weryfikacja:** `npm run build` zielony (3536 testów); Chromium, trzy zestawy kart (przemiana + rozwój + relikwia; 2 relikwie + przemiana; baza + efekt + relikwia z nagłówkiem „SPRZĄTACZKA UCIEKŁA!”), kliknięcie wybiera właściwy przedmiot, 0 błędów w konsoli. Zrzuty: `screens/krok214-ekran-nagrody/8-…10-`.
+
+**Krok 218b (uwaga właściciela: iskierki na ikonie przemiany to kasynowy wygląd):** na karcie nagrody ikona przemiany jest teraz rysowana z kopii klatki bez dwóch iskier w rogach, z zostawioną matową błękitną obwódką (`ui/RewardDecor.ts` `ensureCleanIcon`, czysta funkcja `systems/SparkleErase.ts`, barwa iskry i rozmiar narożnika w `EVOLVED_SPARKLE`). Atlas i generator `tools/loot_sprites.py` bez zmian (ikony przerabia osobny krok); HUD i łupy na ziemi dalej mają iskry. Iskry rozpoznawane po barwie wyłącznie w narożnikach, więc zmiana sprite'ów niczego nie psuje. Test `tests/systems/sparkleErase.test.ts`; zrzut `screens/krok214-ekran-nagrody/11-…`.
+
+
+## Krok 219a (laboratorium, gałąź `lab`): ikony przedmiotów 24×24 (numer 219 zajął równolegle ekran nagrody) — czytelne sylwetki i detale `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** ocena właściciela (21.12.2026) po kroku 217: „zwiększ szczegółowość tych spriteów, bo ciężko jest się domyślić, że to akurat pięść albo but”. Ikony 16×16 były za małe na HUD i karty, więc dostały drugą, większą wersję; mała zostaje dla przedmiotów leżących na ziemi (żeby łup nie urósł względem monet i postaci).
+
+**Co powstało:**
+- **Ikony 24×24** (`tools/loot_icons24.py`, nowy plik): wszystkie 12 przedmiotów i 7 relikwii narysowane z kształtów (wielokąty, elipsy, linie wzdłuż osi) z automatycznym cieniowaniem (światło z lewej góry: jasna krawędź u góry i z lewej, cień u dołu i z prawej) i ręcznie dodanymi detalami. Charakterystyczne elementy: **but** z futrzanym mankietem, sznurówkami, klamrą, noskiem, podeszwą z bieżnikiem i obcasem; **pięść** z czterema kostkami, szparami między palcami, kciukiem i stalowym mankietem z nitami; Ognista pięść to ta sama bryła w pomarańczu z płomieniami; **klepsydra** z drewnianą ramą, strumieniem i kopcem piasku; **miecz** z rowkiem, jelcem z gałkami i owiniętą rękojęścią; Szuriken z dwutonowymi ramionami i złotą piastą; Kołczan z piórami strzał, obręczami i pasem; Burzowy pęd jako chmura z piorunem; kieł wygięty, z krwią; relikwie: korona ze szlamem, kokon z pajączkiem, ząb z zielonym śluzem, rozżarzony Pogrzebacz, Fajka Barona z dymem, mop z mokrymi pasmami, pióro bociana.
+- **Atlas:** nowe klatki `icon_<id>` (19) i `icon_<id>_evo` (12 — przemiany, jaśniejsza rampa, błękitna obwódka i dwie iskry; relikwie bez wariantu) w komórce 28×28 (ciało 24 + obrys 1 px + obwódka rzadkości 1 px). Małe klatki `item_*` (20×20) bez zmian, wariant przemiany 20×20 z kroku 217 usunięty (nieużywany). `itemIconName(id, kind, evolved)` w `config/spriteConfig.ts`; `itemIconFrame` (karty, pauza) i HUD używają dużych ikon, przynęta zasadzki (`itemWorldFrame`) — małej.
+- **Rozmiary w interfejsie** (`config/uiConfig.ts`, `rewardScreenConfig.ts`, `pauseConfig.ts`, `deathScreenConfig.ts`): slot HUD 24 → 32 px (ikona 1:1), panel partnera ikona 0,5×, karta nagrody ikona 3× (84 px) w ramce 90 px (wnętrze karty przesunięte o 22 px w dół; cztery wiersze opisu mieszczą się), pauza „Moje przedmioty”: ikona 28 px i wcięcie 34 px, ekran śmierci: slot 30 px (pas za napisem skrócił się o 6 px fade, żeby objął rząd).
+- Iskry ikon przemian na karcie nagrody zamazuje istniejąca kopia czysta (`ensureCleanIcon`, krok 218) — działa bez zmian, bo iskry mają tę samą barwę i leżą w narożnikach.
+
+**Testy:** `tests/assets/loot.test.ts` — rozmiary małych (20×20) i dużych (28×28) ikon, błękitna obwódka przemian i brak wariantu relikwii, obwódki rzadkości dużych ikon, różność i większa liczba pikseli niż w małych; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev): HUD ze wszystkimi 19 ikonami (`?items=...`), karty nagrody (bazowa, efekt, relikwia, przemiana), strona „Moje przedmioty” z 19 pozycjami (cała lista się zmniejsza, jak dawniej przy tylu wpisach), ekran śmierci; zrzuty i arkusze przed/po w `screens/krok218-ikony/`.
+
+**Czeka na ocenę** `#ocena`: czy sylwetki są teraz rozpoznawalne w HUD (32 px) i na kartach; kandydaci do dalszej poprawy: Elektryczna strzała, Wampirzy kieł, Fajka Barona, Mokry mop. Ikony 32×32 są możliwe, ale slot HUD musiałby urosnąć do ok. 40 px.
+
+**Scalenie z ekranem nagrody (23.12, właściciel: „zostajemy przy obecnym ikonie, scalaj i wdrażamy”):** `lab` dostał równolegle animację przemiany (`ItemEvolveSequence`), która woła `itemIconFrame(id, bool)`; po zmianie podpisu na tier 1–3 animacja używa tieru 2 (przed) i 3 (po). `npm run build` zielony.
+
+## Krok 220 (laboratorium, gałąź `lab`): forma przedmiotu rośnie z tierem; nowe serce, miecz i strzała `#ocena` `#interfejs` `#przedmioty`
+
+**Skąd:** ocena właściciela (21.12.2026, 18:53) po kroku 219: „już jest lepiej; zapomniałem zaproponować, żeby formy przedmiotów ulepszały się z każdym tierem; niebieska otoczka na trzecim jest fajna; serce jest zdeformowane — powinno emanować świętością albo twardością; ten dzyndzel na końcu miecza jest dziwny”.
+
+**Co powstało:**
+- **Trzy formy ikony** (`tools/loot_icons24.py`, `tier_icon(id, tier)`): tier 1 = kopia 1, tier 2 = kopia 2 (dodatkowe detale: złota inkrustacja i rubin w mieczu, złota zbroja i krzyż na sercu, stalowy nosek i ćwieki butów, złote nity rękawic, złote ramy klepsydry, pierścień szurikena, drugi piorun strzały, boczne języki ognia, pięć strzał w kołczanie, oprawa z rubinem na kle, drugi piorun burzy, pływające kryształki lodu), tier 3 = przemiana (największa forma: skrzydlaty jelec, aureola nad sercem z jasnym krzyżem, skrzydełko i kolce w butach, kolce na kostkach, żarząca się klepsydra, ośmioramienny szuriken, kula błyskawic za grotem, żar biało-niebieski w płomieniach, wypełniony kołczan, krwawa tarcza przy kle, trzy pioruny burzy, więcej kryształów) + jaśniejsza rampa, błękitna obwódka i iskry (jak w kroku 219). Relikwie są pojedyncze, więc mają jedną formę.
+- **Serce** przerysowane symetrycznie (dwa płaty i trójkąt, bez wybrzuszenia z prawej strony); tier 2 to „twardość” (złota zbroja), tier 3 — „świętość” (aureola, krzyż).
+- **Miecz** narysowany wierszami po stałej przekątnej: prosty jelec z ukośnie ściętymi końcami (bez kulek), rękojeść z rzemieniem i okrągła głowica na końcu — nie wystaje już poza ikonę.
+- **Elektryczna strzała** przerysowana (45°, stalowy grot z zadziorami, drewniany promień, lotki, błyskawica obok) — dawna była rozrzucona i trudna do odczytania.
+- **Atlas:** `icon_<id>` (kopia 1), nowe `icon_<id>_t2` (12 sztuk) i `icon_<id>_evo` (12) — razem 139 klatek, 320×256. `itemIconName(id, kind, tier)` (`config/spriteConfig.ts`), czysta funkcja `itemIconTier` (`systems/ItemIconTier.ts`, typ `ItemIconTier` w `core/lootTypes.ts`): 1 kopia → 1, 2 → 2, przemiana → 3; relikwia zawsze 1, przedmiot bez przemiany najwyżej 2.
+- **Gdzie widać tier:** HUD i „Moje przedmioty” (`BuildRow.tier`) pokazują formę zależną od liczby kopii; karta nagrody pokazuje formę, jaką przedmiot dostanie po wzięciu karty (kopie = `owned + 1`), a iskry ikony tieru 3 zamazuje `ensureCleanIcon` (też na kartach „po przemianie”).
+
+**Testy:** `tests/systems/itemIconTier.test.ts` (progi tierów, relikwia, przedmiot bez przemiany), `tests/assets/loot.test.ts` (trzy różne formy każdego przedmiotu poza relikwią, błękitna obwódka tieru 3, relikwia jedna), `BuildSummary` z polem `tier`; `npm run build` zielony.
+
+**Weryfikacja:** Chromium (Vite dev, bez błędów strony): HUD z mieszanką kopii (`?items=heart*2,boots*3,…`), karty nagrody z tierami 1/2/3 i dla przedmiotów z efektem, „Moje przedmioty”; arkusze „tiery” (wcześniej / kopia 1 / 2 / 3) w `screens/krok220-tiery/`.
+
+**Czeka na ocenę** `#ocena`: czy każdy kolejny tier wyraźnie „rośnie” (najmniejsza różnica: Szuriken, Ognista pięść i Lodowy odłamek na tierze 2), i czy serce oraz miecz są już dobre.
+
+**Dopisek (21.12, wieczór): Ognista pięść jako rękawica bokserska** `#ocena`: właściciel (szkic na kartce): klasyczna skórzana rękawica bokserska (zaokrąglony kciuk, szwy, mankiet ze sznurówką), a wokół niej ząbkowany płomień — żółty, pomarańczowy i czerwony — rosnący z tierem. `fire_fist(tier)` w `tools/loot_icons24.py`: 5 języków na kopii 1, 7 na kopii 2, 11 na przemianie (z jasnymi czubkami i błękitną obwódką); ciemny kontur odcina rękawicę od płomieni (litera `z` = kolor obrysu w `BIG_COLORS`). Zrzut przed/po: `screens/krok220-tiery/ognista-piesc-rekawica.png`. `npm run build` zielony (3551 testów).
+
+## Krok 219 (laboratorium, gałąź `lab`): ekran nagrody ascetyczny + animacja przemiany jak ewolucja w Pokémonach `#ocena` `#interfejs`
+
+**Skąd:** ocena właściciela (23.12.2026): „grafika mega na plus; nie podoba mi się tylko ten świecący wybór nagrody po pokonaniu bossa. Tło powinno być ascetyczno-minimalne, w mroczniejszej wersji naszego motywu, ale za to z animacją osiągnięcia ulepszenia przedmiotu, jakby animacja ewolucji w Pokémonach z poświatą dookoła.”
+
+**Ekran wyboru (ascetycznie):** tło prawie czarne (dim 94%), płaskie ciemne karty bez tła-pyłu, narożników i wewnętrznych linii; kamienna ramka (`UI_PALETTE.edge`), barwa rzadkości tylko w 3-pikselowym pasku u góry karty, w napisach (etykieta, podtytuł, stopka, kropki) i w ramce pod myszą / padem; bez tabliczki pod nazwą i płytki wstążki, rozdzielacze to cienkie linie. Nagłówek, legenda i układ bez zmian (krok 218).
+
+**Animacja przemiany (`effects/ItemEvolveSequence.ts`, `REWARD_SCREEN.evolve`):** po wybraniu karty **przemiany** (3. kopia) karty gasną, ekran robi się czarny, a stara ikona (×8) staje się białą sylwetką z jasnobłękitną poświatą (koncentryczne dyski ADD, barwa jak obwódka przemiany w HUD-zie). Sylwetka zmienia się ze starej w nową coraz szybciej (420 → 85 ms, 9 zmian, z tykaniem), potem biały błysk, nowa ikona w barwach (bez iskier, krok 218b), dwa pierścienie rozchodzące się od ikony, napisy „PRZEMIANA”, nowa nazwa i opis efektu. Trwa ok. 4 s; kliknięcie albo klawisz po 0,7 s pomija resztę. „Mniej błysków” zastępuje migotanie i błysk powolnym przenikaniem ikon (1,1 s). Pozostałe karty (nowy przedmiot, rozwój, relikwia) dalej tylko gasną na 0,18 s — animacja jest wyłącznie dla przemiany; na życzenie można dodać lżejszą wersję dla kolejnej kopii.
+
+**Weryfikacja:** `npm run build` zielony; Chromium: karty (`12-…`) i klatki animacji (`13-…`) w `screens/krok214-ekran-nagrody/`, wybór przemiany wywołuje `onPick` z właściwym przedmiotem po animacji, 0 błędów w konsoli; smoke przed wdrożeniem.
+
+
+## Krok 222 (laboratorium, gałąź `lab`): Zatopiona cysterna — podwodny biom po porażce w próbie wody, etap 1 `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** Wicio dał pełną swobodę: po NIEUDANEJ próbie Zalewanej komnaty (wpadnięcie do wody) ekipa trafia do podwodnego biomu; motyw — przetrwać na zalanym piętrze i znaleźć wyrwę w suficie, która prowadzi z powrotem na piętro, **zostawione w takim stanie, w jakim było**. Projekt (1 strona, pytania do Wicia, kolejne etapy): `/mnt/project-files/projekty/podwodny-biom/podwodny-biom.md`.
+
+**Pętla (etap 1, grywalny szkielet):**
+- Porażka w wodzie → kara jak dotąd (zostaje 25 HP), po 0,9 s „TONIESZ!” ekran ciemnieje i ekipa spada do cysterny (`FloodSite` woła `onSink`; wynik porażki bez nagrody zostaje bez zmian).
+- **Cysterna** to osobna scena `UnderwaterScene` na planie z generatora piętra (rozmiar jak piętro 2; blok schodów jest wyrwą w stropie, start jak start piętra, więc wyrwa jest zawsze daleko). Oprawa tymczasowa: kafle ruin, turkusowy filtr (mnożenie), dwie warstwy kaustyk, światło wokół bohaterów, bąbelki — własny arkusz kafli to etap 3.
+- **Tlen** (16 s płynięcia): opada w wodzie, w **bańce powietrza** rośnie 5× szybciej; pusty = utonięcie (4 HP co 0,9 s, z pominięciem tarcz). Bańki stoją co ok. 38 kafli drogi do wyrwy, jedna tuż przed wyrwą, jedna w sali startowej, część w salach bocznych — test pilnuje, by najdłuższy odcinek bez powietrza mieścił się w 60% zapasu tlenu.
+- **Prądy** (3 strefy na drodze; smugi miętowe z prądem, pomarańczowe pod prąd, 75 px/s), **meduzy** (po torach, sinusoida, 5 HP i odrzut; poza salą startową, do 8), **skrzynie z wraków** (2 największe sale boczne, złoto 35 + 10/piętro).
+- **Wyrwa:** jasny dysk z promieniami; na minimapie pojawia się dopiero po odkryciu. Dotknięta przez kogokolwiek z żywych → wszyscy wypływają (0,9 s).
+- Pod wodą **nie walczysz** (atak, strzał, R i E wyłączone — zostaje płynięcie i dash); wrogowie wodni i obrona to etap 2. Brak pauzy w tej scenie (do dopisania).
+- **Stan piętra zostaje:** scena piętra jest tylko uśpiona (`scene.sleep`), po powrocie `wake`; `PauseClock.mark/skipSince` wycina czas nurkowania z osi czasu gry (nic nie „wygasa”: odnowienia, zamachy). Test w przeglądarce: liczba wrogów, złoto i przedmioty przed i po są identyczne; bohaterowie wynurzają się w środku osuszonej komnaty (w otworze), komnata jest otwarta. HP z cysterny wraca na piętro, złoto ze skrzyń dolicza się do runu; poległy pod wodą wraca jako powalony (partner wskrzesza), a gdy polegną wszyscy — normalny ekran śmierci piętra.
+- **Co-op:** obaj lecą razem (urządzenia jak na piętrze), każdy ma własny pasek tlenu (P2 cieńszy pod P1), smycz i wspólna kamera; bot-partner płynie za graczem (`BotPartnerInput`).
+- HUD czyta stan z aktualnej sceny (`HudScene.useSource`), pole `oxygen` w `HudData` rysuje pasek „TLEN” u góry pośrodku.
+
+**Pliki:** `systems/Underwater.ts` (czysta logika: plan, tlen, prąd, meduzy), `config/underwaterConfig.ts` (liczby i wygląd), `core/underwaterTypes.ts`, `scenes/UnderwaterScene.ts`, hak w `GameScene.diveUnderwater/surfaceFromDive`, `FloodSite.onSink/rescue`, `PauseClock.mark/skipSince`, `?flooded=1` (`startOverrides`, run testowy). Wpis w `public/lab.html`.
+
+**Testy:** `tests/systems/underwater.test.ts` (plan deterministyczny, droga start → wyrwa na 40 seedach, bańki dają tlen na całej drodze na 60 seedach, meduzy i skrzynie na podłodze i z dala od lądowania, tlen: opadanie/napełnianie/utonięcie, prąd, bańki); `npm run build` zielony.
+**Weryfikacja w przeglądarce (Chromium):** `?flooded=1` (solo i z botem), prawdziwa droga `?flood=1` (ołtarz → woda → zejście z płyt → cysterna → wyrwa → powrót), utonięcie wszystkich → ekran śmierci; 0 błędów w konsoli. Zrzuty: `screens/krok218-podwodny-biom/`.
+
+**Czeka na ocenę** `#ocena`: czy tlen 16 s i odstęp baniek jest trafiony, czy bez broni pod wodą to dobry kierunek (pytanie do Wicia w dokumencie), wygląd (kaustyki, kolory), czy kara 25 HP także na dnie ma zostać. Backlog: pauza w cysternie, wrogowie wodni, własny arkusz kafli, dźwięk pod wodą, ciśnienie, wersja dla Aktu II.
+
+
+## Krok 223 (laboratorium, gałąź `lab`): cysterna po uwagach Wicia — kara to sam spadek, komnata wyboru z pięcioma przedmiotami `#zatopiona-cysterna` `#decyzja`
+
+**Skąd:** uwaga właściciela (21.12.2026): „kara za nieudaną próbę będzie spadek na to piętro i dopiero tam niech postacie zaczną tracić życie. A na koniec z obu tych biomów będzie komnata z pięcioma przedmiotami, każdy z graczy bierze jeden”.
+
+- **Kara zmieniona (tylko Zalewana komnata):** porażka w wodzie nie zostawia już 25 HP, kara to sam spadek do cysterny. Życie bohaterowie tracą dopiero tam: meduza 12 HP (było 5), duszenie 8 HP co 0,9 s (było 4). Pozostałe zabójcze próby bez zmian (reguła 4 kategorii: 25 HP). Bohaterowie schodzą z pełnym HP, w cysternie HP nie wraca.
+- **Komnata wyboru (współdzielony składnik, nazwa `ChoiceVaultSite`):** `world/ChoiceVaultSite.ts` (rysunek, zasięg, [E]), `systems/ChoiceVault.ts` (czysta logika: `pickVaultItems` — 5 różnych przedmiotów ważonych `weight`, `ChoiceVaultState` — kto wziął który piedestał, każdy bohater dokładnie jeden), `config/choiceVaultConfig.ts` (liczby i napisy). Pięć piedestałów z ikonami w rzędzie; [E] przy piedestale pokazuje nazwę i efekt, wzięty piedestał gaśnie (w co-opie z podpisem „wziął: P1”); gdy wszyscy żywi wzięli (solo: jeden), reszta przedmiotów rozwiewa się. Bot-partner sam bierze losowy wolny po 2,5 s. API: `new ChoiceVaultSite({ scene, center, party, pool, rng, grantItem, onDone?, isBot?, maxWidthPx? })`, `update(now, interactOf)`, `canTake` (flaga „można interakcję” w HUD).
+- **Użycie w cysternie:** po wynurzeniu wyrwą bohaterowie lądują w osuszonej Zalewanej komnacie, a pod jej północnym murem stoi rząd piedestałów (pula = suma przedmiotów przydatnych obu bohaterom). Test `?flooded=1` (bez komnaty próby) stawia rząd nad miejscem startu piętra.
+- Testy: `tests/systems/choiceVault.test.ts`; przeglądarka: solo (jeden przedmiot, koniec), z botem (P1 i bot po jednym, drugi raz nie da się wziąć, koniec), 0 błędów. Zrzuty: `screens/krok219-komnata-wyboru/`.
+- **Czeka na ocenę** `#ocena`: czy 5 przedmiotów za samo przetrwanie cysterny to nie za dużo względem budżetu przedmiotów (krok 212), czy HP z cysterny ma w ogóle wracać (teraz tak, bez leczenia).
+
+## Krok 224 (laboratorium, gałąź `lab`): POLEGŁEŚ na tle cysterny `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** uwaga Wicia (21.12.2026): „jak się topimy, niech napis POLEGŁEŚ pojawia się na biomie, na którym się utopiliśmy, a nie cofa nas do poprzedniego”.
+
+- Utonięcie wszystkich nie zaciemnia już sceny podwodnej ani nie zatrzymuje jej po powrocie na piętro: `UnderwaterScene` zostaje na ekranie (bąbelki, kaustyki, pasek tlenu) jako tło zwykłego ekranu POLEGŁEŚ, a scena piętra budzi się pod nią (zasłonięta nieprzezroczystą kamerą cysterny) tylko po to, by przeprowadzić normalny koniec runu: wynik, tablica, R/C/M, pad, dotyk. Ekran śmierci HUD czyta przez scenę podwodną (`baseHud` niesie pole `death`).
+- Bez zaciemnienia, bez fadeIn piętra, bez dźwięku wynurzenia i bez komnaty wyboru. Przed POLEGŁEŚ ekipa zostaje w kadrze 1,1 s (`UNDERWATER_CONFIG.defeat.holdMs`).
+- R / C / M zatrzymują scenę podwodną (`awaitNewRun`); nowy run po śmierci w cysternie przełącza HUD z powrotem na `GameScene`.
+- Ten sam wzorzec ma biom pułapek (PR #158, `climbFromVault`): scena biomu zamrożona i widoczna, piętro budzone pod spodem.
+- Weryfikacja: `?flooded=1` i ręczne `diveUnderwater()` → zabicie → POLEGŁEŚ na tle cysterny → R → nowa wspinaczka z HUD piętra, 0 błędów.
+
+## Krok 225 (laboratorium, gałąź `lab`): cysterna — radioaktywne ośmiornice i detale dna `#zatopiona-cysterna` `#ocena`
+
+**Skąd:** uwaga Wicia (21.12.2026): „podwodny świat ok, dodaj większą szczegółowość i może jakieś macki czy radioaktywne ośmiornice łapiące nas i próbujące przyciągnąć do siebie”.
+
+- **Ośmiornica** (`systems/Octopus.ts`, czysty automat `OctopusBrain`; liczby w `UNDERWATER_CONFIG.octopi`): w salach poza startową, nie bliżej niż 10 kafli od lądowiska i 5 od wyrwy, 1–3 na poziom. Fazy: spoczynek → **telegraf** 0,85 s (jedna macka wyciąga się ku ofierze, pulsujący czerwony znak na bohaterze i „!”; da się odpłynąć poza zasięg 150 px albo zrobić dash) → **chwyt** (przyciąga ku ciału coraz mocniej: 85 → 200 px/s w 1,3 s, więc samym płynięciem się nie ucieknie) → odpoczynek. **Dash zrywa uścisk** i ogłusza ją na 1,8 s; dociągnięty do ciała dostaje 14 obrażeń z odrzutem (bez krwi); po 3,2 s macka sama się męczy. Co-op: celuje w najbliższego, trzyma jednego bohatera naraz.
+- **Detale dna** (`systems/UnderwaterDecor.ts` — czyste rozmieszczenie z seeda, `effects/UnderwaterArt.ts` — pikselowe tekstury z kodu): zmarszczki piasku, kamyki, koralowce (3 barwy), wachlarze, kołyszące się wodorosty, kości, zardzewiałe rury i beczki, muszle, glony i pąkle na licach murów. Duże rekwizyty stoją przy murach i omijają drogę do wyrwy, bańki, lądowisko, skrzynie i ośmiornice. Własny arkusz kafli cysterny wciąż do zrobienia (etap 3).
+- Pułapka: dekoracje to osobne obrazy (nie Graphics), bo Graphics w WebGL przerysowuje wszystkie komendy co klatkę.
+- Testy: `tests/systems/octopus.test.ts` (telegraf → chwyt, ucieczka w telegrafie, dash unika i zrywa, zmiażdżenie, zmęczenie, poległy, co-op, rozmieszczenie na 50 seedach, detale omijają drogę). Przeglądarka: telegraf, chwyt, zmiażdżenie, zerwanie dashem, 0 błędów.
+- **Czeka na ocenę** `#ocena`: siła przyciągania i czas telegrafu, 14 obrażeń; bot-partner nie robi dasha z uścisku (dostaje zmiażdżenie).
+
+## Krok 226 (laboratorium, gałąź `lab`): Komnaty Pułapek — piętro niżej po próbie ruchomych ścian, etap 1 `#komnaty-pulapek` `#ocena`
+
+**Skąd:** prośba właściciela (21.12.2026): po zaliczeniu próby ruchomych ścian (zgniatacz) otwiera się pod ekipą klapa i zrzuca ją piętro niżej — tam większość ścian (albo losowa część) jest ruchoma, podłoga się kruszy, są ruchome piaski, a sale pełne zapadni i strzałek. Projekt (1 strona, pytania do Wicia, etapy): `/mnt/project-files/projekty/komnaty-pulapek/komnaty-pulapek.md`. Gałąź stoi na PR #157 (krok 218, cysterna) — używa tego samego mechanizmu wejścia i powrotu.
+
+**Pętla:** koniec zgniatacza (ściany cofnięte, nagroda wypadła z ołtarza — także gdy kogoś zgnieciono, jak dotąd) → po 1,3 s pęka posadzka pod każdym bohaterem, otwiera się klapa (`effects/TrapdoorDropView.ts`), ekran ciemnieje i ekipa ląduje w Komnatach. Scena piętra tylko `sleep`/`wake` (jak cysterna): stan piętra (wrogowie, łupy, mapa) zostaje, `PauseClock.skipSince` wycina czas zejścia. Cel: **drabina** w ostatniej sali (blok schodów z generatora piętra; na minimapie po odkryciu). Po wspięciu ekipa staje obok ołtarza (`CrusherSite.surfacePoint`), HP i złoto ze skrzyń wracają na piętro, poległy w komnatach wraca jako powalony, gdy polegną wszyscy — normalny ekran śmierci. Pod ziemią brak walki (atak, strzał, R, E wyłączone) i brak wrogów; zostaje chód i dash.
+
+**Pułapki** (wszystkie z telegrafem, bez krwi; każda sala poza startową dostaje 2, bliżej drabiny 3; liczby w `config/trapVaultConfig.ts`):
+- **Ruchome ściany:** odcinki muru 2–4 kafle, głębokość 1–3, cykl 4,65 s (spoczynek, zapowiedź 0,8 s z czerwonym pasem i drżeniem, wysunięcie, trzymanie, cofanie). W 40% sal „większość ścian” (95% boków), w reszcie losowa część (45%). Ściana odpycha (6 obrażeń raz na wysunięcie), a gdy za plecami jest mur — zgniata (20 i przeniesienie na wolny kafel). Odcinki nie zasłaniają wejść; plan sprawdza BFS-em, że przy pełnym wysunięciu **wszystkich** ścian da się dojść do drabiny i do każdej skrzyni (inaczej zdejmuje ostatnie).
+- **Kruszące się płyty:** pola 3–4×3–4 jasnych płyt z rysami; nadepnięta pęka (0,65 s), pęknięcie przeskakuje na sąsiadki po 0,42 s, po 1,25 s płyta znika na stałe. Wpadnięcie = 10 obrażeń i powrót na ostatni pewny kafel. Droga przez salę (najkrótsza trasa start → drabina) nigdy nie jest krucha; na kruchych polach leżą skrzynie ze złotem (3 na mapę).
+- **Ruchome piaski:** wiry 2–3 kafle promienia: spowolnienie 50% i wciąganie do środka (46 px/s, mocniej w głębi); dash z nich wyrywa.
+- **Zapadnie:** pas desek 2–3 kafle w poprzek drogi, przez całą szerokość sali; nadepnięta płyta drży 0,45 s, otwiera się na 1,8 s, potem się zamyka. Kto stoi — 12 obrażeń i powrót. Test (`trapVault.test.ts`) dowodzi, że bohater idący 175 px/s (najwolniejszy) przebiega pas bez upadku — „nie zatrzymuj się”.
+- **Strzałki:** strzelnice w murze, linia strzału błyska 0,65 s, potem leci strzałka 330 px/s (9 obrażeń, raz na cykl); cykl 2,6 s z przesunięciem losowym.
+
+**Pliki:** `systems/TrapVault.ts` (czysto: plan sal, ściany `pistonState`/`resolvePiston`, automaty `CrumbleField`/`TrapdoorField`, `dartState`, `sandPullAt`, `nearestSafeTile`), `config/trapVaultConfig.ts`, `core/trapVaultTypes.ts`, `scenes/TrapVaultScene.ts`, `effects/TrapdoorDropView.ts`; haki: `CrusherSite.onSurvived`, `GameScene.beginTrapDrop/dropToTrapVault/climbFromVault`. Kafle biomu piętra z ciepłą nakładką lochu — własny arkusz to etap 2. **Testy:** `tests/systems/trapVault.test.ts` (17: determinizm, droga do drabiny, start i okolica drabiny bez pułapek, kruche płyty poza drogą, przejście po pełnym wysunięciu ścian i do skrzyń, wszystkie rodzaje występują, cykle ścian/płyt/zapadni/strzałek, odpychanie i zgniatanie, piasek, bezpieczne miejsce). `?trapvault=1` zrzuca od razu (run testowy), `?crusher=1` to prawdziwa droga.
+
+**Weryfikacja:** `npm run build` zielony (typy, testy, build). Chromium (Vite dev, `?floor=3&seed=4&trapvault=1`): zapadnia (stanie = 12 obrażeń i przeniesienie), kruche płyty (po 2,6 s dziura, 11 obrażeń), ściana (zgniecenie 20 i przeniesienie), drabina → piętro bez zmian (6 wrogów przed i po, złoto +45 ze skrzyni, scena komnat wyłączona). Prawdziwa droga `?floor=2&seed=7&crusher=1`: [E] przy ołtarzu → po ~12,5 s klapa i komnaty → drabina → bohater przy ołtarzu, ołtarz w stanie „zrobiony”. Zrzuty: `screens/krok219-komnaty-pulapek/`. Nie sprawdzano: co-opu i bota w komnatach (te same wejścia co cysterna; bot nie omija pułapek), telefonu/pada (ruch jak na piętrze), `npm run smoke`.
+
+**Uzupełnienie (21.12.2026, uwaga właściciela „na koniec z obu biomów komnata z pięcioma przedmiotami”):** po wspięciu drabiną ekipa staje w pokoju ołtarza, a pod jego północnym murem stoi rząd pięciu piedestałów — współdzielona `ChoiceVaultSite` z kroku 219 (wątek cysterny; ten sam komponent, nie druga kopia): każdy bohater bierze jeden przedmiot przez [E] (solo jeden, co-op po jednym, bot sam po chwili), reszta znika. Pula to suma przydatnych obu bohaterom, nagroda tylko po wspięciu (`outcome 'climbed'`), nie po śmierci. Rząd: `CrusherSite.vaultRow()`. Pułapki zostają groźne — życie tracą w komnatach (zgodnie z uwagą; kara „spadek zamiast 25 HP” dotyczy cysterny). Numer kroku 220, bo wątek cysterny zajął 219.
+
+**Poprawka (21.12.2026, uwaga właściciela „napis POLEGŁEŚ ma się pokazać na biomie, a nie cofać nas na poprzednie piętro”):** porażka w Komnatach Pułapek nie zaciemnia już ekranu ani nie pokazuje piętra. `TrapVaultScene.beginLost` czeka 1,1 s i oddaje `defeat`, a `GameScene.climbFromVault` przy porażce **nie zatrzymuje** sceny komnat: ta zostaje zamrożona i widoczna (po `finish` jej `update` nie rysuje), piętro budzi się ukryte (`scene.setVisible(false)`) tylko po to, by poprowadzić zwykły ekran śmierci (R/C/M, tablica), a HUD czyta jego dane. Przy zamknięciu sceny piętra (R, C, M) scena komnat jest zatrzymywana w `SHUTDOWN`. Test: bohater z 1 HP na zapadni, po 3,5 s POLEGŁEŚ na tle ścian komnat, R startuje nowy run bez zawieszonej sceny komnat.
+
+**Szlif graficzny i życie w komnatach (21.12.2026, uwaga właściciela po teście: „pomysł super, wykonanie do gruntownego szlifowania graficznego; dodaj przeszkody typu wystająca cegła/filar i mobki do zagęszczenia atmosfery”):**
+- **Własne kafle:** nowy biom generatora `sand_vault` (`python tools/tower_ruins_tiles.py --biome sand_vault`, paleta `piasek_pulapek`): złoto-ochrowa podłoga i brunatno-ceglaste mury z ciepłym cieniem zamiast szarego piaskowca ruin z filtrem; ten sam układ kafli co ruiny (wystrój `dressFloor` z biomu 1), arkusz `SAND_VAULT_TILESET_ASSET` ładowany w `BootScene` obok biomów. Walidacja czytelności generatora przechodzi. Nakładka MULTIPLY rozjaśniona (`0xd8c4a4`), piaski ciemniejsze (czytelne na złotej podłodze).
+- **Przeszkody** (`placeObstacles` w `systems/TrapVault.ts`, `TRAP_VAULT_CONFIG.obstacles`): filary w głębi sal (1 na ~22 kafle, najwyżej 3, margines 1 kafla od murów, nie przy sąsiednich przeszkodach i pułapkach) i wystające cegły przy murze (szansa 55% na salę). Są prawdziwym murem w mapie planu (`plan.floor`), więc kolizja, linia wzroku strzałek i mobków, bot i minimapa działają same, a rysuje je zwykły renderer murów. Nie stoją na drodze start→drabina, na pułapkach, skrzyniach, w zasięgu piasków ani na pasach strzałek, w 3 kaflach od startu i drabiny; każda jest sprawdzana BFS-em (start łączy się z drabiną i skrzyniami także przy pełnym wysunięciu ścian).
+- **Mobki** (`systems/VaultCreatures.ts`, `config/trapVaultConfig.ts` → `creatures`, sprite'y z map znaków `effects/VaultCreatureArt.ts`, rysunek i trafienia w `TrapVaultScene`): 1–2 na salę poza startową, najwyżej 12. **Skorpion** (błądzi przy gnieździe; gdy zobaczy bohatera na ≤105 px, zapowiedź 0,6 s: ogon w górę, czerwony błysk i pas skoku na podłodze; skok ok. 75 px, 8 obrażeń; po chybionym skoku w mur/filar ogłuszony 2,2 s — gwiazdki). **Strażnik** (ożywiony szkielet, człapie za bohaterem wolniej od niego; z bliska zamach kością 0,7 s z czerwonym kołem trafienia, cios 12 obrażeń, odpoczynek 1,3 s). Samo dotknięcie nie rani, tylko telegrafowany cios; bez krwi; **nie da się ich zabić** (w komnatach nie ma walki) — filary służą do wykorzystania (skok w mur ogłusza).
+- **Testy:** `tests/systems/vaultCreatures.test.ts` (8: przeszkody tylko jako mur z otwartą drogą w 60 mapach, rozstawienie mobków, automat skorpiona i strażnika). Przeglądarka (`?hero=barbarian&floor=3&seed=4&trapvault=1`): skorpion telegraph → strike → stunned po uderzeniu w mur, strażnik telegraph → strike → recover z obrażeniami; prawdziwa droga `?floor=2&seed=7&crusher=1` działa jak wcześniej. Zrzuty: `screens/krok220-komnaty-pulapek/11…14`.
+- **Do oceny Wicia:** czy mobki mają dać się zabijać (teraz tylko ominąć / ogłuszyć), ich liczba, wygląd strażnika; kolejne przeszkody (gruz z kruszącymi się blokami, kolumny z pochodniami), animowane sprite'y z generatora w `tools/` zamiast map znaków.
+
+**Czeka na ocenę** `#ocena`: czy pułapki mają zabijać (teraz tak) czy zostawiać minimum HP, czy komnaty po drabinie mają być jednorazowe, tempo i czytelność telegrafów, gęstość pułapek (2–3 na salę). Backlog: pauza w komnatach, wspólna klasa bazowa scen cysterny i komnat (dziś ~120 linii powielone), własny arkusz kafli i dźwięk (zgrzyt ścian, sypanie piasku), wrogowie i pułapki łączone, odnogi z nagrodą, wersja dla Aktu II, wirtualne wyjście dla bota (omijanie pułapek).
+
 ## Krok 227 (laboratorium, gałąź `lab`): telefon — naprawy dotyku i tryb arcade `#sterowanie` `#decyzja` `#ocena`
 
 **Skąd (23.12.2026):** właściciel: „sterowanie w mobilce to temat który przekreśla tą grę w obecnym stanie”. Testy w emulacji telefonu pokazały, że część winy to błędy: gałka ATAK/PPM miała środek w środku przycisku (dotyk kilka mm obok z drgnięciem = ręczne celowanie w stronę kciuka, SALWA strzelała od razu w bok, łucznik nie włączał ostrzału), obrót do pionu nie pauzował (życie 120 → 1 w 6 s), ZRYW bez ruchu leciał we wroga, samocel wybierał wrogów za ścianą. Decyzja właściciela z karty: „Naprawy i tryb arcade”.
@@ -7173,6 +7581,30 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 
 **Czeka na ocenę** `#ocena`: czy ikony są czytelne pod kciukiem, barwy, wielkość ikony w guziku.
 
+## Krok 229 (laboratorium, gałąź `lab`): przemiana jako podgląd na karcie nagrody `#ocena` `#interfejs`
+
+**Skąd (24.12.2026):** właściciel po kroku 219: „ta ewolucja powinna być jako element karty, tam wirować i ewoluować jako podgląd. Ten obecny pokemonowy styl nie pasuje jednak.”
+
+**Co powstało:** karta przemiany zamiast nieruchomej ikony ma w cokole pętlę: stara forma stoi, rozpędza się w obrocie wokół pionowej osi, na „kancie” podmienia się w nową, wyhamowuje, po chwili przenika z powrotem. Wokół ikony przygaszona poświata w barwie karty i jeden cienki pierścień przy podmianie. Po wybraniu karty: reszta gaśnie, ostatni szybszy obrót, nowa forma zostaje i wraca gra (ok. 1,8 s). Pełnoekranowa animacja z kroku 219 usunięta.
+
+**Technicznie:** czysta funkcja czasu `systems/EvolvePreview.ts`, rysowanie `effects/CardEvolvePreview.ts`, liczby w `REWARD_SCREEN.preview` i `previewLook`. „Mniej błysków”: bez obrotu i pierścienia, samo przenikanie.
+
+**Testy i weryfikacja:** `tests/systems/evolvePreview.test.ts`; Chromium z ręcznym krokowaniem zegara (pętla i wybór karty, 0 błędów). Nie sprawdzono na telefonie ani w co-opie (te same ścieżki).
+
+**Czeka na ocenę** `#ocena`: tempo obrotu, siła poświaty, długość zatrzymania po wyborze.
+
+## Krok 230 (laboratorium, gałąź `lab`): czcionka gry na lata 80 `#grafika` `#interfejs` `#ocena`
+
+**Skąd (24.12.2026):** właściciel: „czcionka której używamy jako naszej głównej musi zostać zmieniona na jakąś wersję pasującą do lat 80”.
+
+**Kandydaci** (porównanie na prawdziwych ekranach: `screens/krok230-czcionka/`): **A „Automat”** (Press Start 2P, salony gier) — wybrany i wdrożony; B „Terminal” (VT323); C „Synth” (Audiowide). A ma najgrubsze kreski i najlepiej czyta się w drobnym rozmiarze; B zlewa W z M i Z z 2; C jest cienki.
+
+**Jak:** gra dalej nie ładuje pliku fontu. `tools/pixel_font.py <automat|terminal|synth> <katalog z .woff>` przerabia font (paczka `@fontsource/…`, SIL OFL 1.1) na siatkę pikseli w `core/pixelFontData.ts`; `core/pixelFont.ts` dokłada polskie akcenty nad pełną literą (ogonek pod nią) i ręczne symbole (strzałki, gwiazdki…). Obrys, cień i rampa bez zmian, więc nowy krój działa od razu na PC i telefonie. Zmiana kroju na B albo C to jedno polecenie. Licencja: `public/licenses/OFL-PressStart2P.txt`.
+
+**Układ:** wersalik ma nadal 7 pikseli, litery są ok. 15% szersze — odstęp liter zmniejszony do 1 piksela fontu (`extraGapFraction: 0`), szersze panele menu głównego i karty wyboru bohatera, łamanie długich komunikatów u góry ekranu. Bez zmian: logo TOP DOWN i napisy POLEGŁEŚ / ZWYCIĘSTWO (osobne litery w `core/pixelArt.ts`) oraz okienka HTML (imię, „Napisz do autora”, F9).
+
+**Czeka na ocenę** `#ocena`: wybór kroju (A / B / C).
+
 ## Krok 231 (laboratorium, gałąź `lab`): telefon — suwak AUTO osobno dla każdej postaci `#sterowanie` `#decyzja` `#ocena`
 
 **Skąd (24.12.2026):** właściciel po kroku 228: „Może dodać każdej postaci na mobilce suwak do włącz/wyłącz auto attack? Wydaje się to rozsądne i wygodne gdy ktoś będzie chciał chwilkę zagrać siedząc w tramwaju.”
@@ -7184,6 +7616,24 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Testy i weryfikacja:** nowy `tests/systems/attackModePrefs.test.ts`, `npm run build` zielony; Chromium z emulacją dotyku 915×412, 667×375 i 1280×800: stuknięcie w suwak przełącza, po przeładowaniu łucznik ma AUTO, a barbarzyńca pamięta ręczny, pauza obok działa. Nie sprawdzono na prawdziwym telefonie.
 
 **Czeka na ocenę** `#ocena`: miejsce suwaka pod kciukiem, czy napis „AUTO” wystarcza.
+
+## Krok 232 (laboratorium, gałąź `lab`): wystrój Zatopionej cysterny i Komnat Pułapek `#wystroj-biomow` `#zatopiona-cysterna` `#komnaty-pulapek` `#grafika` `#ocena`
+
+**Skąd (24.12.2026, w nocy):** właściciel: „chciałbym żebyś dodał przez noc dodatkowe przedmioty do uatrakcyjnienia wnętrz biomu podwodnego I pustynnego. Niech Cię poniesie fantazja twórcza.”
+
+**Co powstało.** Wszystko jest samym wyglądem: bez kolizji, bez wpływu na rozgrywkę, z seeda poziomu.
+- **Cysterna — co zatopiło się razem z wieżą:** obalony posąg (wizytówka, prawie na każdym poziomie), łódź, wrak auta ze świecącą lampą, pianino z bąblami, dzwon, kotwica, przewrócona kolumna, automat z napojami, latarnia uliczna, telewizory, nurek w mosiężnym hełmie, amfory, koralowe „mózgi”, ukwiały, muszle z perłą otwierające się, gdy ktoś podpłynie, opona, łańcuchy na murach, rozgwiazdy, jeżowce, gumowe kaczki; żywe: ławice ryb (rozpierzchają się), kraby; z góry promienie światła i co kilkanaście sekund cień wielkiej ryby.
+- **Komnaty Pułapek — krypta:** szkielet olbrzymiego węża zasypany piaskiem, kamienna dłoń z zieloną kulą, sarkofagi (jeden uchylony, ze świecącymi oczami), posągi szakali i kotów, obeliski, urny i dzbany kanopskie, dywany, obóz poprzedniego śmiałka z lampą, kosze z ogniem, malowidła, chorągwie, korzenie i strużki piasku sypiące się z murów; filary z kolizją dostały posągi (góra blednie, gdy stoi się za nimi); żywe: skarabeusze i węże uciekające przed bohaterem; z góry słupy światła.
+
+**Decyzje.** Rzeczy omijają pułapki, linie strzałek, skrzynie, start, wyjście, bańki powietrza i ośmiornice; stojące trzymają się murów, żeby nie udawały przeszkód; wysokie przy północnym murze mają za sobą dość ściany. Pod turkusową nakładką cysterny rzeczy dostają lekką rozjaśnioną kopię (inaczej ginęły).
+
+**Kod:** `tools/biome_props.py` → `public/assets/sprites/biomes/{uw,vault}-props.{png,json}`; `config/biomePropsConfig.ts`, `systems/BiomeProps.ts` (rozmieszczenie), `systems/FishSchool.ts`, `systems/VaultPropSpace.ts`, `effects/BiomePropsView.ts`; sceny `UnderwaterScene`, `TrapVaultScene`.
+
+**Wydajność:** jeden atlas na biom, rzeczy poza kadrem są niewidoczne, na niskiej jakości bez promieni i z połową stworków. Pomiar na emulowanym Pixel 7 (procesor ×4 wolniejszy, bez GPU): praca gry w klatce +1 do +1,4 ms w cysternie i +0,6 do +1 ms w krypcie, liczba klatek bez zmian. Nie sprawdzono na prawdziwym telefonie.
+
+**Testy i weryfikacja:** nowe `tests/systems/biomeProps.test.ts`, `tests/systems/fishSchool.test.ts`, `tests/assets/biomeProps.test.ts`; `npm run build` zielony (3686 testów w chwili kroku), smoke 3 piętra trzema bohaterami bez błędów, obie sceny w Chromium bez błędów konsoli.
+
+**Czeka na ocenę** `#ocena`: gęstość (czy nie za dużo), które rzeczy wyrzucić albo powtórzyć, czy kosze z ogniem nie mylą się z pułapkami.
 
 ## Krok 233 (laboratorium, gałąź `lab`): płynność na telefonie i w co-opie `#wydajnosc` `#ocena`
 
@@ -7216,6 +7666,43 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 
 **Czeka na ocenę** `#ocena`: czy na prawdziwym telefonie przycina mniej. Backlog, gdyby nadal przycinało: poświata pochodni na PC w co-opie (Wysoka) to reszta przełączeń bufora — można obniżyć automat w co-opie; ramki i paski HUD rysowane co klatkę (ok. 600 prostokątów).
 
+## Krok 234 (laboratorium, gałąź `lab`): podwodny poziom to zatopione toalety biurowca `#zatopiona-cysterna` `#wystroj-biomow` `#grafika` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** właściciel po kroku 232: „biom podwodny pamiętaj znajduje się w starej wieży. więc powinien mieć rzeczy dostępne w budynku np. starym biurowcu, albo możesz przerobić ten biom na zatopioną toaletę!” `#decyzja`
+
+**Co powstało.**
+- **Własne kafle** (etap 3 z planu cysterny): `flooded_wc` — płytki w szachownicę, mozaika w korytarzach, kratki ściekowe i wyrwane płytki, betonowe mury z białymi kafelkami i niebieskim paskiem na licach, podajniki, lusterka i kratki (`tools/wc_tiles.py`, `tools/tower_ruins_tiles.py --biome flooded_wc`, `FLOODED_WC_DRESSING`).
+- **Wystrój** zamiast łodzi, auta, posągu i koralowców: kabiny (jedna zajęta, jedna z urwanymi drzwiami), umywalki z pękniętymi lustrami, pisuary, sedesy — bulgoczące i takie, które unoszą deskę, gdy się podpłynie (w środku złota kaczka), biurka z monitorem, kserokopiarka, wózek sprzątaczki, dystrybutor wody, automat, szafy na akta, krzesła, rośliny, kosze, tabliczki „mokra podłoga”, rury, suszarki, zegary, plakaty; drobiazgi: rolki, kartki, kubki, klawiatury.
+- **Żywe:** ławice ryb i żaby (zamiast krabów); cień wielkiej ryby usunięty. Ze starych detali zostały beczki, rury, okruchy i grzyb.
+- Skrzynia „z wraku” to teraz biurowy sejf; turkus wody trochę jaśniejszy, żeby kafelki były czytelne.
+
+**Decyzje.** Rozgrywka bez zmian (tlen, bańki, prądy, meduzy, ośmiornice). Nazwy w kodzie (`Underwater*`, `?flooded=1`) zostają.
+
+**Testy i weryfikacja:** dekorowanie nowym arkuszem w `tests/dungeon/FloorDressing.test.ts`, zaktualizowane testy wystroju i atlasów; `npm run build` zielony, smoke bez błędów, scena w Chromium bez błędów konsoli. Nie sprawdzono na prawdziwym telefonie.
+
+**Czeka na ocenę** `#ocena`: czy to się czyta jako toalety, gęstość rzeczy, jasność wody.
+
+## Krok 235 (laboratorium, gałąź `lab`): sale końcowe podziemnych biomów i bicie stworków `#wystroj-biomow` `#zatopiona-cysterna` `#komnaty-pulapek` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** `#decyzja`
+- „motyw »faraoński« jest wspaniały tylko też brakuje tego połączenia fabularnego, więc może miejsce docelowe gdzie znajdujemy powrót na »górę« powinno być gabinetem złola(złego bohatera) jak w Indianie Jonesie. Duże dębowe biurko, po bokach piedestały z artefaktami przeszłości, jakaś sztuczna zbroja… i musimy mieć możliwość atakowania tych skorpionów i innych mniejszych stworzeń”
+- „możemy z tego pomieszczenia zrobić końcowe na każdy biom tego typu. zróbmy z tego dużego pomieszczenia toaletę z lustrami i kabinami jak jest tylko oddzielimy to stanowisko komputerowe i zrobimy z niego małe biuro za cienkim regipsem, będzie to biuro klozetowej.”
+
+**Co powstało.**
+- **Sale końcowe** (`systems/FinalRoom.ts`, czysto i bez losowości; `config/finalRoomConfig.ts`): arena z wyjściem dostaje stały układ, losowy wystrój jej nie rusza.
+  - Zalane toalety: kabiny pod murami (też bokiem pod bocznymi), umywalki z lustrami, pisuary i **biuro klozetowej** za cienkim regipsem z lamperią i drzwiami — biurko z monitorem, lampa, fotel, regał z papierem, stolik z czajnikiem i radiem, robótka; obok drzwi stolik „2 zł”. Biuro stoi zawsze (sprawdzone na 1500 seedach): najpierw w narożniku, a gdy się nie da — gdzie indziej pod murem.
+  - Komnaty Pułapek: **gabinet złola** przy drabinie — dębowe biurko z lampą i fotelem, czerwony chodnik, koksowniki, piedestały z artefaktami (bożek, czaszka, maska, waza, tablica), zbroja, regały, portret i mapa świata. W tej sali nie ma pułapek ani przeszkód.
+- **Bicie stworków** (`combat/TrialCombat.ts`): w obu podziemnych biomach działa zwykły atak i umiejętność bohatera. Skorpiony (30 HP), strażnicy grobowców (80 HP) i meduzy (24 HP) giną od ciosów, strzał i promienia; ryby, żaby, skarabeusze i węże — od jednego trafienia. Na telefonie jest przycisk umiejętności (i ataku, gdy auto wyłączone).
+
+**Decyzje.**
+- Stworki nie dają złota, łupów ani ładunku ultimate; ultimate w biomach pod spodem jest wyłączone.
+- Ośmiornic nie da się zabić (są zagrożeniem do omijania).
+- Regips ma kolizję — to jedyne nowe rzeczy, przez które nie da się przejść; strzały i ciosy przez niego przechodzą.
+
+**Testy i weryfikacja:** `tests/systems/finalRoom.test.ts` (układ, biuro nie zagradza drogi, sala z drabiną bez pułapek), trafienia w `tests/systems/vaultCreatures.test.ts`; w przeglądarce ciosy barbarzyńcy, łucznika i Czarodziejki zabijają stworki, przyciski dotykowe widoczne, zrzuty sal dla kilku seedów.
+
+**Czeka na ocenę** `#ocena`: układ obu sal, czytelność regipsu pod wodą, HP stworków. Backlog: bot może na chwilę wejść w regips (ratuje go teleport), ośmiornice jako cel do bicia, łup z gabinetu.
+
 ## Krok 235: poprawki telefonu z laboratorium w grze testerów `#sterowanie` `#wydajnosc` `#decyzja`
 
 **Skąd (24.12.2026):** właściciel: „jak ta mobilna poprawka? do testowania pod standardowym linkiem?” i „nie no musisz wdrożyć tą poprawkę”.
@@ -7237,3 +7724,22 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Przelot:** Mikołaj z dwoma reniferami (pierwszy z czerwonym nosem) w prawo, przerwa, gwiazda betlejemska z ogonem w lewo, przerwa, w kółko. Przed napisem TOP, pod panelami. Grafika z siatek znaków w `config/holidayConfig.ts`, tor i kalendarz w `systems/holidayFlyby.ts`. Widać go od 1 grudnia do 6 stycznia.
 
 **Testy i weryfikacja:** nowy `tests/systems/holidayFlyby.test.ts`, poprawiony `mainMenu.test.ts`; `npm run build` zielony; Chromium: PC i emulacja Pixel 7 (zębatka z klawiatury, myszy i dotyku, puste wiersze nie reagują), film z 23 s przelotu. Na prawdziwym telefonie i padzie nie sprawdzone.
+
+Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki wzięły go równolegle; następny wolny to 237.
+
+## Krok 236 (laboratorium, gałąź `lab`): poziomy przedmiotów +1…+5 i pięć miejsc `#przedmioty` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** właściciel: „dodajmy poziomy jak w mu online +1 +2 i co trzeci poziom przedmiot będzie ewoluował w mocniejszą wersję siebie”. Po dokumencie projektowym `#decyzja` na karcie: „Tak, z 5 miejscami” — etap 1, tylko laboratorium.
+
+**Co powstało.**
+- Kopia przedmiotu to jego **poziom**: +1 i +2 wzmacniają liczbę, **+3 to dzisiejsza przemiana**, +4 i +5 dają mniejsze przyrosty. Wyżej się nie da (+6 i kuźnia w kapliczce to etap 2, +9 z Aktem II).
+- **5 miejsc** na różne przedmioty; relikwie bossów osobno, bez miejsca i poziomów. Przy pełnych miejscach karty, kapliczka, próby, skrzynie i łupy dają tylko ulepszenia posiadanych. Przedmiot, którego nikt w drużynie nie może wziąć, zamienia się na ziemi w ulepszenie albo (gdy wszystko jest na +5) w złoto. Co-op: przedmiot spoza twoich miejsc leży dla partnera.
+- Napisy: karty „+N → +N+1” z pięcioma kropkami (trzecia złota) i licznikiem miejsc, „+N” na ikonach w HUD i na ekranie końca, puste ramki wolnych miejsc w HUD, „Moje przedmioty” z „miejsca x/5”.
+
+**Liczby na poziomach +1…+5** (`config/lootConfig.ts`, `config/itemEvolutionConfig.ts`): Ostrze +3/6/9/11/13 obrażeń; Serce +20/40/60/75/90 (i +20 od przemiany); Buty +10/20/30/34/38%; Rękawice +12/24/36%, potem szybszy Rozpęd; Klepsydra −20/40/50%, potem dłuższa nietykalność po dashu (+40/80 ms); Szuriken przebicie 1–5; Elektryczna strzała: Iskrownik 0,8/0,7/0,65 s; Ognista pięść 3/5/6/7/7, wybuch 12/15/18; Kołczan do 3 ładunków, potem +10/20% obrażeń strzału z ładunku; Kieł 2/3/4, tarcza 15/18/21%; Burzowy pęd 10/16/22/26/30; Lodowy odłamek 40/50/60/65/70%. Statystyki na +1…+3 bez zmian; zmienia się to, że przedmioty kończą się na +5 (Buty i Ostrze nie mają już nieskończonych kopii).
+
+**Kod:** `systems/ItemLevels.ts` (miejsca, poziomy, zamiana łupu, układ slotów), tablice w configach (`modifiers` przedmiotów to sumy na +1, +2, …), `ItemEvolution`/`ItemUsefulness`/`PlayerLoadout`/`WeaponEffects`, `LootManager.substitute`, `ItemSlotView`, `RewardScene`, `ChoiceVaultSite`, `AmbushManager`, `PracticeLoadout`. Zapisy działają (poziom = liczba kopii); tablice wyników bez zmian.
+
+**Testy i weryfikacja:** nowy `tests/systems/itemLevels.test.ts`, `npm run build` zielony (3713 testów); budżet przedmiotów na run bez zmian (17,1); zrzuty z Chromium: HUD, „Moje przedmioty”, karty za bossa; `npm run smoke` solo, `--coop` i `--bot` (wynik w opisie PR).
+
+**Czeka na ocenę** `#ocena`: czy 5 miejsc to nie za mało, czy przemiany dochodzą w odpowiednim tempie, czy przyrosty +4/+5 czuć.

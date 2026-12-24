@@ -303,6 +303,8 @@ export interface EvolvedEffects {
   readonly attackRamp: AttackRampEffect | null;
   /** Pętla czasu: ładunki dasha (1 = zwykły dash). */
   readonly dashCharges: number;
+  /** Pętla czasu +4/+5 (krok 236): nietykalność jeszcze przez tyle ms po dashu. */
+  readonly dashGuardAfterMs: number;
   /** Rykoszet: ile razy pocisk odbija się od ścian (0 = rozbija się). */
   readonly ricochet: number;
   readonly ricochetExtraLifetimeMs: number;

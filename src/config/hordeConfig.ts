@@ -11,6 +11,11 @@ export const HORDE_CONFIG: HordeConfig = {
   roomChanceByFloor: [0.5, 0.8, 1],
   /** Liczba fal wg piętra (indeks = piętro − 1, dalej ostatnia). */
   wavesByFloor: [1, 2, 2, 2, 3, 3, 3],
+  /**
+   * Krok 212 (uwaga właściciela 21.12: „czasami respią się trzy fale, co jest przesadą w trybie single”): solo najwyżej
+   * 2 fale w pokoju (piętra 5–7 wcześniej 3). Co-op zostaje przy `wavesByFloor`.
+   */
+  soloMaxWaves: 2,
   /** Stworków w fali: baza + przyrost na piętro, z sufitem. */
   perWave: { base: 4, perFloor: 0.5, max: 8 },
   /** Co-op: dodatkowe stworki w każdej fali. */

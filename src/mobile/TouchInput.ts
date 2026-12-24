@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { Vector2 } from '@/core/types';
 import type { PlayerActions } from '@/entities/Player';
+import { DASH_TRAVEL_CONFIG } from '@/config/dashTravelConfig';
 import {
   TOUCH_AIM_ASSIST,
   TOUCH_AIM_POINT_DISTANCE,
@@ -61,7 +62,7 @@ export class TouchInput implements PlayerInput {
     // Zryw bez wychylonej gałki: od najbliższego wroga, nie w jego stronę.
     if (taps.dash && standing) {
       const away = escapeDirection(origin, context.targets(), TOUCH_ESCAPE.range, TOUCH_ESCAPE.probe, canSee);
-      this.escape = away ? { direction: away, until: now + TOUCH_ESCAPE.holdMs } : null;
+      this.escape = away ? { direction: away, until: now + DASH_TRAVEL_CONFIG.inputBufferMs } : null;
     }
     if (standing && this.escape && now < this.escape.until) move = this.escape.direction;
 

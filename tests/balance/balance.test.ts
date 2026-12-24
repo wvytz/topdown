@@ -93,14 +93,13 @@ describe('balans: przedmioty z efektem', () => {
     // Bez odstępu między leczeniami kieł dawał 2 HP co cios (co 0,32 s) = 6,25 HP/s, czyli ok. 60% DPS Rushera.
     const fang = ITEM_EFFECTS.vampireFang;
     const interval = Math.max(fang.cooldownMs, PLAYER_COMBAT.attackCooldownMs);
-    const healPerSecond = (fang.heal * 1000) / interval;
+    const healPerSecond = (fang.heal[0]! * 1000) / interval;
     for (const floor of FLOORS) expect(healPerSecond).toBeLessThanOrEqual(rusherDps(floor) * 0.35);
   });
 
   it('Elektryczna strzała (1–2 kopie) nie trzyma zwykłego wroga w ogłuszeniu dłużej niż połowę czasu', () => {
-    const { stunMs, stunMsPerStack } = ITEM_EFFECTS.electricArrow;
     for (const stacks of [1, 2]) {
-      const stun = (stunMs + (stacks - 1) * stunMsPerStack) * ENEMY_STATUS_RESISTANCE.stunMultiplier;
+      const stun = ITEM_EFFECTS.electricArrow.stunMs[stacks - 1]! * ENEMY_STATUS_RESISTANCE.stunMultiplier;
       const uptime = stun / (stun + ENEMY_STATUS_RESISTANCE.stunImmunityMs);
       expect(uptime, `${stacks} kopie: ${(uptime * 100).toFixed(0)}%`).toBeLessThanOrEqual(0.5);
     }
@@ -108,7 +107,7 @@ describe('balans: przedmioty z efektem', () => {
 
   it('podpalenie (1 kopia) dodaje mniej niż połowę obrażeń ciągłych ciosów', () => {
     const fire = ITEM_EFFECTS.fireFist;
-    const burnDps = (fire.tickDamage * 1000) / fire.tickMs;
+    const burnDps = (fire.tickDamage[0]! * 1000) / fire.tickMs;
     const meleeDps = (PLAYER_COMBAT.meleeDamage * 1000) / PLAYER_COMBAT.attackCooldownMs;
     expect(burnDps).toBeLessThan(meleeDps / 2);
   });

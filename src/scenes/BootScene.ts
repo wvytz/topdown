@@ -1,16 +1,20 @@
 import Phaser from 'phaser';
 import { loadArenaArt } from '@/effects/ArenaConditionArt';
 import { loadSpiderVaultArt, registerSpiderVaultAnimations } from '@/effects/SpiderVaultView';
+import { loadBiomePropAtlases } from '@/effects/BiomePropsView';
 import { diag } from '@/diagnostics/DiagnosticsHub';
 import type { FloorSceneData } from '@/core/types';
 import type { SplashSceneData } from '@/scenes/SplashScene';
 import { SceneKey, TextureKey } from '@/core/types';
 import { BIOMES } from '@/config/biomeConfig';
+import { SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET } from '@/config/tilesetConfig';
 import { TILE_SIZE } from '@/config/gameConfig';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import { registerTorchAnimation } from '@/world/Torches';
 import { PROJECTILE_RADIUS } from '@/config/combatConfig';
 import { newRun } from '@/systems/RunState';
+import { dashTestWanted } from '@/scenes/DashTestScene';
+import type { DashTestSceneData } from '@/scenes/DashTestScene';
 import { parseStartOverrides } from '@/systems/startOverrides';
 import { withPracticeLoadout } from '@/scenes/practiceStart';
 import { DEFAULT_HERO, SELECTABLE_HEROES, parseHeroId } from '@/config/heroConfig';
@@ -42,8 +46,10 @@ export class BootScene extends Phaser.Scene {
     loadArenaArt(this);
     // Skarbiec pająków w ukrytej komnacie Grzybni (krok U4f, tools/spider_vault_sprites.py).
     loadSpiderVaultArt(this);
+    // Wystrój Zatopionej cysterny i Komnat Pułapek (krok 232, tools/biome_props.py).
+    loadBiomePropAtlases(this);
     // Arkusze kafli wszystkich biomów (krok 23a) — piętro wybiera swój w GameScene.
-    for (const { tileset } of Object.values(BIOMES)) {
+    for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET]) {
       this.load.image(tileset.imageKey, tileset.imageUrl);
       this.load.json(tileset.jsonKey, tileset.jsonUrl);
       this.load.spritesheet(tileset.sheetKey, tileset.imageUrl, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
@@ -54,7 +60,7 @@ export class BootScene extends Phaser.Scene {
     registerSpriteAnimations(this);
     registerLootAnimations(this);
     registerSpiderVaultAnimations(this);
-    for (const { tileset } of Object.values(BIOMES)) {
+    for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET]) {
       registerTorchAnimation(this, tileset, this.cache.json.get(tileset.jsonKey) as TilesetMeta);
     }
     this.generatePlaceholderTextures();
@@ -108,6 +114,12 @@ export function heroParam() {
  * (krok 91). Zwykle menu otwiera sam ekran startowy; tu trafiamy, gdy ekran startowy już się skończył.
  */
 export function startFirstFloor(scene: Phaser.Scene, data: FloorSceneData): void {
+  // Test dasha (krok 210): `?dashtest=1` — puste pole zamiast piętra, bohater z `?hero=` (domyślnie barbarzyńca).
+  if (dashTestWanted(window.location.search)) {
+    const dashData: DashTestSceneData = { hero: heroParam() ?? DEFAULT_HERO };
+    scene.scene.start(SceneKey.DashTest, dashData);
+    return;
+  }
   if (heroParam() !== null) {
     scene.scene.start(SceneKey.Game, data);
     return;
