@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { SpeakerButton } from '@/effects/SpeakerButton';
+import { HolidayFlyby } from '@/effects/HolidayFlyby';
+import { HOLIDAY_SEASON } from '@/config/holidayConfig';
+import { isInSeason } from '@/systems/holidayFlyby';
 import { SceneKey } from '@/core/types';
 import type { FloorSceneData } from '@/core/types';
 import { GAME_HEIGHT, GAME_WIDTH } from '@/config/gameConfig';
@@ -38,7 +41,7 @@ const GLOW_TEXTURE = 'splash-glow';
 const VIGNETTE_TEXTURE = 'splash-vignette';
 const SCANLINE_TEXTURE = 'splash-scanlines';
 /** Głębokości warstw: świat (tło, popiół, odłamki) pod napisem i nakładkami. */
-const DEPTH = { debris: 1, title: 10, vignette: 11, scanlines: 12, flash: 13, blackout: 14, speaker: 20 } as const;
+const DEPTH = { debris: 1, title: 10, flyby: 10.5, vignette: 11, scanlines: 12, flash: 13, blackout: 14, speaker: 20 } as const;
 
 /** Płatek popiołu: opada i kołysze się na boki. */
 interface Ash {
@@ -78,6 +81,9 @@ export class SplashScene extends Phaser.Scene {
   /** Menu główne (krok 91) leży na ekranie: zamiast wygaszenia trzymamy ostatnią klatkę jako tło. */
   private holding = false;
   private resumeMenu: MenuSceneData | null = null;
+  /** Świąteczny przelot w tle menu (krok 236) i chwila, od której liczy czas. */
+  private flyby: HolidayFlyby | null = null;
+  private flybyFrom = 0;
 
   private words: Phaser.GameObjects.Container[] = [];
   private corona!: Phaser.GameObjects.Graphics;
@@ -105,6 +111,7 @@ export class SplashScene extends Phaser.Scene {
     this.nextDribbleAt = 0;
     this.finished = false;
     this.holding = false;
+    this.flyby = null;
     this.ash = [];
     this.debris = [];
     this.resumeMenu = data?.menu ?? null;
@@ -164,6 +171,7 @@ export class SplashScene extends Phaser.Scene {
     }
     const frame = splashFrame(this.elapsed, this.holding ? null : this.fadeFrom);
     this.drawFrame(frame);
+    this.flyby?.update(this.elapsed - this.flybyFrom);
     this.handleImpacts();
     this.updateAsh(dt);
     this.updateDebris(dt);
@@ -190,6 +198,11 @@ export class SplashScene extends Phaser.Scene {
       this.nextDribbleAt = end + L.debris.dribbleMs;
     }
     this.drawFrame(splashFrame(this.elapsed, null));
+    const now = new Date();
+    if (isInSeason({ month: now.getMonth() + 1, day: now.getDate() }, HOLIDAY_SEASON)) {
+      this.flyby = new HolidayFlyby(this, DEPTH.flyby);
+      this.flybyFrom = this.elapsed;
+    }
     this.scene.launch(SceneKey.Menu, data);
   }
 

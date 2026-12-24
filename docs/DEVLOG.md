@@ -7225,3 +7225,15 @@ Powód (Wicio, 20.12.2026): stare wyniki pochodzą sprzed zmian balansu i testó
 **Dopasowania przy przenoszeniu:** pauza i suwak AUTO mają tę samą szerokość co w `lab` (116), bo przy węższej napis „AUTO” dotykał krawędzi, a gałka wystawała; `TRIAL_SCENES` jest puste (sceny prób są tylko w `lab`); czas trzymania kierunku ucieczki to `TOUCH_ESCAPE.holdMs` (w `lab` z `dashTravelConfig`); poza kadrem nierysowany jest pokój zgniatacza; `public/lab.html` i `LightTrialView` nie istnieją na `main`. Wpisy kroków powyżej powstały w laboratorium.
 
 **Weryfikacja:** `npm run build` (3326 testów), `npm run smoke` solo i `--coop` bez błędów, zrzuty dotyku w emulacji (Pixel 7 i 667×375), suwak AUTO przełącza się i zapisuje. Na prawdziwym telefonie nie sprawdzone.
+
+## Krok 236: czysty ekran główny i świąteczny przelot `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem menu: „oczyśćmy trochę ten przeładowany ekran główny. zostawmy tylko Kontynuuj, Nowa Wspinaczka oraza co-op. tekst stereowanie zastąpmy zębatką i dajmy obok przycisku mute”, a potem: „dodać małą animację z mikołajem oraz gwiazdom betlejemską przelatującymi raz po raz na tle naszego domyślnego widoku”.
+
+**Menu:** trzy pozycje w niższych panelach z większym odstępem. „Sterowanie” to zębatka po lewej od głośnika — ta sama pozycja kursora co dawniej (↑ ↓ / pad), mysz i dotyk jak zwykle; opis pokazuje prawy panel. Podpis głośnika zszedł pod przycisk.
+
+**Schowane, nie usunięte** (kod zostaje, przywraca je wpis w `MENU_ORDER`): „Graj z botem” (dalej `?bot=1`), „Areny bossów” (zakładka na wyborze bohatera zostaje, więc i tablica aren na środku), „Wybór piętra”, „Wczytaj grę”. Skoro nie ma wczytywania, z pauzy zniknęło też „Zapisz grę” i klawisze 1–3 (`SAVE_CONFIG.manualSlots`), żeby nikt nie zapisał czegoś, czego nie odzyska; „Kontynuuj” (autozapis) działa bez zmian. Zapisane wcześniej sloty zostają w przeglądarce.
+
+**Przelot:** Mikołaj z dwoma reniferami (pierwszy z czerwonym nosem) w prawo, przerwa, gwiazda betlejemska z ogonem w lewo, przerwa, w kółko. Przed napisem TOP, pod panelami. Grafika z siatek znaków w `config/holidayConfig.ts`, tor i kalendarz w `systems/holidayFlyby.ts`. Widać go od 1 grudnia do 6 stycznia.
+
+**Testy i weryfikacja:** nowy `tests/systems/holidayFlyby.test.ts`, poprawiony `mainMenu.test.ts`; `npm run build` zielony; Chromium: PC i emulacja Pixel 7 (zębatka z klawiatury, myszy i dotyku, puste wiersze nie reagują), film z 23 s przelotu. Na prawdziwym telefonie i padzie nie sprawdzone.
