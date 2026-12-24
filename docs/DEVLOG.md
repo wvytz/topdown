@@ -7753,3 +7753,15 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Testy i weryfikacja:** nowy `tests/systems/itemLevels.test.ts`, `npm run build` zielony (3713 testów); budżet przedmiotów na run bez zmian (17,1); zrzuty z Chromium: HUD, „Moje przedmioty”, karty za bossa; `npm run smoke` solo, `--coop` i `--bot` (wynik w opisie PR).
 
 **Czeka na ocenę** `#ocena`: czy 5 miejsc to nie za mało, czy przemiany dochodzą w odpowiednim tempie, czy przyrosty +4/+5 czuć.
+
+## Krok 237: całe laboratorium w grze testerów `#decyzja`
+
+**Skąd:** właściciel 24.12: „Wdrażaj i scalaj”.
+
+**Co weszło:** gałąź `lab` (kroki 195–236) scalona do `main`, plus gotowa poprawka z PR #138 (krok 200, ponawianie arkuszy kafli). Testerzy dostają m.in. zabójcze próby w zwykłej wspinaczce (od piętra 2), Zatopione toalety i Komnaty Pułapek, poziomy przedmiotów +1…+5 i 5 miejsc, nowe ikony i ekran nagrody, czcionkę z lat 80, oprawę bossów, wir miotły i poprawki dasha.
+
+**Decyzje przy scalaniu:**
+- `public/lab.html` nie trafia do gry testerów (`tools/deploy-pages.mjs` usuwa go poza `--subdir lab`).
+- `?spin=0` robi teraz run testowy — bez tego dałoby się wyłączyć atak bossa z wynikiem na tablicy.
+- PR #10 (stary wpis DEVLOG z października) zostawiony bez zmian.
+

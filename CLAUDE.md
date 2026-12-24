@@ -44,6 +44,11 @@ Rozmawiamy i dokumentujemy **po polsku**, komentarze w kodzie też są po polsku
 - Praca: gałąź robocza → PR do `lab`. Wdrożenie: `npm run deploy:pages -- --subdir lab` **bez** `.env.production` (wyniki z laboratorium nie trafiają na wspólne tablice, zapisy mają przedrostek `lab:`).
 - Do `main` tylko na wyraźne „tak” właściciela, paczkami (tak jak `upgrade-fable`). Pierwszy wpis: ołtarz zgniatacza (krok 193).
 
+## Laboratorium — gałąź `lab`
+
+- Podgląd eksperymentów pod `/topdown/lab/` (strona `lab.html`, tylko tam). Do `main` idzie na „tak” właściciela.
+- **24.12 (krok 237):** całe `lab` (kroki 195–236) scalone do `main` i wdrożone na prośbę właściciela („wdrażaj i scalaj”). Wpisy „(laboratorium)” poniżej i w DEVLOG dla tych kroków są już w grze testerów. Nowy eksperyment: najpierw scal `main` do `lab`.
+
 ## Decyzje projektowe właściciela
 
 - **Wynik runu = złoto w chwili śmierci.**

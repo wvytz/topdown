@@ -61,6 +61,8 @@ export function parseStartOverrides(search: string): StartOverrides {
   const trapvault = params.get('trapvault') === '1';
   // Krok 188: `?wagi=0|1` przełącza system wag (krok U11a) — taki run zmienia zasady walki, więc jest testowy.
   const weightsOverride = params.has('wagi');
+  // Krok 237: `?spin=0` (krok 213) wyłącza atak sprzątaczek — od wejścia do gry testerów też robi run testowy.
+  const spinOff = params.get('spin') === '0';
   return {
     ...(atBoss ? { atBoss } : {}),
     ...(atVault ? { atVault } : {}),
@@ -72,6 +74,6 @@ export function parseStartOverrides(search: string): StartOverrides {
     ...(trial ? { trial } : {}),
     ...(flooded ? { flooded } : {}),
     ...(trapvault ? { trapvault } : {}),
-    practice: flooded || trapvault || atBoss || atVault || weightsOverride || ambush !== undefined || roomEvent !== undefined || cursedChest || trial !== undefined || runSeed !== undefined || (startFloor !== undefined && startFloor > 1),
+    practice: flooded || trapvault || atBoss || atVault || weightsOverride || spinOff || ambush !== undefined || roomEvent !== undefined || cursedChest || trial !== undefined || runSeed !== undefined || (startFloor !== undefined && startFloor > 1),
   };
 }
