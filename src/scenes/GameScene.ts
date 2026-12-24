@@ -93,6 +93,7 @@ import {
   ITEM_DEFINITIONS,
   ITEM_EFFECTS,
   ITEM_POOL,
+  ITEM_OVERFLOW_GOLD,
   LOOT_SCALING,
   SHRINE_CONFIG,
   STAT_LIMITS,
@@ -169,7 +170,9 @@ import { relicForFloor, withRelicCard } from '@/systems/Relics';
 import { RELIC_CONFIG } from '@/config/relicConfig';
 import type { PlayerActions } from '@/entities/Player';
 import { rollLoot } from '@/systems/Loot';
-import { countItems, isItemEvolved, rollRewardChoices } from '@/systems/ItemEvolution';
+import { scaleForFloor } from '@/systems/CombatMath';
+import { countItems, describeRewardCard, isItemEvolved, rollRewardChoices } from '@/systems/ItemEvolution';
+import { canTakeItem, replacementDrop, takeableByAny, usedSlots } from '@/systems/ItemLevels';
 import { itemIconTier } from '@/systems/ItemIconTier';
 import { practiceRestart, withBotPracticeItems } from '@/scenes/practiceStart';
 import { usefulItemPool } from '@/systems/ItemUsefulness';
@@ -1483,6 +1486,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       enemies: this.enemies,
       effects: this.effects,
       rng: createRng(deriveSeed(this.dungeon.seed, AMBUSH_SEED_SALT)),
+      itemPool: this.dropPool(),
       spawnLoot: (at, drops) => this.loot.spawn(at, drops),
       onGhost: (ghost) => this.ambushGhosts.add(ghost),
       toast: (text) => this.showToast(text),
@@ -1641,8 +1645,23 @@ export class GameScene extends Phaser.Scene implements HudSource {
       walls: this.dungeonView.collisionLayer,
       party: this.party,
       // Mikstury zostają na ziemi, dopóki gracz ma pełne HP — można po nie wrócić.
+      // Krok 236: przedmiot bierze tylko ten, kto ma na niego miejsce albo poziom (w co-opie drugi zostawia go partnerowi).
       canCollect: (drop, collector) =>
-        (drop.kind !== PickupKind.Health || !collector.health.isFull) && (this.ambush?.canCollect(drop) ?? true),
+        (drop.kind !== PickupKind.Health || !collector.health.isFull) &&
+        (drop.kind !== PickupKind.Item || canTakeItem(this.itemsOf(collector), drop.itemId, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution)) &&
+        (this.ambush?.canCollect(drop) ?? true),
+      // Zamknięta przynęta zasadzki czeka na koniec walki, więc jej nie zamieniamy.
+      substitute: (drop) =>
+        this.ambush?.canCollect(drop) === false
+          ? drop
+          : replacementDrop(drop, {
+              pool: ITEM_POOL,
+              heroes: this.party.members.map((hero) => this.itemsOf(hero)),
+              definitions: ITEM_DEFINITIONS,
+              rules: ITEM_EFFECTS.evolution,
+              rng: this.lootRng,
+              gold: scaleForFloor(ITEM_OVERFLOW_GOLD, this.floorNumber, LOOT_SCALING.goldPerFloor),
+            }),
       // Co-op (etap C4): złoto do wspólnej sakiewki runu, mikstura i przedmiot dla tego, kto podniósł.
       onCollect: (drop, position, collector) => this.collect(drop, position, collector),
     });
@@ -1702,7 +1721,12 @@ export class GameScene extends Phaser.Scene implements HudSource {
   }
 
   private dropLoot(position: Vector2, table: LootTable): void {
-    this.loot.spawn(position, rollLoot(table, this.floorNumber, LOOT_SCALING, ITEM_POOL, this.lootRng));
+    this.loot.spawn(position, rollLoot(table, this.floorNumber, LOOT_SCALING, this.dropPool(), this.lootRng));
+  }
+
+  /** Krok 236: z wrogów i urn wypada tylko to, co ktoś z drużyny może wziąć. */
+  private dropPool(): ItemDefinition[] {
+    return takeableByAny(ITEM_POOL, this.party.members.map((hero) => this.itemsOf(hero)), ITEM_DEFINITIONS, ITEM_EFFECTS.evolution);
   }
 
   private collect(drop: LootDrop, position: Vector2, collector: Player = this.player): void {
@@ -1899,7 +1923,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     return heroes.map(({ hero, items }) => {
       const tag = this.playerTag(hero);
       const name = HERO_DEFINITIONS[this.heroIdOf(hero)].name;
-      return { title: tag ? `${tag} — ${name}` : name, rows: summarizeBuild(items, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution) };
+      const slots = `miejsca ${usedSlots(items, ITEM_DEFINITIONS)}/${ITEM_EFFECTS.evolution.slots}`;
+      return { title: tag ? `${tag} — ${name} · ${slots}` : `${name} · ${slots}`, rows: summarizeBuild(items, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution) };
     });
   }
 
@@ -2097,18 +2122,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (!this.itemNotice) return null;
     const remainingMs = ITEM_NOTICE_MS - (this.time.now - this.itemNotice.at);
     const item = ITEM_DEFINITIONS[this.itemNotice.itemId];
-    // Krok 150: przy przemianie napis mówi, w co zmienił się przedmiot.
-    const copies = this.itemNotice.copies;
-    const evolution = ITEM_EFFECTS.evolution;
-    const evo = evolution.items[item.id];
-    const evolvedNow = copies === evolution.copies;
-    const text = !evo
-      ? { name: copies > 1 ? `${item.name} ×${copies}` : item.name, effect: item.effect }
-      : evolvedNow
-      ? { name: `PRZEMIANA: ${evo.name}`, effect: evo.effect }
-      : copies > evolution.copies
-        ? { name: `${evo.name} ×${copies}`, effect: evo.after ?? item.effect }
-        : { name: copies > 1 ? `${item.name} ${copies}/${evolution.copies}` : item.name, effect: item.effect };
+    // Krok 150/234: napis jak karta nagrody — nazwa z poziomem, przy przemianie w co się zmienił.
+    const card = describeRewardCard(item, this.itemNotice.copies - 1, ITEM_EFFECTS.evolution);
+    const title = card.kind === 'evolution' ? `PRZEMIANA: ${card.title}` : card.kind === 'relic' ? card.title : `${card.title} +${this.itemNotice.copies}`;
+    const text = { name: title, effect: card.effect };
     const name = this.itemNotice.tag ? `${this.itemNotice.tag}: ${text.name}` : text.name;
     return remainingMs > 0 ? { name, effect: text.effect, remainingMs } : null;
   }
@@ -2539,6 +2556,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       pool: [...seen.values()],
       rng: createRng(deriveSeed(this.dungeon.seed, CHOICE_VAULT_SEED_SALT)),
       grantItem: (hero, itemId) => this.grantItem(itemId, hero),
+      canTake: (hero, itemId) => canTakeItem(this.itemsOf(hero), itemId, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution),
       isBot: (hero) => this.botPartner && hero === this.partner,
     });
   }

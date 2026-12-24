@@ -1,7 +1,7 @@
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { UiText, uiTextFromStyle } from '@/ui/UiText';
 import Phaser from 'phaser';
-import type { ItemId } from '@/core/lootTypes';
+import { ItemKind, type ItemId } from '@/core/lootTypes';
 import { SceneKey } from '@/core/types';
 import { INPUT_HINTS } from '@/config/inputHintConfig';
 import { lastDevice } from '@/input/lastDevice';
@@ -26,6 +26,8 @@ const PIP_PATTERN = ['...#...', '..###..', '.#####.', '#######', '.#####.', '..#
 
 /** Kropki postępu do przemiany jako romby z pełnych pikseli: wypełnione = kopie po wzięciu tej karty. */
 function drawPips(g: Phaser.GameObjects.Graphics, x: number, y: number, pips: { readonly filled: number; readonly total: number }, evolution: boolean): void {
+  // Krok 236: kropki to poziomy +1…+5; ta od przemiany (+3) ma złoty obrys także, gdy jest pusta.
+  const evolveAt = ITEM_EFFECTS.evolution.copies - 1;
   const unit = 2;
   const size = PIP_PATTERN.length * unit;
   const gap = size + 8;
@@ -34,7 +36,8 @@ function drawPips(g: Phaser.GameObjects.Graphics, x: number, y: number, pips: { 
   const cells = PIP_PATTERN.flatMap((row, py) => [...row].flatMap((c, px) => (c === '#' ? [{ px, py }] : [])));
   for (let i = 0; i < pips.total; i++) {
     const on = i < pips.filled;
-    const color = on ? (evolution ? 0xc8aa50 : 0x86b890) : 0x30303c;
+    const gold = evolution || (i >= evolveAt && on);
+    const color = on ? (gold ? 0xc8aa50 : 0x86b890) : i === evolveAt ? 0x5a4a20 : 0x30303c;
     const ox = left + i * gap;
     g.fillStyle(UI_PALETTE.ink, 1);
     for (const { px, py } of cells) g.fillRect(ox + px * unit - 1, top + py * unit - 1, unit + 2, unit + 2);
@@ -135,7 +138,8 @@ export class RewardScene extends Phaser.Scene {
     this.buildHeading(width, data.headline ?? 'BOSS POKONANY', style);
     this.hintText = uiTextFromStyle(this, width / 2, LAYOUT.hintY, '…', { ...style, fontSize: '14px', color: '#8080a0' }).setOrigin(0.5);
     if (data.picker) uiTextFromStyle(this, width / 2, LAYOUT.pickerY, data.picker, { ...style, fontSize: '16px', color: '#8affa0' }).setOrigin(0.5);
-    this.buildLegend(width, cardCenterY + CARD_HEIGHT / 2 + LAYOUT.legendGap, style);
+    const used = Object.keys(data.owned).filter((id) => ITEM_DEFINITIONS[id as ItemId].kind !== ItemKind.Relic).length;
+    this.buildLegend(width, cardCenterY + CARD_HEIGHT / 2 + LAYOUT.legendGap, style, used);
 
     const total = data.choices.length * CARD_WIDTH + (data.choices.length - 1) * CARD_GAP;
     const left = (width - total) / 2 + CARD_WIDTH / 2;
@@ -188,9 +192,9 @@ export class RewardScene extends Phaser.Scene {
   }
 
   /** Legenda pod kartami: małe kwadraciki w barwach rzadkości z jednozdaniowym wyjaśnieniem. */
-  private buildLegend(width: number, y: number, style: Phaser.Types.GameObjects.Text.TextStyle): void {
+  private buildLegend(width: number, y: number, style: Phaser.Types.GameObjects.Text.TextStyle, usedSlots: number): void {
     const entries: { readonly color: number; readonly text: string }[] = [
-      { color: REWARD_THEMES.evolution.accent, text: `${ITEM_EFFECTS.evolution.copies} kopie = przemiana w nową mechanikę` },
+      { color: REWARD_THEMES.evolution.accent, text: `+${ITEM_EFFECTS.evolution.copies} = przemiana, maks. +${ITEM_EFFECTS.evolution.maxLevel} · miejsca ${usedSlots}/${ITEM_EFFECTS.evolution.slots}` },
       { color: REWARD_THEMES.development.accent, text: 'karta rozwoju = przedmiot, który już masz' },
       { color: REWARD_THEMES.relic.accent, text: 'relikwia = dar bossa' },
     ];

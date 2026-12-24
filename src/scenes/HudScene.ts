@@ -10,7 +10,7 @@ import { HUD_GAUGES } from '@/config/hudGaugeConfig';
 import { gaugeThemeFor } from '@/systems/hudGauges';
 import { drawBeamGauge, drawDashGauge } from '@/ui/ClassGauges';
 import { SceneKey } from '@/core/types';
-import { ALL_ITEMS } from '@/config/lootConfig';
+import { ALL_ITEMS, ITEM_EFFECTS } from '@/config/lootConfig';
 import { LOOT_ATLAS } from '@/config/spriteConfig';
 import { MINIMAP_CONFIG } from '@/config/minimapConfig';
 import type { MinimapExplorer } from '@/systems/Minimap';
@@ -187,7 +187,7 @@ export class HudScene extends Phaser.Scene {
     this.minimapMap = this.add.graphics();
     this.minimapTiles = new MinimapTiles(this);
     this.minimapMarks = this.add.graphics();
-    this.items = new ItemSlotView(this, { x: BAR_X, y: geo.itemY, size: L.itemSlot.size, gap: L.itemSlot.gap, iconScale: 1, capacity: ALL_ITEMS.length });
+    this.items = new ItemSlotView(this, { x: BAR_X, y: geo.itemY, size: L.itemSlot.size, gap: L.itemSlot.gap, iconScale: 1, capacity: ALL_ITEMS.length, slots: ITEM_EFFECTS.evolution.slots });
     this.modifierText = uiText(this, BAR_X, 0, '', { size: t, color: C.magic, wrap: L.noteWrap });
     this.itemNoticeText = uiText(this, BAR_X, 0, '', { size: t, color: C.gold, wrap: L.noteWrap }).setAlpha(0);
     this.layoutPanel();
@@ -211,7 +211,7 @@ export class HudScene extends Phaser.Scene {
     this.partnerPortrait = this.add.image(px - 22, py + 6, '__DEFAULT').setVisible(false);
     this.partnerLabel = uiText(this, px, py - 13, '', { color: '#6ec6ff' });
     this.partnerHpText = uiText(this, px + L.partner.width, py - 13, '', { color: C.text }).setOrigin(1, 0);
-    this.partnerItems = new ItemSlotView(this, { x: px, y: py + L.partner.hpHeight + 10, size: L.partner.itemSize, gap: L.partner.itemGap, iconScale: 0.5, capacity: ALL_ITEMS.length });
+    this.partnerItems = new ItemSlotView(this, { x: px, y: py + L.partner.hpHeight + 10, size: L.partner.itemSize, gap: L.partner.itemGap, iconScale: 0.5, capacity: ALL_ITEMS.length, slots: ITEM_EFFECTS.evolution.slots });
 
     // Ekran śmierci na samej górze: jego przyciemnienie przykrywa też resztę HUD (krok 35).
     this.deathScreen = new DeathScreen(this);
@@ -314,7 +314,8 @@ export class HudScene extends Phaser.Scene {
   private drawPartner(partner: HudPartnerData | null, time: number): void {
     for (const part of [this.partnerLabel, this.partnerHpText, this.partnerPortrait]) part.setVisible(partner !== null);
     if (!partner) {
-      this.partnerItems.update([], this.bars);
+      // Bez grafiki: puste ramki miejsc (krok 236) należą tylko do partnera, którego nie ma.
+      this.partnerItems.update([], null);
       return;
     }
     const W = L.partner;

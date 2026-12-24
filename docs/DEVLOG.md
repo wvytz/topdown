@@ -7714,3 +7714,22 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 **Przelot:** Mikołaj z dwoma reniferami (pierwszy z czerwonym nosem) w prawo, przerwa, gwiazda betlejemska z ogonem w lewo, przerwa, w kółko. Przed napisem TOP, pod panelami. Grafika z siatek znaków w `config/holidayConfig.ts`, tor i kalendarz w `systems/holidayFlyby.ts`. Widać go od 1 grudnia do 6 stycznia.
 
 **Testy i weryfikacja:** nowy `tests/systems/holidayFlyby.test.ts`, poprawiony `mainMenu.test.ts`; `npm run build` zielony; Chromium: PC i emulacja Pixel 7 (zębatka z klawiatury, myszy i dotyku, puste wiersze nie reagują), film z 23 s przelotu. Na prawdziwym telefonie i padzie nie sprawdzone.
+
+Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki wzięły go równolegle; następny wolny to 237.
+
+## Krok 236 (laboratorium, gałąź `lab`): poziomy przedmiotów +1…+5 i pięć miejsc `#przedmioty` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** właściciel: „dodajmy poziomy jak w mu online +1 +2 i co trzeci poziom przedmiot będzie ewoluował w mocniejszą wersję siebie”. Po dokumencie projektowym `#decyzja` na karcie: „Tak, z 5 miejscami” — etap 1, tylko laboratorium.
+
+**Co powstało.**
+- Kopia przedmiotu to jego **poziom**: +1 i +2 wzmacniają liczbę, **+3 to dzisiejsza przemiana**, +4 i +5 dają mniejsze przyrosty. Wyżej się nie da (+6 i kuźnia w kapliczce to etap 2, +9 z Aktem II).
+- **5 miejsc** na różne przedmioty; relikwie bossów osobno, bez miejsca i poziomów. Przy pełnych miejscach karty, kapliczka, próby, skrzynie i łupy dają tylko ulepszenia posiadanych. Przedmiot, którego nikt w drużynie nie może wziąć, zamienia się na ziemi w ulepszenie albo (gdy wszystko jest na +5) w złoto. Co-op: przedmiot spoza twoich miejsc leży dla partnera.
+- Napisy: karty „+N → +N+1” z pięcioma kropkami (trzecia złota) i licznikiem miejsc, „+N” na ikonach w HUD i na ekranie końca, puste ramki wolnych miejsc w HUD, „Moje przedmioty” z „miejsca x/5”.
+
+**Liczby na poziomach +1…+5** (`config/lootConfig.ts`, `config/itemEvolutionConfig.ts`): Ostrze +3/6/9/11/13 obrażeń; Serce +20/40/60/75/90 (i +20 od przemiany); Buty +10/20/30/34/38%; Rękawice +12/24/36%, potem szybszy Rozpęd; Klepsydra −20/40/50%, potem dłuższa nietykalność po dashu (+40/80 ms); Szuriken przebicie 1–5; Elektryczna strzała: Iskrownik 0,8/0,7/0,65 s; Ognista pięść 3/5/6/7/7, wybuch 12/15/18; Kołczan do 3 ładunków, potem +10/20% obrażeń strzału z ładunku; Kieł 2/3/4, tarcza 15/18/21%; Burzowy pęd 10/16/22/26/30; Lodowy odłamek 40/50/60/65/70%. Statystyki na +1…+3 bez zmian; zmienia się to, że przedmioty kończą się na +5 (Buty i Ostrze nie mają już nieskończonych kopii).
+
+**Kod:** `systems/ItemLevels.ts` (miejsca, poziomy, zamiana łupu, układ slotów), tablice w configach (`modifiers` przedmiotów to sumy na +1, +2, …), `ItemEvolution`/`ItemUsefulness`/`PlayerLoadout`/`WeaponEffects`, `LootManager.substitute`, `ItemSlotView`, `RewardScene`, `ChoiceVaultSite`, `AmbushManager`, `PracticeLoadout`. Zapisy działają (poziom = liczba kopii); tablice wyników bez zmian.
+
+**Testy i weryfikacja:** nowy `tests/systems/itemLevels.test.ts`, `npm run build` zielony (3713 testów); budżet przedmiotów na run bez zmian (17,1); zrzuty z Chromium: HUD, „Moje przedmioty”, karty za bossa; `npm run smoke` solo, `--coop` i `--bot` (wynik w opisie PR).
+
+**Czeka na ocenę** `#ocena`: czy 5 miejsc to nie za mało, czy przemiany dochodzą w odpowiednim tempie, czy przyrosty +4/+5 czuć.
