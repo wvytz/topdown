@@ -12,3 +12,6 @@ export const PERF_CONFIG = {
   /** Co ile ms odświeżać napis licznika. */
   refreshMs: 500,
 } as const;
+
+/** Krok 233: zapas (px świata) wokół komnaty próby, zanim przestaniemy ją rysować — wahadła i aury wystają poza pokój. */
+export const RENDER_CULL_MARGIN_PX = 128;

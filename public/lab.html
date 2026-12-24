@@ -52,6 +52,12 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Płynność na telefonie i w co-opie (krok 233)', 'Wygląd bez zmian, mniej pracy dla karty graficznej. Dopisek perf=1 pokazuje w rogu licznik: FPS, najdłuższe klatki i liczbę wrogów. Porównaj z grą testerów pod tym samym adresem bez „lab”.', [
+      ['telefon z licznikiem, piętro 4', './mobile.html?hero=archer&floor=4&seed=7&items=auto&perf=1'],
+      ['telefon z licznikiem, piętro 7', './mobile.html?hero=archer&floor=7&seed=7&items=auto&perf=1'],
+      ['co-op z licznikiem (dwa urządzenia)', './?hero=barbarian&coop=archer&floor=4&seed=7&items=auto&perf=1'],
+      ['co-op z botem i licznikiem', './?hero=barbarian&bot=1&floor=4&seed=7&items=auto&perf=1'],
+    ], '2026-12-24'],
     ['Wystrój Zatopionej cysterny i Komnat Pułapek (krok 232)', 'Nowe rzeczy we wnętrzach obu podziemnych biomów, bez wpływu na rozgrywkę. CYSTERNA: obalony posąg, łódź, wrak auta, pianino z bąblami, automat z napojami, latarnia, telewizory, nurek, muszle otwierające się obok Ciebie, ławice ryb, kraby, gumowe kaczki i cień wielkiej ryby nad głową. KOMNATY PUŁAPEK: szkielet olbrzymiego węża, kamienna dłoń z kulą, sarkofagi, posągi szakali na filarach, kosze z ogniem, dywany, malowidła, obóz poprzedniego śmiałka, sypiący się piasek, skarabeusze i węże.', [
       ['cysterna — od razu pod wodą', './?hero={hero}&floor=2&seed=7&flooded=1'],
       ['Komnaty Pułapek — od razu w krypcie', './?hero={hero}&floor=2&seed=7&trapvault=1'],
