@@ -7808,3 +7808,11 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Testy i weryfikacja:** nowy przypadek w `tests/systems/statusIcons.test.ts`; `npm run build`, `npm run smoke`; zrzuty z Chromium.
 
+## Krok 240 (laboratorium, gałąź `lab`): bez ikon przedmiotów nad postacią `#hud` `#przedmioty` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel: „dobra zrezygnujmy na razie z wyświetlania tych itemów”.
+
+**Zmiana:** `STATUS_ICON_VISUAL.hero.showItems: false`. Pasek HP, pulsujące efekty na bohaterze, ikony elit i ikony w „Moje przedmioty” zostają. Kod ikon przedmiotów (od +3, skala 1,5, alfa 0,4) zostaje — włącza go ta flaga.
+
+**Testy i weryfikacja:** `npm run build`, `npm run smoke`.
+

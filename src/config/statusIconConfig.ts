@@ -245,6 +245,8 @@ export const STATUS_ICON_VISUAL = {
     barHeight: 3,
     /** Ikon w rzędzie; więcej — następny rząd wyżej. */
     perRow: 5,
+    /** Krok 240 (decyzja właściciela): na razie bez ikon przedmiotów nad postacią; efekty i pasek HP zostają. */
+    showItems: false,
     /** Ikony z przedmiotów (krok 239): powiększone i przygaszone — widać, że są, ale nie wychodzą na pierwszy plan. */
     itemScale: 1.5,
     itemAlpha: 0.4,

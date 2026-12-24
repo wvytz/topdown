@@ -19,7 +19,7 @@ export interface HeroOverheadOwner extends Phaser.GameObjects.Sprite {
 
 /**
  * Nad bohaterem (krok 238): pasek zdrowia, nad nim pulsujące efekty, które właśnie na niego działają, a wyżej
- * powiększone, przygaszone ikony statusów z przedmiotów od +3 (krok 239).
+ * powiększone, przygaszone ikony statusów z przedmiotów od +3 (krok 239) — od kroku 240 wyłączone (`showItems`).
  * Pasek i ikony wyłącza się w pauzie → „Dźwięk i obraz” (dwa checkboxy).
  */
 export function attachHeroOverhead(owner: HeroOverheadOwner): void {
@@ -75,7 +75,7 @@ export function attachHeroOverhead(owner: HeroOverheadOwner): void {
         itemsSeen = owner.heldItems;
         itemIds = itemStatuses(itemsSeen, H.itemMinLevel);
       }
-      row(itemIds, false, H.itemAlpha, H.itemScale);
+      if (H.showItems) row(itemIds, false, H.itemAlpha, H.itemScale);
     }
     for (let i = used; i < pool.length; i += 1) pool[i]!.setVisible(false);
   };
