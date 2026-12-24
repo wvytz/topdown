@@ -5,8 +5,8 @@ const none = { hasAutosave: false, hasSlots: false, bestBossFloor: 0 };
 const all = { hasAutosave: true, hasSlots: true, bestBossFloor: 3 };
 
 describe('menu główne', () => {
-  it('ma trzy pozycje i sterowanie (zębatkę) na końcu (krok 236)', () => {
-    expect(MENU_ORDER).toEqual([MenuEntry.Continue, MenuEntry.NewTower, MenuEntry.Coop, MenuEntry.Controls]);
+  it('ma cztery pozycje i sterowanie (zębatkę) na końcu (kroki 236 i 238)', () => {
+    expect(MENU_ORDER).toEqual([MenuEntry.Continue, MenuEntry.NewTower, MenuEntry.Coop, MenuEntry.BossRush, MenuEntry.Controls]);
   });
 
   it('Kontynuuj i Wczytaj są aktywne tylko z zapisem, wybór piętra — po pierwszym bossie', () => {
@@ -28,7 +28,9 @@ describe('menu główne', () => {
     const coop = MENU_ORDER.indexOf(MenuEntry.Coop);
     const controls = MENU_ORDER.indexOf(MenuEntry.Controls);
     expect(moveCursor(enabled, tower, 1)).toBe(coop);
-    expect(moveCursor(enabled, coop, 1)).toBe(controls);
+    const arenas = MENU_ORDER.indexOf(MenuEntry.BossRush);
+    expect(moveCursor(enabled, coop, 1)).toBe(arenas);
+    expect(moveCursor(enabled, arenas, 1)).toBe(controls);
     expect(moveCursor(enabled, controls, 1)).toBe(tower);
     expect(moveCursor(enabled, tower, -1)).toBe(controls);
   });
@@ -41,8 +43,8 @@ describe('menu główne', () => {
     expect(MENU_ORDER[initialEntry(MENU_ORDER, all, null)]).toBe(MenuEntry.Continue);
     expect(MENU_ORDER[initialEntry(MENU_ORDER, none, null)]).toBe(MenuEntry.NewTower);
     expect(MENU_ORDER[initialEntry(MENU_ORDER, all, MenuEntry.Coop)]).toBe(MenuEntry.Coop);
-    // Schowana pozycja (np. `?mode=arenas`) nie jest wybierana.
-    expect(MENU_ORDER[initialEntry(MENU_ORDER, all, MenuEntry.BossRush)]).toBe(MenuEntry.Continue);
+    // Schowana pozycja nie jest wybierana.
+    expect(MENU_ORDER[initialEntry(MENU_ORDER, all, MenuEntry.BotCoop)]).toBe(MenuEntry.Continue);
     expect(MENU_ORDER[initialEntry(MENU_ORDER, none, MenuEntry.Continue)]).toBe(MenuEntry.NewTower);
   });
 });

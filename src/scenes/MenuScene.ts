@@ -55,7 +55,7 @@ interface Row {
 
 /**
  * Menu główne (krok 91) na tle ekranu startowego (SplashScene trzyma ostatnią klatkę wieży z popiołem).
- * Kontynuuj (autozapis), nowa wspinaczka i co-op, a sterowanie pod zębatką obok głośnika (krok 236).
+ * Kontynuuj (autozapis), nowa wspinaczka, co-op i areny bossów, a sterowanie pod zębatką obok głośnika (krok 236).
  * Widoki slotów i wyboru piętra działają, gdy ich pozycje wrócą do `MENU_ORDER`.
  * ↑ ↓ / W S / mysz — wybór; Enter, kliknięcie — OK (spacja nie, krok 130); Esc — wróć.
  */
@@ -142,7 +142,12 @@ export class MenuScene extends Phaser.Scene {
       });
       return zone;
     });
-    this.infoTitle = uiText(this, info.x + info.padX, info.y + info.padY - 4, '', { size: 2, color: P.title });
+    this.infoTitle = uiText(this, info.x + info.padX, info.y + info.padY - 4, '', {
+      size: 2,
+      color: P.title,
+      lineSpacing: 1,
+      wrap: info.width - 2 * info.padX,
+    });
     // Krok U9c: usuwanie zapisu bez klawiatury (telefon, mysz) — przycisk na dole panelu opisu, dwa stuknięcia.
     this.deleteButton = uiText(this, info.x + info.padX, info.y + info.height - info.padY - 8, `✕ ${INPUT_HINTS.deleteButton}`, { color: P.warn });
     this.deleteButton.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.deleteSlot());
@@ -538,5 +543,7 @@ export class MenuScene extends Phaser.Scene {
   private setInfo(title: string, body: string): void {
     this.infoTitle.setText(title);
     this.infoBody.setText(body);
+    const { bodyTop, titleGap } = L.info;
+    this.infoBody.setY(this.infoTitle.y + Math.max(bodyTop, Math.ceil(this.infoTitle.height) + titleGap));
   }
 }

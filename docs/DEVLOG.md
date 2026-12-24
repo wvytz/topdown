@@ -7765,3 +7765,16 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 - `?spin=0` robi teraz run testowy — bez tego dałoby się wyłączyć atak bossa z wynikiem na tablicy.
 - PR #10 (stary wpis DEVLOG z października) zostawiony bez zmian.
 
+## Krok 238: poprawki ekranu głównego i śpiący Mikołaj `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem: „trochę rozjeżdża nam się na prawym panelu 'rozpoczęta wspinaczka' dopasuj lepiej czcionkę i jej rozmiar. przywróć do ekranu startowego opcję gry areny bossów. do tej animacji z lecącym mikołajem dodaj drugą opcję że leci ale śpi odchylony do tylu a prezenty same spadają. zapisz te grafiki w #studio”.
+
+**Panel opisu:** po zmianie kroju (krok 230) długie tytuły wychodziły za ramkę. Tytuł łamie się teraz na dwa wiersze (ten sam rozmiar, bez ułamkowego skalowania pikseli), a opis zjeżdża pod niego. Dotyczy też „Co-op · dwóch graczy”.
+
+**Areny bossów:** wróciły jako czwarta pozycja menu (podpis bez „· TEST”, żeby się mieścił; zakładka na wyborze bohatera bez zmian).
+
+**Śpiący Mikołaj:** drugi wariant zaprzęgu w kolejce przelotów (Mikołaj, śpiący, gwiazda): głowa odchylona, zamknięte oko, „Z z z”, z tyłu sań wypadają koziołkujące prezenty. Tor i prezenty w `systems/holidayFlyby.ts` (`presentsAt`, bez stanu i losowania), grafika w `config/holidayConfig.ts`.
+
+**Studio:** grafiki wyeksportowane z gry do plików projektu (`ekran-glowny/sprite/`); publikuje je wątek od TOP DOWN Studio.
+
+**Testy i weryfikacja:** rozszerzone `tests/systems/{holidayFlyby,mainMenu}.test.ts`; `npm run build` i smoke zielone; Chromium: PC (panel przy zapisie z piętra 28, klik „Areny bossów”, film przelotu) i emulacja Pixel 7. Na prawdziwym telefonie nie sprawdzone.
