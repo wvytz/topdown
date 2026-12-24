@@ -7851,3 +7851,11 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Testy i weryfikacja:** `tests/systems/finalRoom.test.ts` (pole na 40 seedach, poza wyjściem i rzeczami, opisy, zawalanie pierścieniami); w przeglądarce `[E]`, podniesienie, zawalanie i przedmiot po wyjściu drabiną, przycisk na telefonie. Na padzie nie sprawdzone.
 
 **Czeka na ocenę** `#ocena`: trudność zapadni, teksty opisów, czy artefakt ma zastąpić komnatę wyboru.
+
+## Krok 244 (laboratorium, gałąź `lab`): nagrody na rzymskich kolumnach `#komnaty-pulapek` `#zatopiona-cysterna` `#grafika` `#decyzja` `#ocena`
+
+**Skąd (25.12.2026):** „nagrody w tym pomieszczeniu jak i podwodnym są nieproporcjonalnie duże. popraw piedestały na których się znajdują. utwórz je na wzór rzymskich filarów” `#decyzja`
+
+**Co powstało.** Komnata wyboru (po Komnatach Pułapek i po toaletach): ikony w rozmiarze łupu na ziemi (wcześniej dwa razy większe), pod każdą marmurowa kolumna ze żłobkowanym trzonem i głowicą (`column_frames` w `tools/loot_sprites.py`, klatka `column_0`). Wzięta nagroda gaśnie razem z przyciemnioną kolumną.
+
+**Testy i weryfikacja:** `tests/assets/loot.test.ts` (atlas), zrzuty z gry po obu biomach.

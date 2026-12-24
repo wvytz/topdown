@@ -2993,6 +2993,8 @@ export const LOOT_FRAMES = {
   /** Przeklęta skrzynia (krok U8b): puls klątwy i otwarta. */
   cursedChest: numbered('cursed_chest', 4),
   cursedChestOpen: numbered('cursed_chest_open', 1),
+  /** Rzymska kolumna pod nagrodę w komnacie wyboru (krok 244). */
+  column: numbered('column', 1),
 } as const;
 
 /** Animacje atlasu łupów: nazwa → klatki (zapętlone). */
