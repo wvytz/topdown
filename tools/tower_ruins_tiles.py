@@ -32,6 +32,7 @@ import gamer_den_tiles
 import ruins_v2_tiles
 import ruins_wreck_tiles
 import stairs_tiles
+import wc_tiles
 
 T = 32
 FACE = 8  # wysokość lica ściany (południowa, widoczna strona) w pikselach
@@ -247,6 +248,25 @@ PALETTES = {
                   (.60, .018, 210), (.76, .014, 200),
                   (.68, .028, 85)),
         sky=oks((.20, .040, 262), (.25, .045, 258), (.31, .040, 252), (.38, .032, 245), (.70, .020, 85)),
+    ),
+    # Zatopione toalety biurowca (krok 234): biała płytka, mięta w szachownicy, beton i niebieski pasek na licach.
+    'kafelki_wc': Palette(
+        key='kafelki_wc', label='Zatopione toalety: płytki i beton',
+        floor=oks((.38, .018, 215), (.50, .018, 210), (.68, .012, 190), (.73, .012, 188), (.81, .010, 185), (.86, .008, 185)),
+        floor_alt=ok(.60, .028, 185),
+        wall_top=oks((.20, .014, 235), (.28, .016, 232), (.36, .018, 228), (.41, .018, 224), (.49, .016, 215), (.57, .014, 205)),
+        wall_block_alt=ok(.39, .018, 222),
+        wall_face=oks((.45, .016, 205), (.76, .010, 190), (.86, .008, 185)),
+        wall_fade=oks((.17, .014, 235), (.23, .016, 232), (.27, .016, 230)),
+        deep=oks((.11, .012, 235), (.14, .012, 235)),
+        stain=oks((.46, .060, 55), (.56, .070, 62)),
+        ash=oks((.84, .012, 90), (.70, .014, 85)),
+        junk=oks((.38, .070, 235), (.52, .095, 230),                  # niebieski pasek
+                 (.38, .012, 250), (.60, .012, 240), (.80, .008, 230),  # chrom
+                 (.40, .050, 145), (.50, .065, 135),                   # grzyb
+                 (.44, .085, 42), (.55, .100, 50),                     # rdza
+                 (.72, .012, 85), (.89, .010, 90),                     # papier
+                 (.52, .040, 225), (.70, .050, 215)),                  # lustro
     ),
     # Pajęcze leże (krok 23a, poprawka właściciela): fiolet, zieleń i biel — mroczne leże w starej wieży.
     # Zasady biomu inne niż w ruinach: fioletowy kamień, zielona posoka i upiorny zielony ogień, białe nici i jaja.
@@ -511,6 +531,8 @@ BIOMES = {
     'tower_ruins': {'palette': 'piaskowiec', 'extras': ('wreck', 'v2'), 'reserved_hues': True},
     # Komnaty Pułapek (krok 226): biom pod piętrem po próbie ruchomych ścian; kafle ruin w piaszczystej palecie.
     'sand_vault': {'palette': 'piasek_pulapek', 'extras': ('wreck', 'v2'), 'reserved_hues': True},
+    # Zatopione toalety biurowca (krok 234): podwodny poziom po próbie wody; płytki i beton zamiast kamienia.
+    'flooded_wc': {'palette': 'kafelki_wc', 'extras': ('wc',), 'reserved_hues': True},
     'spider_lair': {'palette': 'pajeczy', 'extras': ('spider',), 'reserved_hues': False},
     # Grzybnia (krok 28a): dalszy ciąg leża (jaja, nici, pancerzyki) porośnięty grzybem; fiolet z wyboru właściciela.
     'fungal_grove': {'palette': 'grzybnia', 'extras': ('spider', 'fungus', 'v2'), 'reserved_hues': False},
@@ -2320,6 +2342,9 @@ def manifest():
     if 'gamer' in BIOMES[BIOME]['extras']:
         # Mieszkanie gracza (krok 138): wykładzina, panele, tapeta, lampy i śmieci zamiast kamienia ruin.
         m = gamer_den_tiles.apply(m, Entry, GAMER_KIT)
+    if 'wc' in BIOMES[BIOME]['extras']:
+        # Zatopione toalety (krok 234): płytki, beton i detale łazienki zamiast kamienia ruin.
+        m = wc_tiles.apply(m, Entry, GAMER_KIT)
     if 'wreck' in BIOMES[BIOME]['extras']:
         # Ruiny po apokalipsie (krok 155): złom, sadza, łachmany, kości, zawalony strop; dopisane na końcu (first-fit).
         m = ruins_wreck_tiles.apply(m, Entry, WRECK_KIT_TYPE(Img, outline, T, FACE, CLR, crack, pebble))

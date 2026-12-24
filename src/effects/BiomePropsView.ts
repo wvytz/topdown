@@ -14,7 +14,7 @@ import { fishTarget, stepFish } from '@/systems/FishSchool';
 import type { FishState } from '@/systems/FishSchool';
 
 /**
- * Rysuje wystrój Zatopionej cysterny i Komnat Pułapek (krok 232). Plan i ruch liczą czyste funkcje; tu tylko sprite'y.
+ * Rysuje wystrój zatopionych toalet i Komnat Pułapek (kroki 232 i 234). Plan i ruch liczą czyste funkcje; tu tylko sprite'y.
  * Wydajność (telefon): jeden atlas na biom, rzeczy poza kadrem są niewidoczne (sprawdzane co kilka klatek), animacje
  * i stworki liczą się tylko w kadrze, a na niskiej jakości znikają promienie światła i połowa stworków.
  */
@@ -84,7 +84,7 @@ interface Scuttler {
   readonly frames: readonly string[];
   readonly config: ScuttlerConfig;
   readonly bounds: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
-  /** Rysunek patrzy w prawo (obracamy zgodnie z biegiem); kraby chodzą bokiem i się nie obracają. */
+  /** Rysunek patrzy w prawo (obracamy zgodnie z biegiem); żaby skaczą i się nie obracają. */
   readonly turns: boolean;
   state: ScuttlerState;
 }
@@ -143,8 +143,6 @@ export class BiomePropsView {
   private readonly rays: Ray[] = [];
   private readonly pillarTops: { readonly image: Phaser.GameObjects.Image; readonly tile: TilePoint }[] = [];
   private readonly bubbles: { image: Phaser.GameObjects.Image; baseX: number; fromY: number; born: number }[] = [];
-  private bigFish: { image: Phaser.GameObjects.Image; dir: number; phase: number } | null = null;
-  private nextBigFishAt = 0;
   private tick = 0;
   private readonly atlas: string;
 
@@ -218,7 +216,7 @@ export class BiomePropsView {
       }
       const x = face.tile.x * tilePx + (face.w * tilePx) / 2;
       const top = face.tile.y * tilePx;
-      const y = face.frame === 'roots' ? top + 2 : face.frame === 'chain' ? top - 8 : face.frame.startsWith('banner') ? top - 3 : top + 4;
+      const y = face.frame === 'roots' ? top + 2 : face.frame === 'pipes' ? top - 8 : face.frame.startsWith('banner') ? top - 3 : top + 4;
       this.track(this.scene.add.image(x, y, this.atlas, face.frame).setOrigin(0.5, 0).setDepth(DEPTH_FACE), x, y + 16);
     }
   }
@@ -278,7 +276,7 @@ export class BiomePropsView {
           this.fish.push({ image, home, index: i, seed: groupSeed, color, state: { x: at.x, y: at.y, vx: 0, vy: 0, heading: 0 } });
         }
       }
-      this.spawnScuttlers(BIOME_CRITTERS.crabs, ['crab_0', 'crab_1'], false, half, rng);
+      this.spawnScuttlers(BIOME_CRITTERS.frogs, ['frog_0', 'frog_1'], false, half, rng);
     } else {
       this.spawnScuttlers(BIOME_CRITTERS.scarabs, ['scarab_0', 'scarab_1'], true, half, rng);
       this.spawnScuttlers(BIOME_CRITTERS.snakes, ['snake_0', 'snake_1', 'snake_2'], true, half, rng);
@@ -351,7 +349,6 @@ export class BiomePropsView {
       const behind = alive.some((h) => h.x > left - 10 && h.x < left + this.options.tilePx + 10 && h.y > y - 46 && h.y < y + 2);
       top.image.setAlpha(behind ? PILLAR_FADE_ALPHA : 1);
     }
-    if (this.options.theme === 'underwater') this.updateBigFish(time, dtMs);
   }
 
   private updateProps(time: number, heroes: readonly PropHero[], inView: (x: number, y: number) => boolean): void {
@@ -456,34 +453,6 @@ export class BiomePropsView {
       const t = ((time / 1000) * (cfg.speedPx / cfg.dropPx) + drop.offset) % 1;
       drop.image.setPosition(drop.x + Math.sin(drop.offset * 40 + time / 90) * 1.5 * t, drop.y + t * t * cfg.dropPx);
       drop.image.setAlpha(t > 0.85 ? (1 - t) / 0.15 : 1);
-    }
-  }
-
-  /** Cień wielkiej ryby: co kilkanaście sekund przepływa nad kadrem. */
-  private updateBigFish(time: number, dtMs: number): void {
-    const cfg = BIOME_ATMOSPHERE.bigFish;
-    const view = this.scene.cameras.main.worldView;
-    if (this.nextBigFishAt === 0) this.nextBigFishAt = time + 3500;
-    if (!this.bigFish) {
-      if (time < this.nextBigFishAt) return;
-      const dir = Math.random() < 0.5 ? 1 : -1;
-      const image = this.scene.add
-        .image(dir > 0 ? view.x - 90 : view.right + 90, view.y + view.height * (0.2 + Math.random() * 0.6), this.atlas, 'bigfish')
-        .setScale(1.6 + Math.random() * 0.8)
-        .setFlipX(dir < 0)
-        .setAlpha(cfg.alpha)
-        .setDepth(RENDER_DEPTH.overhead + 0.75);
-      this.bigFish = { image, dir, phase: Math.random() * 6 };
-      return;
-    }
-    const { image, dir, phase } = this.bigFish;
-    image.x += dir * cfg.speedPx * (dtMs / 1000);
-    image.y += Math.sin(time / 900 + phase) * 0.12;
-    image.setScale(image.scaleX, image.scaleX * (1 + Math.sin(time / 260 + phase) * 0.04));
-    if ((dir > 0 && image.x > view.right + 220) || (dir < 0 && image.x < view.x - 220)) {
-      image.destroy();
-      this.bigFish = null;
-      this.nextBigFishAt = time + cfg.everyMs.min + Math.random() * (cfg.everyMs.max - cfg.everyMs.min);
     }
   }
 }

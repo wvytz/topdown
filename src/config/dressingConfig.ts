@@ -491,3 +491,23 @@ export const THRONE_ROOM = {
     centerClearTiles: 1,
   },
 } as const;
+
+/**
+ * Zatopione toalety biurowca (krok 234): płytki zamiast bruku, bez pajęczyn i śladów ku arenie; na posadzce pęknięcia,
+ * rzadkie wyrwane płytki, rdza i namokły papier, na licach podajniki, kratki i lusterka.
+ */
+export const FLOODED_WC_DRESSING: FloorDressingConfig = {
+  ...FLOOR_DRESSING,
+  nest: null,
+  macroChance: 0.035,
+  decalChance: 0.12,
+  decalGroupWeights: {
+    'decal.crack': 3,
+    'decal.debris': 2,
+    'decal.stain': 1.5,
+    'decal.broken': 0.3,
+    'decal.rubble': 0.2,
+  },
+  wallFace: { chance: 0.16, group: 'wallFace' },
+  cobweb: { ...FLOOR_DRESSING.cobweb, chance: 0 },
+};

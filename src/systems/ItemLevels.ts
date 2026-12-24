@@ -4,7 +4,7 @@ import type { Rng } from '@/core/random';
 import { pickWeightedItem } from '@/systems/Loot';
 
 /**
- * Poziomy przedmiotów (krok 234, decyzja właściciela 24.12): kolejna kopia to poziom +1…+5, a bohater nosi
+ * Poziomy przedmiotów (krok 235, decyzja właściciela 24.12): kolejna kopia to poziom +1…+5, a bohater nosi
  * najwyżej `slots` różnych przedmiotów. Relikwie bossów: jedna sztuka, bez poziomu i bez miejsca.
  * Czysta logika — łupy, karty, kapliczka i próby pytają tu, co bohater może jeszcze wziąć.
  */

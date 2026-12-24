@@ -187,7 +187,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly ultimateGauge: UltimateGauge;
   private readonly jellyGuard = new JellyGuard();
   private readonly ultimateGuard = new Timer();
-  /** Pętla czasu +4/+5 (krok 234): krótka nietykalność po dashu. */
+  /** Pętla czasu +4/+5 (krok 235): krótka nietykalność po dashu. */
   private readonly dashGuard = new Timer();
   /** Kule krążące wokół Czarodziejki (tyle, ile jest gotowych do rzutu). */
   private readonly orbitSprites: Phaser.GameObjects.Sprite[] = [];

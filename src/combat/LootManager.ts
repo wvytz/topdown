@@ -18,7 +18,7 @@ export interface LootManagerDeps {
   /** Czy ten bohater może teraz zebrać ten łup (np. mikstura przy pełnym HP — nie). */
   readonly canCollect: (drop: LootDrop, collector: Player) => boolean;
   readonly onCollect: (drop: LootDrop, position: Vector2, collector: Player) => void;
-  /** Krok 234: przedmiot, którego nikt nie może już wziąć, zamienia się na inny łup (ten sam obiekt = bez zmian). */
+  /** Krok 235: przedmiot, którego nikt nie może już wziąć, zamienia się na inny łup (ten sam obiekt = bez zmian). */
   readonly substitute: (drop: LootDrop) => LootDrop;
 }
 
@@ -70,7 +70,7 @@ export class LootManager {
     }
   }
 
-  /** Krok 234: ikona na ziemi zawsze pokazuje to, co da się wziąć. */
+  /** Krok 235: ikona na ziemi zawsze pokazuje to, co da się wziąć. */
   private replaceStale(pickup: Pickup): boolean {
     const next = this.deps.substitute(pickup.drop);
     if (next === pickup.drop) return false;

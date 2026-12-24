@@ -17,10 +17,10 @@ const needed = (config: BiomePropsConfig): string[] => {
 };
 
 describe('atlasy wystroju biomów (krok 232)', () => {
-  it('cysterna ma wszystkie klatki z konfiguracji i stworki', () => {
+  it('zatopione toalety mają wszystkie klatki z konfiguracji i stworki', () => {
     const atlas = frames('uw-props');
     const fish = [0, 1, 2].flatMap((c) => [`fish${c}_0`, `fish${c}_1`]);
-    for (const frame of [...needed(UNDERWATER_PROPS), ...fish, 'crab_0', 'crab_1', 'bigfish']) expect(atlas, frame).toContain(frame);
+    for (const frame of [...needed(UNDERWATER_PROPS), ...fish, 'frog_0', 'frog_1']) expect(atlas, frame).toContain(frame);
   });
 
   it('Komnaty Pułapek mają wszystkie klatki z konfiguracji, filary i stworki', () => {

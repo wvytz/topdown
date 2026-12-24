@@ -1,5 +1,5 @@
 """
-Generator wystroju dwóch biomów spod prób (krok 232, `#wystroj-biomow`): Zatopionej cysterny i Komnat Pułapek.
+Generator wystroju dwóch biomów spod prób (kroki 232 i 234, `#wystroj-biomow`): zatopionych toalet i Komnat Pułapek.
 
 Użycie (z katalogu głównego repozytorium):
   python tools/biome_props.py                       # atlasy do public/assets/sprites/biomes/
@@ -7,10 +7,11 @@ Użycie (z katalogu głównego repozytorium):
 
 Każdy biom ma jeden atlas (jedna tekstura = tania paczka rysowania, ważne na telefonie).
 
-Zatopiona cysterna — zatopione resztki dawnej cywilizacji (lore: postapo): kolosalna głowa posągu, wrak łodzi i auta,
-pianino, dzwon, kotwica, powalona kolumna, automat z napojami, latarnia i telewizory, które wciąż świecą, hełm nurka,
-amfory, rozgwiazdy, jeżowce, koralowce, muszla z perłą, ukwiały, gumowa kaczka, łańcuchy, ławice ryb, kraby i cień
-wielkiej ryby. Barwy są jaśniejsze niż na lądzie: scena mnoży je przez turkus (UNDERWATER_VISUAL.tint).
+Zatopione toalety biurowca (krok 234, uwaga właściciela: podwodny biom leży w starej wieży) — kabiny, umywalki
+z lustrami, pisuary, sedesy (jeden z unoszącą się deską i złotą kaczką), biurko z monitorem, kserokopiarka, wózek
+sprzątaczki, automat z napojami, dystrybutor wody, szafa na akta, krzesło, roślina, kosz, tabliczka o mokrej
+podłodze, rury, suszarka, zegar i plakat; żywe: ławice ryb i żaby. Barwy są jaśniejsze niż na lądzie: scena mnoży
+je przez turkus (UNDERWATER_VISUAL.tint).
 
 Komnaty Pułapek — piaskowa krypta: szkielet olbrzymiego węża, kamienna dłoń z kulą, sarkofagi, posągi szakala i kota,
 obeliski z runami, misy z ogniem, urny i dzbany kanopskie, obozowisko pechowego poszukiwacza, czaszki, suche krzaki,
@@ -221,286 +222,497 @@ def make(sheet, name):
     return res if res is not None else img
 
 
-# ================= Zatopiona cysterna =================
+# ================= Zatopione toalety biurowca (podwodny poziom, kroki 232 i 234) =================
 
-@frame(UW, 'statue', 76, 66)
-def uw_statue(img):
-    """Kolosalna głowa posągu leżąca na boku w mule: opaska, zamknięte oczy, nos, usta, pęknięcie, mech."""
-    rng = random.Random(231)
-    ball(img, 36, 30, 27, 28, STONE, 0.02)
-    # Opaska z klejnotem.
-    for y in range(8, 17):
-        for x in range(9, 64):
-            c = img.get(x, y)
-            if c and c[3]:
-                nx = (x - 36) / 27
-                img.put(x, y, lit(STONE, nx, -0.4, -0.18) if y not in (8, 16) else STONE[0])
-    for x in range(12, 62, 6):
-        rect(img, x, 11, 3, 3, STONE[1])
-    ball(img, 36, 12, 3.5, 3.5, VERDI)
-    # Łuki brwiowe i zamknięte oczy.
-    for ex in (24, 48):
-        for i, (x, y) in enumerate(curve([(ex - 9, 26), (ex, 20), (ex + 9, 26)], 24)):
-            rect(img, x, y, 2, 2, STONE[4])
-            rect(img, x, y + 2, 2, 1, STONE[1])
-        for x, y in curve([(ex - 7, 31), (ex, 35), (ex + 7, 31)], 18):
-            rect(img, x, y, 1, 2, STONE[0])
-        for x, y in curve([(ex - 6, 29), (ex, 27), (ex + 6, 29)], 14):
-            img.put(int(x), int(y), STONE[3])
-    # Nos: klin z jasną lewą stroną.
-    poly(img, [(34, 24), (38, 24), (42, 43), (30, 43)], lambda x, y: STONE[4] if x < 35 else STONE[2] if x < 39 else STONE[1])
-    rect(img, 31, 43, 11, 2, STONE[0])
-    # Usta.
-    for x, y in curve([(27, 50), (36, 47), (45, 50)], 24):
-        rect(img, x, y, 1, 2, STONE[0])
-    for x, y in curve([(29, 52), (36, 56), (43, 52)], 20):
-        rect(img, x, y, 2, 2, STONE[3])
-    # Pęknięcie przez policzek.
-    px, py = 55, 18
-    for _ in range(26):
-        nx, ny = px + rng.choice((-1, 0, -1)), py + 1
-        line(img, px, py, nx, ny, STONE[0])
-        px, py = nx, ny
-    patch(img, 14, 20, 10, 8, MOSS, rng, .7)
-    patch(img, 58, 40, 8, 10, MOSS, rng, .65)
-    patch(img, 30, 4, 12, 4, MOSS, rng, .6)
-    speckle(img, STONE[1], 60, rng)
+PORC = oks((.60, .020, 235), (.74, .016, 225), (.86, .010, 215), (.95, .006, 205))
+DOOR = oks((.42, .085, 30), (.53, .110, 32), (.63, .115, 38), (.74, .085, 48))
+WATERBLUE = oks((.45, .090, 235), (.58, .100, 228), (.72, .085, 220), (.87, .045, 210))
+YELLOW = oks((.60, .120, 80), (.76, .160, 90), (.87, .170, 98), (.94, .110, 102))
+PAPER = oks((.66, .018, 85), (.80, .016, 90), (.90, .012, 92), (.95, .008, 95))
+
+
+def box3(img, x, y, w, h, ramp, top=2):
+    """Bryła 3/4: jasny blat, front, ciemniejszy prawy bok."""
+    rect(img, x, y, w, top, ramp[3])
+    rect(img, x, y + top, w, h - top, ramp[2])
+    rect(img, x + w - max(2, w // 7), y + top, max(2, w // 7), h - top, ramp[1])
+
+
+def porcelain_bowl(img, cx, cy, rx, water=True):
+    """Muszla klozetowa z przodu: deska, woda i noga."""
+    poly(img, [(cx - rx + 2, cy + 2), (cx + rx - 2, cy + 2), (cx + 4, cy + 11), (cx - 4, cy + 11)],
+         lambda x, y: PORC[2] if x < cx + 1 else PORC[1])
+    rect(img, cx - 5, cy + 10, 10, 3, PORC[1])
+    rect(img, cx - 5, cy + 10, 6, 1, PORC[2])
+    ell(img, cx, cy + 1, rx, 4.5, lambda nx, ny: PORC[3] if ny < .2 else PORC[2])
+    if water:
+        ell(img, cx, cy + 1, rx - 3, 2.6, lambda nx, ny: WATERBLUE[0] if ny < -.2 else WATERBLUE[1])
+        img.put(int(cx - 2), int(cy + 1), WATERBLUE[3])
+
+
+def cistern_tank(img, x, y, w, h):
+    box3(img, x, y, w, h, PORC, 2)
+    rect(img, x - 1, y, w + 2, 2, PORC[3])
+    rect(img, x + w // 2 - 2, y + 1, 4, 1, IRON[2])
+
+
+@frame(UW, 'stalls', 96, 64)
+def uw_stalls(img):
+    """Trzy kabiny pod murem: zamknięta (zajęte!), otwarta z sedesem i z urwanymi drzwiami."""
+    rng = random.Random(261)
+    # Tył kabin i przegrody.
+    rect(img, 2, 8, 92, 46, ok(.30, .030, 230))
+    rect(img, 2, 8, 92, 2, ok(.40, .030, 225))
+    for x in (2, 32, 62, 92):
+        rect(img, x, 4, 3, 56, DOOR[1])
+        rect(img, x, 4, 1, 56, DOOR[3])
+        rect(img, x, 60, 3, 2, IRON[1])
+    rect(img, 2, 4, 93, 3, IRON[2])
+    rect(img, 2, 4, 93, 1, IRON[3])
+    # Kabina 1: drzwi zamknięte, czerwona zasuwka „zajęte”.
+    box3(img, 6, 10, 25, 42, DOOR, 2)
+    rect(img, 9, 15, 19, 14, DOOR[1])
+    rect(img, 10, 16, 17, 12, DOOR[2])
+    rect(img, 26, 34, 3, 3, RED[2])
+    img.put(26, 34, RED[3])
+    rect(img, 8, 52, 21, 1, DOOR[0])
+    # Kabina 2: otwarta, w środku sedes z rezerwuarem i rolka.
+    cistern_tank(img, 40, 18, 17, 13)
+    porcelain_bowl(img, 48.5, 38, 10)
+    ell(img, 58, 34, 3, 3, PAPER[2]); ell(img, 58, 34, 1, 1, IRON[1])
+    rect(img, 56, 36, 2, 8, PAPER[3])
+    poly(img, [(35, 10), (39, 13), (39, 54), (35, 52)], lambda x, y: DOOR[1])
+    # Kabina 3: drzwi wiszą krzywo na jednym zawiasie.
+    cistern_tank(img, 70, 22, 16, 11)
+    porcelain_bowl(img, 78, 40, 9, water=False)
+    poly(img, [(66, 14), (82, 10), (90, 46), (74, 52)], lambda x, y: DOOR[2] if x + y // 3 < 92 else DOOR[1])
+    line(img, 66, 14, 74, 52, DOOR[3])
+    line(img, 70, 22, 80, 20, DOOR[0]); line(img, 75, 42, 85, 39, DOOR[0])
+    # Bazgroły, grzyb, rdza.
+    for x in range(12, 24, 2):
+        img.put(x, 40 + (x % 4 == 0), IRON[0])
+    patch(img, 32, 10, 6, 6, MOSS, rng, .7)
+    patch(img, 8, 48, 8, 4, RUST, rng, .55)
+    patch(img, 93, 52, 4, 8, MOSS, rng, .7)
+    speckle(img, DOOR[0], 16, rng, only={DOOR[2]})
     outline(img, OUT)
-    # Muł zasypuje podbródek.
-    mound = Img(img.w, img.h)
-    for x in range(2, 74):
-        t = (x - 38) / 36
-        top = 56 + int(t * t * 8) + int(math.sin(x / 5.0) * 1.5)
-        for y in range(top, 64):
-            mound.put(x, y, SILT[3] if y == top else SILT[2] if y < top + 3 else SILT[1])
-    for _ in range(14):
-        x, y = rng.randrange(8, 68), rng.randrange(60, 63)
-        mound.put(x, y, SILT[0])
-    outline(mound, OUT)
-    img.blit(mound, 0, 0)
-    shadow(img, 38, 62, 37, 4)
+    shadow(img, 48, 59, 47, 4)
     return img
 
 
-@frame(UW, 'boat', 96, 50)
-def uw_boat(img):
-    """Wrak łodzi wiosłowej z góry: burta, wręgi, ławki, dziura w dnie, wiosło obok, żagiel w strzępach."""
-    rng = random.Random(232)
-    hull = curve([(4, 24), (30, 2), (70, 4), (90, 20)], 30) + curve([(90, 20), (78, 40), (40, 46), (4, 24)], 30)
-    poly(img, hull, lambda x, y: WOOD[2] if y < 14 else WOOD[1])
-    inner = curve([(11, 24), (32, 9), (68, 10), (84, 21)], 30) + curve([(84, 21), (72, 35), (40, 39), (11, 24)], 30)
-    poly(img, inner, lambda x, y: WOOD[0] if (x + y // 2) % 9 else ok(.26, .045, 40))
-    for x, y in inner:
-        rect(img, x, y, 2, 1, WOOD[3] if y < 22 else WOOD[2])
-    # Ławki i wręgi.
-    for x0 in (30, 52, 70):
-        rect(img, x0, 13, 5, 23 - (6 if x0 == 70 else 0), WOOD[2])
-        rect(img, x0, 13, 2, 23 - (6 if x0 == 70 else 0), WOOD[3])
-    # Dziura w dnie: ciemna, z drzazgami.
-    poly(img, [(38, 22), (44, 18), (49, 24), (47, 32), (41, 30), (36, 33)], ok(.18, .040, 230))
-    for (a, b) in (((38, 22), (35, 19)), ((49, 24), (53, 23)), ((41, 30), (42, 34))):
-        line(img, a[0], a[1], b[0], b[1], WOOD[3])
-    # Żagiel w strzępach na dziobie.
-    poly(img, [(62, 15), (80, 18), (76, 24), (70, 22), (68, 30), (60, 26)], lambda x, y: IVORY[1] if (x * 3 + y) % 11 > 2 else IVORY[0])
-    line(img, 58, 14, 82, 34, WOOD[0], 2)
-    patch(img, 20, 34, 12, 6, MOSS, rng, .6)
-    patch(img, 80, 26, 8, 5, MOSS, rng, .55)
-    speckle(img, IVORY[2], 14, rng, only={WOOD[1], WOOD[2]})
+@frame(UW, 'sinks', 96, 60)
+def uw_sinks(img):
+    """Blat z trzema umywalkami i lustrami: jedno całe, jedno pęknięte, jedno wybite."""
+    rng = random.Random(262)
+    for i, x in enumerate((6, 37, 68)):
+        rect(img, x, 2, 22, 26, IRON[2])
+        rect(img, x, 2, 22, 1, IRON[3])
+        rect(img, x + 2, 4, 18, 22, ok(.60, .050, 220))
+        line(img, x + 4, 20, x + 13, 6, ok(.82, .030, 210), 2)
+        line(img, x + 10, 24, x + 16, 14, ok(.74, .040, 212))
+        if i == 1:
+            for tx, ty in ((x + 2, 6), (x + 19, 10), (x + 6, 25), (x + 18, 25)):
+                line(img, x + 12, 15, tx, ty, IRON[0])
+        if i == 2:
+            poly(img, [(x + 5, 8), (x + 15, 6), (x + 19, 18), (x + 12, 24), (x + 4, 17)], ok(.22, .030, 240))
+            poly(img, [(x + 6, 27), (x + 10, 27), (x + 8, 31)], ok(.80, .030, 210))
+    # Blat i umywalki.
+    box3(img, 2, 32, 92, 9, PORC, 4)
+    for x in (17, 48, 79):
+        ell(img, x, 34, 10, 3, lambda nx, ny: PORC[0] if ny < 0 else PORC[1])
+        ell(img, x, 34.5, 7, 1.8, WATERBLUE[1])
+        rect(img, x - 1, 27, 2, 5, IRON[3]); rect(img, x - 1, 27, 6, 2, IRON[3])
+        # Syfon i rura.
+        rect(img, x - 1, 41, 3, 12, IRON[2]); rect(img, x - 1, 41, 1, 12, IRON[3])
+        rect(img, x - 3, 47, 7, 3, IRON[1])
+    for x in (4, 30, 62, 90):
+        rect(img, x, 41, 3, 14, PORC[1])
+    # Dozownik mydła i rolka ręczników.
+    rect(img, 31, 25, 4, 7, PINK[1]); rect(img, 31, 24, 3, 1, IRON[3])
+    rect(img, 62, 27, 5, 5, PAPER[2])
+    patch(img, 88, 8, 6, 8, MOSS, rng, .65)
+    patch(img, 20, 45, 6, 8, RUST, rng, .6)
+    speckle(img, PORC[0], 12, rng, only={PORC[2]})
     outline(img, OUT)
-    # Wiosło obok.
-    oar = Img(img.w, img.h)
-    line(oar, 18, 47, 58, 45, WOOD[2], 2)
-    ell(oar, 63, 45, 7, 3, lambda nx, ny: WOOD[3] if ny < 0 else WOOD[1])
-    outline(oar, OUT)
-    img.blit(oar, 0, 0)
-    shadow(img, 48, 42, 42, 6)
+    shadow(img, 48, 55, 46, 4)
     return img
 
 
-@frame(UW, 'car', 88, 54)
-def uw_car(img):
-    """Wrak samochodu (resztka dawnego świata) z boku: spłowiała czerwień, rdza, kabina z szybami, koła na flakach."""
-    rng = random.Random(233)
-    paint = oks((.40, .100, 28), (.50, .135, 30), (.60, .145, 33), (.72, .110, 45))
-    glass = (ok(.26, .040, 220), ok(.50, .060, 205), ok(.74, .050, 200))
-    shadow(img, 44, 47, 42, 6)
-    # Kabina (dach i słupki), potem dolna bryła z maską po prawej i bagażnikiem po lewej.
-    poly(img, [(19, 26), (27, 11), (31, 9), (55, 9), (60, 12), (69, 26)], lambda x, y: paint[3] if y < 12 else paint[2])
-    poly(img, [(4, 27), (9, 24), (70, 24), (83, 29), (85, 33), (85, 41), (80, 43), (6, 43), (3, 38)],
-         lambda x, y: paint[3] if y < 26 else paint[2] if y < 33 else paint[1] if y < 39 else paint[0])
-    # Szyby z odblaskiem; przednia pęknięta.
-    for pts in ([(23, 24), (30, 13), (41, 13), (41, 24)], [(45, 13), (55, 13), (64, 24), (45, 24)]):
-        poly(img, pts, lambda x, y: glass[2] if (x + y) % 23 < 2 else glass[1] if x + y < 52 else glass[0])
-    line(img, 51, 15, 57, 21, IVORY[1])
-    line(img, 55, 18, 53, 23, IVORY[1])
-    # Listwa, drzwi, klamki.
-    line(img, 5, 33, 83, 33, IRON[3])
-    for x in (22, 43, 66):
-        line(img, x, 25, x, 40, paint[0])
-    rect(img, 37, 28, 4, 1, IRON[3]); rect(img, 59, 28, 4, 1, IRON[3])
-    # Reflektor (jeszcze świeci), tylna lampa, zderzaki.
-    rect(img, 81, 30, 4, 4, BULB[2]); rect(img, 82, 31, 2, 2, BULB[3])
-    rect(img, 4, 29, 3, 4, paint[3])
-    rect(img, 79, 40, 8, 3, IRON[2]); rect(img, 1, 39, 7, 3, IRON[2])
-    # Nadkola i koła z kołpakami.
-    for wx in (20, 68):
-        ell(img, wx, 42, 11, 10, lambda nx, ny: paint[0])
-        ell(img, wx, 43, 9, 8.5, lambda nx, ny: IRON[1] if ny < -.55 else IRON[0])
-        ell(img, wx, 43, 4.5, 4.2, lambda nx, ny: IRON[3] if nx + ny < 0 else IRON[2])
-        img.put(wx, 43, IRON[0])
-    # Rdza, glony na dachu i pąkle.
-    for cx, cy, rx, ry in ((12, 37, 7, 4), (77, 36, 5, 4), (50, 39, 8, 3), (33, 11, 4, 2)):
-        patch(img, cx, cy, rx, ry, RUST, rng, .7)
-    patch(img, 50, 10, 9, 3, MOSS, rng, .8)
-    patch(img, 8, 25, 6, 3, MOSS, rng, .7)
-    for _ in range(9):
-        x, y = rng.randrange(8, 80), rng.randrange(26, 40)
-        if img.get(x, y) and img.get(x, y)[3] == 255:
-            img.put(x, y, IVORY[2])
-            img.put(x + 1, y + 1, IVORY[0])
+@frame(UW, 'urinals', 96, 46)
+def uw_urinals(img):
+    """Trzy pisuary z przegródkami; nad jednym wciąż mruga zielona dioda."""
+    rng = random.Random(263)
+    for i, x in enumerate((8, 38, 68)):
+        cx = x + 10
+        rect(img, cx - 2, 1, 4, 8, IRON[2]); rect(img, cx - 2, 1, 1, 8, IRON[3])
+        poly(img, [(cx - 8, 9), (cx + 8, 9), (cx + 9, 26), (cx + 4, 36), (cx - 4, 36), (cx - 9, 26)],
+             lambda x, y: PORC[3] if x < cx - 4 else PORC[2] if x < cx + 4 else PORC[1])
+        ell(img, cx, 21, 5.5, 10, lambda nx, ny: PORC[0] if ny < -.2 else PORC[1])
+        ell(img, cx, 29, 3, 2, WATERBLUE[1])
+        rect(img, cx - 1, 36, 2, 7, IRON[1])
+        img.put(cx + 1, 4, GLOW[3] if i == 1 else IRON[0])
+    for x in (2, 32, 62, 92):
+        box3(img, x, 8, 3, 30, DOOR, 2)
+    patch(img, 80, 30, 6, 6, MOSS, rng, .6)
+    patch(img, 20, 34, 4, 6, RUST, rng, .55)
     outline(img, OUT)
+    shadow(img, 48, 42, 45, 4)
     return img
 
 
-@frame(UW, 'piano', 56, 54)
-def uw_piano(img):
-    """Zatopione pianino: czarny korpus, klawiatura z czarnymi klawiszami, otwarta klapa, świecznik, stołek."""
-    rng = random.Random(234)
-    # Klapa i korpus (góra + front).
-    poly(img, [(6, 4), (48, 4), (52, 12), (4, 12)], lambda x, y: PIANO[3] if y < 6 else PIANO[2])
-    poly(img, [(4, 12), (52, 12), (52, 36), (4, 36)], lambda x, y: PIANO[1])
-    rect(img, 6, 14, 44, 12, PIANO[2])
-    rect(img, 6, 14, 44, 1, PIANO[3])
-    rect(img, 11, 17, 34, 6, PIANO[0])
-    # Nuty na pulpicie.
-    rect(img, 22, 15, 12, 10, IVORY[2])
-    for y in (17, 19, 21):
-        rect(img, 23, y, 10, 1, IRON[0])
-    img.put(26, 18, IRON[0]); img.put(30, 20, IRON[0])
-    # Klawiatura.
-    rect(img, 2, 28, 52, 9, PIANO[0])
-    for x in range(4, 52, 3):
-        rect(img, x, 29, 2, 7, IVORY[3] if x % 2 else IVORY[2])
-    for i, x in enumerate(range(6, 50, 3)):
-        if i % 7 not in (2, 6):
-            rect(img, x, 29, 1, 4, PIANO[0])
-    # Brakujący klawisz i nogi.
-    rect(img, 31, 29, 3, 7, PIANO[0])
-    for x in (6, 46):
-        rect(img, x, 37, 4, 9, PIANO[1])
-        rect(img, x, 37, 1, 9, PIANO[3])
-    rect(img, 12, 38, 32, 2, PIANO[2])
-    # Świecznik.
-    for x in (9, 45):
-        rect(img, x, 1, 2, 5, BRASS[2])
-        img.put(x, 0, BRASS[3])
-    patch(img, 50, 10, 6, 8, MOSS, rng, .65)
-    patch(img, 8, 40, 5, 6, MOSS, rng, .6)
-    speckle(img, VERDI[1], 8, rng, only={PIANO[1], PIANO[2]})
+@frame(UW, 'desk', 68, 48)
+def uw_desk(img):
+    """Biurko z monitorem kineskopowym (wciąż świeci), klawiaturą, kubkiem i papierami."""
+    rng = random.Random(264)
+    box3(img, 4, 22, 60, 9, WOOD, 5)
+    for x in (6, 56):
+        rect(img, x, 31, 5, 13, WOOD[1]); rect(img, x, 31, 2, 13, WOOD[2])
+    rect(img, 44, 31, 12, 10, WOOD[1])
+    for y in (33, 37):
+        rect(img, 45, y, 10, 1, WOOD[0]); rect(img, 49, y + 1, 2, 1, BRASS[2])
+    # Monitor.
+    box3(img, 18, 4, 24, 18, PORC, 3)
+    rect(img, 21, 9, 16, 10, ok(.30, .040, 220))
+    rect(img, 22, 10, 14, 8, GLOW[0])
+    for y in (11, 13, 15):
+        rect(img, 23, y, rng.randrange(5, 11), 1, GLOW[2])
+    img.put(23 + 9, 16, GLOW[3])
+    rect(img, 27, 22, 8, 2, PORC[1])
+    # Klawiatura i mysz.
+    rect(img, 18, 24, 24, 4, PORC[1])
+    for x in range(19, 41, 2):
+        img.put(x, 25, PORC[3]); img.put(x, 26, PORC[3])
+    ell(img, 46, 26, 2, 1.5, PORC[2])
+    # Kubek i teczki.
+    rect(img, 9, 18, 6, 6, RED[2]); rect(img, 9, 18, 6, 1, RED[3]); rect(img, 15, 20, 2, 2, RED[1])
+    for x, y, c in ((49, 19, PAPER[2]), (52, 16, PAPER[3]), (55, 20, YELLOW[1])):
+        poly(img, [(x, y), (x + 8, y + 1), (x + 7, y + 5), (x - 1, y + 4)], c)
+    patch(img, 8, 29, 6, 4, MOSS, rng, .6)
+    speckle(img, WOOD[3], 10, rng, only={WOOD[2]})
     outline(img, OUT)
-    shadow(img, 28, 46, 27, 6)
+    shadow(img, 34, 43, 33, 4)
     return img
 
 
-@frame(UW, 'bell', 40, 44)
-def uw_bell(img):
-    """Dzwon z brązu w mule, ze śniedzią i pękniętym brzegiem."""
-    rng = random.Random(235)
-    ell(img, 20, 8, 5, 4, lambda nx, ny: VERDI[1])
-    ell(img, 20, 8, 2, 1.5, CLR)
-    for y in range(9, 34):
-        t = (y - 9) / 25
-        half = 7 + 9 * t ** 1.7 + (3 if y > 30 else 0)
-        for x in range(int(20 - half), int(20 + half)):
-            nx = (x + .5 - 20) / half
-            img.put(x, y, lit(BRASS, nx, -0.15, -0.02))
-    for y in (14, 27):
-        for x in range(img.w):
-            c = img.get(x, y)
-            if c and c[3]:
-                img.put(x, y, BRASS[0])
-    ell(img, 20, 34, 19, 5, lambda nx, ny: BRASS[2] if ny < 0 else BRASS[1])
-    ell(img, 20, 35, 14, 3, ok(.22, .045, 230))
-    ball(img, 21, 36, 3, 2.5, BRASS, -.1)
-    patch(img, 12, 22, 7, 10, VERDI, rng, .8)
-    patch(img, 28, 31, 8, 5, VERDI, rng, .7)
-    patch(img, 24, 12, 4, 4, VERDI, rng, .7)
-    poly(img, [(31, 36), (34, 31), (36, 37)], CLR)
+@frame(UW, 'copier', 60, 46)
+def uw_copier(img):
+    """Kserokopiarka z otwartą klapą; wokół pływają kartki, lampa skanera świeci."""
+    rng = random.Random(265)
+    poly(img, [(12, 2), (44, 4), (46, 14), (14, 14)], lambda x, y: PORC[1] if y < 6 else PORC[0])
+    box3(img, 8, 14, 40, 26, PORC, 4)
+    rect(img, 11, 15, 30, 2, GLOW[2])
+    rect(img, 11, 20, 34, 1, PORC[0]); rect(img, 11, 29, 34, 1, PORC[0])
+    rect(img, 36, 22, 9, 5, IRON[1]); img.put(38, 23, GLOW[3]); img.put(41, 23, RED[2]); img.put(43, 25, YELLOW[2])
+    rect(img, 13, 31, 20, 2, IRON[1])
+    poly(img, [(46, 24), (56, 21), (57, 25), (47, 28)], PAPER[2])
+    for x, y, a in ((2, 30, 1), (49, 36, -1), (1, 39, -1), (51, 9, 1)):
+        poly(img, [(x, y), (x + 7, y + 2 * a), (x + 6, y + 6 + a), (x - 1, y + 4)], PAPER[3] if a > 0 else PAPER[2])
+        line(img, x + 1, y + 2, x + 5, y + 2 + a, IRON[2])
+    patch(img, 12, 36, 6, 4, MOSS, rng, .6)
+    patch(img, 46, 16, 4, 5, RUST, rng, .5)
     outline(img, OUT)
-    shadow(img, 22, 39, 18, 5)
+    shadow(img, 29, 41, 26, 4)
     return img
 
 
-@frame(UW, 'anchor', 40, 48)
-def uw_anchor(img):
-    """Kotwica oparta w mule i kawał łańcucha."""
-    rng = random.Random(236)
-    ell(img, 20, 7, 6, 6, lambda nx, ny: IRON[2] if ny < 0 else IRON[1])
-    ell(img, 20, 7, 3, 3, CLR)
-    rect(img, 18, 11, 4, 28, IRON[2])
-    rect(img, 18, 11, 1, 28, IRON[3])
-    rect(img, 21, 11, 1, 28, IRON[0])
-    rect(img, 9, 15, 22, 4, IRON[2])
-    rect(img, 9, 15, 22, 1, IRON[3])
-    for x in (8, 31):
-        ball(img, x, 17, 3, 3, IRON)
-    arm = curve([(4, 29), (8, 46), (32, 46), (36, 29)], 40)
-    tube(img, arm, 5, 5, IRON)
-    for tip, sgn in (((4, 30), -1), ((36, 30), 1)):
-        poly(img, [(tip[0] - 4, tip[1] + 4), (tip[0], tip[1] - 6), (tip[0] + 4, tip[1] + 4)], lambda x, y: IRON[2] if x < tip[0] else IRON[1])
-    patch(img, 20, 34, 5, 9, RUST, rng, .7)
-    patch(img, 10, 40, 6, 4, RUST, rng, .7)
-    patch(img, 33, 36, 4, 6, MOSS, rng, .6)
+@frame(UW, 'cart', 60, 50)
+def uw_cart(img):
+    """Wózek sprzątaczki: mop, wiadro, płyny i worek na śmieci."""
+    rng = random.Random(266)
+    tube(img, curve([(46, 2), (42, 20), (40, 36)], 30), 2.4, 2.4, WOOD)
+    ball(img, 47, 4, 4, 3, IVORY)
+    for i in range(6):
+        line(img, 46 + i - 2, 5, 43 + i * 2, 13 + (i % 2) * 2, IVORY[1])
+    # Worek.
+    ball(img, 11, 27, 10, 13, IRON, -.12)
+    rect(img, 8, 12, 6, 4, IRON[1])
+    # Wózek.
+    box3(img, 18, 22, 32, 6, WATERBLUE, 2)
+    box3(img, 18, 36, 32, 5, WATERBLUE, 2)
+    for x in (18, 48):
+        rect(img, x, 16, 2, 28, IRON[2])
+    for x, ramp in ((21, PINK), (27, MOSS), (33, ORANGE)):
+        rect(img, x, 15, 4, 7, ramp[1]); rect(img, x, 15, 1, 7, ramp[2]); rect(img, x + 1, 13, 2, 2, PORC[2])
+    box3(img, 26, 29, 16, 8, YELLOW, 2)
+    for x in (21, 45):
+        ell(img, x, 45, 3, 3, IRON[0]); ell(img, x, 45, 1.2, 1.2, IRON[2])
+    patch(img, 46, 40, 5, 4, RUST, rng, .6)
+    patch(img, 8, 36, 6, 4, MOSS, rng, .55)
     outline(img, OUT)
-    shadow(img, 22, 44, 18, 4)
+    shadow(img, 30, 46, 28, 3)
     return img
 
 
-@frame(UW, 'chain', 20, 44)
-def uw_chain(img):
-    """Łańcuch zwisający z muru (ogniwa na przemian)."""
-    y = 1
-    i = 0
-    while y < 40:
-        cx = 10 + int(round(math.sin(y / 9) * 2))
-        if i % 2 == 0:
-            ell(img, cx, y + 4, 3.5, 4.5, lambda nx, ny: IRON[3] if nx < -0.3 else IRON[1])
-            ell(img, cx, y + 4, 1.3, 2.4, CLR)
+def toilet(img, state):
+    """Sedes z rezerwuarem; stan 0 — zamknięta deska, 1 — uchylona, 2 — otwarta, a w środku złota kaczka."""
+    cistern_tank(img, 5, 3, 18, 13)
+    porcelain_bowl(img, 14, 22, 11, water=state > 0)
+    if state == 0:
+        ell(img, 14, 23, 11, 4.5, lambda nx, ny: PORC[3] if ny < -.2 else PORC[2])
+        ell(img, 14, 23, 7, 2.5, PORC[2])
+        line(img, 8, 26, 20, 26, PORC[1])
+    else:
+        lift = 6 if state == 1 else 11
+        ell(img, 14, 22 - lift, 10, 3 + lift / 3, lambda nx, ny: PORC[2] if nx * nx + ny * ny > .45 else PORC[1])
+        if state == 2:
+            ball(img, 14, 22, 4, 3, YELLOW, .1)
+            ball(img, 17, 19, 2.4, 2.4, YELLOW, .15)
+            img.put(18, 18, IRON[0]); rect(img, 19, 19, 2, 1, ORANGE[1])
+    patch(img, 8, 14, 3, 3, RUST, random.Random(267), .5)
+    patch(img, 22, 33, 4, 3, MOSS, random.Random(268), .6)
+    return done(img, (15, 36, 12, 3))
+
+
+for _s in range(3):
+    def _fn(img, state=_s):
+        toilet(img, state)
+    UW[f'wc_{_s}'] = (28, 40, _fn)
+
+
+@frame(UW, 'toilet', 28, 40)
+def uw_toilet(img):
+    """Otwarty sedes, który wciąż bulgocze."""
+    cistern_tank(img, 5, 3, 18, 14)
+    porcelain_bowl(img, 14, 23, 11)
+    ell(img, 14, 17, 10, 3.5, lambda nx, ny: PORC[2] if nx * nx + ny * ny > .4 else PORC[1])
+    rect(img, 22, 6, 3, 1, IRON[3])
+    patch(img, 6, 6, 4, 6, MOSS, random.Random(269), .55)
+    done(img, (15, 36, 12, 3))
+
+
+@frame(UW, 'sink', 30, 50)
+def uw_sink(img):
+    """Pojedyncza umywalka z lusterkiem i kapiącym kranem."""
+    rect(img, 5, 1, 20, 22, IRON[2]); rect(img, 5, 1, 20, 1, IRON[3])
+    rect(img, 7, 3, 16, 18, ok(.60, .050, 220))
+    line(img, 9, 17, 17, 5, ok(.82, .030, 210), 2)
+    rect(img, 14, 23, 2, 6, IRON[3]); rect(img, 14, 23, 6, 2, IRON[3])
+    img.put(19, 27, WATERBLUE[3])
+    poly(img, [(2, 29), (28, 29), (25, 37), (18, 40), (12, 40), (5, 37)], lambda x, y: PORC[2] if x < 18 else PORC[1])
+    ell(img, 15, 29.5, 13, 3, lambda nx, ny: PORC[3] if abs(ny) > .4 else PORC[1])
+    ell(img, 15, 30, 8, 1.5, WATERBLUE[1])
+    rect(img, 12, 40, 6, 6, PORC[1]); rect(img, 12, 40, 2, 6, PORC[2])
+    patch(img, 8, 36, 4, 4, RUST, random.Random(270), .5)
+    done(img, (15, 46, 10, 3))
+
+
+@frame(UW, 'cooler', 22, 48)
+def uw_cooler(img):
+    """Dystrybutor wody z baniakiem — pod wodą zupełnie niepotrzebny, ale wciąż bulgocze."""
+    ell(img, 11, 10, 8, 9, lambda nx, ny: WATERBLUE[3] if nx < -.4 else WATERBLUE[2] if nx < .35 else WATERBLUE[1])
+    for y in (6, 11, 15):
+        rect(img, 4, y, 14, 1, WATERBLUE[1])
+    rect(img, 8, 18, 6, 3, WATERBLUE[0])
+    box3(img, 3, 21, 16, 23, PORC, 3)
+    rect(img, 6, 26, 10, 7, PORC[0])
+    rect(img, 7, 26, 2, 3, RED[2]); rect(img, 12, 26, 2, 3, WATERBLUE[1])
+    rect(img, 7, 32, 8, 1, IRON[2])
+    patch(img, 17, 40, 4, 6, MOSS, random.Random(271), .6)
+    done(img, (11, 45, 10, 3))
+
+
+@frame(UW, 'cabinet', 28, 42)
+def uw_cabinet(img):
+    """Szafa na akta z wysuniętą szufladą pełną teczek."""
+    rng = random.Random(272)
+    box3(img, 3, 6, 20, 32, IRON, 3)
+    for y in (10, 19, 28):
+        rect(img, 5, y, 15, 8, IRON[2]); rect(img, 5, y, 15, 1, IRON[3]); rect(img, 10, y + 3, 5, 1, IRON[0])
+    box3(img, 2, 21, 24, 9, IRON, 2)
+    for i, ramp in enumerate((YELLOW, PAPER, PINK, PAPER, YELLOW)):
+        rect(img, 4 + i * 4, 16 + (i % 2), 3, 6, ramp[2])
+        rect(img, 4 + i * 4, 16 + (i % 2), 3, 1, ramp[3])
+    patch(img, 6, 34, 5, 5, RUST, rng, .65)
+    patch(img, 20, 8, 4, 4, MOSS, rng, .5)
+    done(img, (14, 39, 13, 3))
+
+
+@frame(UW, 'chair', 30, 32)
+def uw_chair(img):
+    """Obrotowe krzesło biurowe."""
+    rect(img, 8, 2, 14, 13, DOOR[1]); rect(img, 9, 3, 12, 11, DOOR[2]); rect(img, 9, 3, 12, 2, DOOR[3])
+    rect(img, 14, 15, 2, 5, IRON[1])
+    ell(img, 15, 19, 10, 4, lambda nx, ny: DOOR[2] if ny < 0 else DOOR[1])
+    rect(img, 14, 22, 3, 5, IRON[2])
+    for dx in (-9, -4, 5, 10):
+        line(img, 15, 26, 15 + dx, 29, IRON[2])
+        rect(img, 14 + dx, 29, 2, 2, IRON[0])
+    patch(img, 11, 10, 3, 4, MOSS, random.Random(273), .5)
+    done(img, (15, 29, 12, 3))
+
+
+@frame(UW, 'plant', 28, 42)
+def uw_plant(img):
+    """Biurowa roślina w donicy — jako jedyna świetnie się tu czuje."""
+    rng = random.Random(274)
+    for i in range(9):
+        tx, ty = rng.uniform(3, 25), rng.uniform(3, 18)
+        tube(img, curve([(14, 30), (14 + (tx - 14) * .3, 18), (tx, ty)], 14), 2, 1.4, MOSS, -.1)
+        ell(img, tx, ty, 3.6, 2.4, lambda nx, ny: MOSS[3] if ny < -.2 else MOSS[2] if nx < .4 else MOSS[1])
+    poly(img, [(6, 29), (22, 29), (19, 39), (9, 39)], lambda x, y: RUST[2] if x < 16 else RUST[1])
+    rect(img, 5, 28, 18, 3, RUST[3])
+    done(img, (15, 39, 11, 3))
+
+
+@frame(UW, 'bin', 22, 26)
+def uw_bin(img):
+    """Kosz pełen mokrych papierów."""
+    poly(img, [(3, 8), (19, 8), (17, 23), (5, 23)], lambda x, y: IRON[2] if x < 12 else IRON[1])
+    for x in range(6, 17, 3):
+        line(img, x, 10, x, 21, IRON[0])
+    ell(img, 11, 8, 9, 3, IRON[3]); ell(img, 11, 8, 7, 2, IRON[0])
+    for cx, cy in ((8, 7), (13, 5), (16, 8), (11, 8)):
+        ball(img, cx, cy, 3, 2.6, PAPER, .05)
+    ball(img, 3, 21, 2.6, 2.2, PAPER)
+    done(img, (12, 23, 9, 2))
+
+
+@frame(UW, 'wetfloor', 22, 28)
+def uw_wetfloor(img):
+    """Żółta tabliczka „uwaga, mokra podłoga” — spóźniona o kilkadziesiąt lat."""
+    poly(img, [(6, 2), (16, 2), (20, 25), (2, 25)], lambda x, y: YELLOW[2] if x < 12 else YELLOW[1])
+    rect(img, 8, 4, 6, 2, IRON[0])
+    img.put(12, 9, IRON[0]); img.put(13, 9, IRON[0]); img.put(12, 10, IRON[0]); img.put(13, 10, IRON[0])
+    line(img, 12, 11, 9, 16, IRON[0], 2)
+    line(img, 10, 13, 15, 12, IRON[0]); line(img, 10, 13, 6, 12, IRON[0])
+    line(img, 9, 16, 14, 17, IRON[0]); line(img, 9, 16, 6, 20, IRON[0])
+    line(img, 5, 22, 17, 22, IRON[0])
+    rect(img, 2, 25, 3, 2, YELLOW[0]); rect(img, 17, 25, 3, 2, YELLOW[0])
+    done(img, (12, 25, 10, 3))
+
+
+@frame(UW, 'mopbucket', 28, 38)
+def uw_mopbucket(img):
+    """Wiadro z wyżymaczką i mopem."""
+    tube(img, curve([(22, 2), (17, 14), (13, 24)], 24), 2.4, 2.4, WOOD)
+    poly(img, [(3, 18), (23, 18), (21, 33), (5, 33)], lambda x, y: YELLOW[2] if x < 9 else YELLOW[1] if x < 18 else YELLOW[0])
+    ell(img, 13, 18, 10, 3.5, YELLOW[3]); ell(img, 13, 18, 8, 2.4, WATERBLUE[0])
+    for i in range(7):
+        line(img, 12, 17, 6 + i * 2, 20 + (i % 3), IVORY[1])
+    box3(img, 15, 12, 9, 7, IRON, 2)
+    for x in (7, 19):
+        ell(img, x, 34, 2, 2, IRON[0])
+    patch(img, 6, 30, 4, 4, RUST, random.Random(275), .6)
+    done(img, (14, 34, 12, 3))
+
+
+@frame(UW, 'floorlamp', 22, 58)
+def uw_floorlamp(img):
+    """Lampa biurowa na wysokiej nodze — abażur wciąż świeci."""
+    rect(img, 10, 14, 2, 39, IRON[2]); rect(img, 10, 14, 1, 39, IRON[3])
+    ell(img, 11, 53, 7, 2.6, lambda nx, ny: IRON[2] if ny < 0 else IRON[1])
+    poly(img, [(6, 3), (16, 3), (20, 15), (2, 15)], lambda x, y: BULB[2] if x < 12 else BULB[1])
+    rect(img, 3, 15, 17, 2, BULB[3])
+    rect(img, 6, 3, 11, 1, BULB[3])
+    patch(img, 14, 9, 5, 5, MOSS, random.Random(276), .4)
+    done(img, (12, 54, 8, 2))
+
+
+@frame(UW, 'roll', 20, 14)
+def uw_roll(img):
+    """Rozwinięta rolka papieru toaletowego."""
+    tube(img, curve([(8, 9), (13, 13), (15, 8), (19, 11)], 24), 3, 3, PAPER, .05)
+    ell(img, 6, 7, 5, 5, lambda nx, ny: PAPER[3] if ny < .1 else PAPER[2])
+    ell(img, 6, 7, 2, 2, IRON[1])
+    done(img)
+
+
+@frame(UW, 'sheets', 22, 16)
+def uw_sheets(img):
+    """Kilka namokłych kartek z biura."""
+    for pts, c in (([(2, 6), (11, 3), (13, 11), (4, 13)], PAPER[2]), ([(9, 4), (19, 6), (17, 14), (8, 12)], PAPER[3])):
+        poly(img, pts, c)
+    for y, x0 in ((7, 10), (9, 11), (11, 10)):
+        line(img, x0, y, x0 + 6, y + 1, IRON[2])
+    done(img)
+
+
+@frame(UW, 'mug', 14, 13)
+def uw_mug(img):
+    """Kubek „najlepszy pracownik” — przewrócony."""
+    ball(img, 6, 6, 4.5, 4.5, PORC)
+    ell(img, 3.5, 6, 2, 4, IRON[1])
+    rect(img, 8, 5, 2, 3, RED[2])
+    ell(img, 11, 7, 2, 3, PORC[1]); ell(img, 11, 7, .8, 1.6, CLR)
+    done(img, (8, 10, 5, 2))
+
+
+@frame(UW, 'keyboard', 24, 12)
+def uw_keyboard(img):
+    """Klawiatura z kilkoma brakującymi klawiszami."""
+    rng = random.Random(277)
+    rect(img, 2, 2, 20, 8, PORC[1]); rect(img, 2, 2, 20, 1, PORC[2])
+    for y in (4, 6, 8):
+        for x in range(3, 20, 3):
+            if rng.random() > .2:
+                rect(img, x, y, 2, 1, PORC[3])
+    line(img, 20, 2, 23, 0, IRON[1])
+    done(img)
+
+
+@frame(UW, 'pipes', 26, 40)
+def uw_pipes(img):
+    """Rury na licu muru z zaworem i zaciekiem."""
+    for x, ramp in ((6, IRON), (16, RUST)):
+        rect(img, x, 0, 4, 36, ramp[2]); rect(img, x, 0, 1, 36, ramp[3]); rect(img, x + 3, 0, 1, 36, ramp[0])
+        for y in (8, 26):
+            rect(img, x - 1, y, 6, 3, ramp[1])
+    ell(img, 8, 18, 5, 5, lambda nx, ny: RED[2] if nx * nx + ny * ny > .4 else RED[0])
+    img.put(8, 18, RED[3])
+    rect(img, 17, 35, 2, 4, WATERBLUE[2])
+    patch(img, 17, 18, 3, 8, MOSS, random.Random(278), .6)
+    done(img)
+
+
+@frame(UW, 'dryer', 20, 22)
+def uw_dryer(img):
+    """Suszarka do rąk."""
+    box3(img, 3, 2, 14, 12, PORC, 3)
+    rect(img, 6, 14, 8, 3, IRON[2]); rect(img, 7, 16, 6, 1, IRON[0])
+    img.put(14, 7, GLOW[3]); rect(img, 6, 7, 6, 2, PORC[0])
+    for x in (7, 10, 13):
+        img.put(x, 19, WATERBLUE[3])
+    done(img)
+
+
+@frame(UW, 'sign_wc', 24, 18)
+def uw_sign(img):
+    """Tabliczka WC z dwiema sylwetkami."""
+    rect(img, 1, 1, 22, 15, WATERBLUE[1]); rect(img, 1, 1, 22, 1, WATERBLUE[3])
+    for cx, skirt in ((7, False), (16, True)):
+        ell(img, cx, 4.5, 1.8, 1.8, PORC[3])
+        if skirt:
+            poly(img, [(cx - 1, 7), (cx + 1, 7), (cx + 3, 12), (cx - 3, 12)], PORC[3])
         else:
-            rect(img, cx - 1, y + 1, 2, 7, IRON[2])
-            rect(img, cx - 1, y + 1, 1, 7, IRON[3])
-        y += 6
-        i += 1
-    patch(img, 10, 30, 4, 10, RUST, random.Random(237), .4)
-    return done(img)
+            rect(img, cx - 2, 7, 4, 5, PORC[3])
+        rect(img, cx - 1, 12, 1, 3, PORC[3]); rect(img, cx + 1, 12, 1, 3, PORC[3])
+    rect(img, 11, 3, 1, 11, PORC[2])
+    done(img)
 
 
-@frame(UW, 'column', 78, 32)
-def uw_column(img):
-    """Powalona kolumna: trzy bębny z żłobkowaniem i oderwana głowica."""
-    rng = random.Random(238)
-    for x0, x1, dy in ((3, 26, 0), (28, 50, 3), (52, 62, -1)):
-        y0, y1 = 7 + dy, 23 + dy
-        for y in range(y0, y1):
-            ny = (y + .5 - (y0 + y1) / 2) / ((y1 - y0) / 2)
-            for x in range(x0, x1):
-                c = lit(STONE, 0, ny, .02)
-                if (y - y0) % 4 == 2:
-                    c = STONE[max(0, STONE.index(c) - 1)]
-                img.put(x, y, c)
-        ell(img, x1 - 1, (y0 + y1) / 2, 4, (y1 - y0) / 2, lambda nx, ny: STONE[3] if nx < 0 else STONE[2])
-        ell(img, x1 - 1, (y0 + y1) / 2, 2, (y1 - y0) / 4, STONE[1])
-    poly(img, [(63, 4), (74, 8), (73, 27), (62, 25)], lambda x, y: STONE[3] if y < 14 else STONE[2])
-    ball(img, 69, 9, 5, 4, STONE, .05)
-    ball(img, 68, 24, 5, 4, STONE, -.1)
-    for _ in range(10):
-        x, y = rng.randrange(3, 66), rng.randrange(24, 28)
-        rect(img, x, y, 2, 2, STONE[2])
-    patch(img, 18, 10, 12, 5, MOSS, rng, .65)
-    patch(img, 55, 20, 9, 5, MOSS, rng, .55)
-    outline(img, OUT)
-    shadow(img, 40, 27, 38, 4)
-    return img
+@frame(UW, 'clock', 18, 18)
+def uw_clock(img):
+    """Zegar biurowy, który stanął za pięć dwunasta."""
+    ell(img, 9, 9, 8, 8, IRON[1]); ell(img, 9, 9, 6.5, 6.5, PORC[3])
+    for a in range(0, 360, 30):
+        img.put(int(9 + 5 * math.cos(math.radians(a))), int(9 + 5 * math.sin(math.radians(a))), IRON[2])
+    line(img, 9, 9, 7, 5, IRON[0]); line(img, 9, 9, 8, 3, IRON[0])
+    line(img, 10, 4, 13, 11, ok(.70, .030, 210))
+    done(img)
+
+
+@frame(UW, 'poster', 22, 22)
+def uw_poster(img):
+    """Plakat „myj ręce”: krany, dłonie i krople (napis za mały, by go czytać)."""
+    rect(img, 1, 1, 20, 19, PAPER[2]); rect(img, 1, 1, 20, 4, RED[2])
+    rect(img, 3, 2, 16, 1, PAPER[3])
+    rect(img, 9, 6, 5, 2, IRON[2]); rect(img, 9, 8, 2, 2, IRON[2])
+    for y in (11, 13):
+        img.put(10, y, WATERBLUE[1])
+    ball(img, 8, 16, 4, 2.5, ORANGE, .2); ball(img, 14, 16, 4, 2.5, ORANGE, .15)
+    poly(img, [(15, 20), (21, 20), (21, 14)], CLR)
+    poly(img, [(15, 20), (21, 14), (17, 16)], PAPER[1])
+    done(img)
 
 
 @frame(UW, 'vending', 32, 50)
@@ -538,24 +750,6 @@ def uw_vending(img):
     return img
 
 
-@frame(UW, 'lamp', 24, 60)
-def uw_lamp(img):
-    """Latarnia uliczna — zgięta, ale żarówka wciąż świeci."""
-    rng = random.Random(240)
-    rect(img, 8, 14, 3, 40, IRON[1])
-    rect(img, 8, 14, 1, 40, IRON[3])
-    tube(img, curve([(9, 15), (9, 3), (17, 3), (17, 10)], 30), 3, 3, IRON)
-    poly(img, [(12, 9), (22, 9), (21, 12), (13, 12)], IRON[2])
-    ell(img, 17, 14, 5, 3.5, lambda nx, ny: BULB[3] if nx < .2 and ny < .3 else BULB[2])
-    ell(img, 9.5, 54, 7, 3, lambda nx, ny: IRON[2] if ny < 0 else IRON[1])
-    rect(img, 6, 30, 7, 2, IRON[2])
-    patch(img, 9, 40, 3, 12, RUST, rng, .55)
-    patch(img, 10, 52, 6, 4, MOSS, rng, .6)
-    outline(img, OUT)
-    shadow(img, 12, 56, 10, 3)
-    return img
-
-
 @frame(UW, 'tv', 42, 36)
 def uw_tv(img):
     """Dwa stare telewizory: dolny martwy z pękniętym ekranem, na górnym komunikat „do wieży” (strzałka w górę)."""
@@ -583,195 +777,6 @@ def uw_tv(img):
     outline(img, OUT)
     shadow(img, 21, 33, 20, 3)
     return img
-
-
-@frame(UW, 'diver', 34, 32)
-def uw_diver(img):
-    """Mosiężny hełm nurka z okienkami, obok ołowiany but — ktoś tu kiedyś schodził."""
-    rng = random.Random(242)
-    ell(img, 14, 24, 13, 5, lambda nx, ny: BRASS[1] if ny < 0 else BRASS[0])
-    ball(img, 14, 14, 11, 11, BRASS, .03)
-    ell(img, 12, 15, 5.5, 5.5, BRASS[0])
-    ell(img, 12, 15, 4, 4, lambda nx, ny: ok(.70, .070, 200) if nx + ny < -.4 else ok(.30, .050, 220))
-    for a in range(0, 360, 60):
-        img.put(int(12 + 5 * math.cos(math.radians(a))), int(15 + 5 * math.sin(math.radians(a))), BRASS[3])
-    ell(img, 22, 13, 3, 3.5, BRASS[0]); ell(img, 22, 13, 1.6, 2, ok(.35, .05, 220))
-    rect(img, 11, 1, 6, 3, BRASS[2])
-    for x in range(5, 25, 4):
-        img.put(x, 24, BRASS[3])
-    # But z ołowianą podeszwą.
-    rect(img, 25, 18, 6, 8, WOOD[1]); rect(img, 25, 18, 2, 8, WOOD[2])
-    rect(img, 25, 26, 8, 3, IRON[1]); rect(img, 25, 26, 8, 1, IRON[2])
-    patch(img, 20, 8, 5, 4, VERDI, rng, .7)
-    patch(img, 5, 22, 5, 4, VERDI, rng, .6)
-    outline(img, OUT)
-    shadow(img, 18, 28, 16, 4)
-    return img
-
-
-def amphora(img, broken, seed):
-    rng = random.Random(seed)
-    if broken:
-        poly(img, [(3, 14), (6, 8), (10, 11), (13, 7), (17, 15), (14, 21), (6, 21)], lambda x, y: RUST[2] if x < 9 else RUST[1])
-        ell(img, 10, 13, 5, 3, ok(.24, .05, 30))
-        poly(img, [(18, 19), (23, 17), (22, 22)], RUST[2])
-        rect(img, 1, 21, 4, 2, RUST[1])
-    else:
-        ball(img, 12, 15, 7, 8, RUST, .03)
-        rect(img, 9, 3, 6, 6, RUST[2]); rect(img, 9, 3, 2, 6, RUST[3])
-        rect(img, 8, 2, 8, 2, RUST[3])
-        for side, x in ((-1, 6), (1, 18)):
-            tube(img, curve([(12 + side * 3, 5), (x + side * 2, 6), (x, 12)], 16), 2, 2, RUST)
-        rect(img, 6, 14, 13, 1, RUST[0])
-        for x in range(7, 18, 3):
-            img.put(x, 16, IVORY[1])
-    patch(img, 8, 18, 4, 3, MOSS, rng, .6)
-    done(img, (12, 22, 9, 2))
-
-
-@frame(UW, 'amphora_0', 24, 25)
-def uw_amphora0(img):
-    amphora(img, False, 243)
-
-
-@frame(UW, 'amphora_1', 24, 25)
-def uw_amphora1(img):
-    amphora(img, True, 244)
-
-
-def starfish(img, ramp, rot):
-    pts = []
-    for i in range(10):
-        a = math.radians(rot + i * 36 - 90)
-        r = 8 if i % 2 == 0 else 3.4
-        pts.append((9 + math.cos(a) * r, 9 + math.sin(a) * r))
-    poly(img, pts, lambda x, y: ramp[2] if x + y < 17 else ramp[1])
-    for i in range(5):
-        a = math.radians(rot + i * 72 - 90)
-        for r in (2, 4, 6):
-            img.put(int(9 + math.cos(a) * r), int(9 + math.sin(a) * r), ramp[3])
-    done(img, (10, 11, 8, 7))
-
-
-@frame(UW, 'starfish_0', 19, 19)
-def uw_star0(img):
-    starfish(img, ORANGE, 8)
-
-
-@frame(UW, 'starfish_1', 19, 19)
-def uw_star1(img):
-    starfish(img, PINK, 33)
-
-
-@frame(UW, 'urchin', 20, 18)
-def uw_urchin(img):
-    rng = random.Random(245)
-    for i in range(22):
-        a = math.radians(i * 360 / 22 + rng.uniform(-5, 5))
-        r = rng.uniform(7, 9)
-        line(img, 10, 9, 10 + math.cos(a) * r, 9 + math.sin(a) * r * .85, PURPLE[1 if math.sin(a) > 0 else 2])
-    ball(img, 10, 9, 5, 4.5, PURPLE, -.05)
-    for p in ((8, 7), (12, 10), (10, 12)):
-        img.put(p[0], p[1], PURPLE[3])
-    return done(img, (11, 13, 8, 4), out=False)
-
-
-@frame(UW, 'tire', 24, 20)
-def uw_tire(img):
-    ell(img, 12, 10, 11, 8, lambda nx, ny: IRON[1] if ny < -.3 else IRON[0])
-    for i in range(14):
-        a = math.radians(i * 360 / 14)
-        img.put(int(12 + math.cos(a) * 9.4), int(10 + math.sin(a) * 6.6), IRON[2])
-    ell(img, 12, 10, 5.5, 3.6, IRON[2])
-    ell(img, 12, 10.5, 4, 2.4, SILT[1])
-    patch(img, 17, 14, 6, 4, MOSS, random.Random(246), .6)
-    return done(img, (13, 15, 10, 4))
-
-
-def brain(img, ramp, seed):
-    rng = random.Random(seed)
-    ball(img, 16, 14, 14, 11, ramp)
-    for k in range(7):
-        x, y = rng.randrange(6, 26), rng.randrange(6, 20)
-        dx = rng.choice((-1, 1))
-        for i in range(10):
-            c = img.get(x, y)
-            if c and c[3]:
-                img.put(x, y, ramp[0])
-                if img.get(x, y - 1) and img.get(x, y - 1)[3]:
-                    img.put(x, y - 1, ramp[3])
-            x += dx
-            y += rng.choice((-1, 0, 0, 1))
-    done(img, (18, 23, 13, 4))
-
-
-@frame(UW, 'brain_0', 32, 28)
-def uw_brain0(img):
-    brain(img, PINK, 247)
-
-
-@frame(UW, 'brain_1', 32, 28)
-def uw_brain1(img):
-    brain(img, MOSS, 248)
-
-
-def clam(img, open_):
-    """Muszla olbrzymia: dolna połówka z żebrami, górna unosi się i odsłania perłę."""
-    lower = [(3, 17), (8, 27), (18, 30), (28, 27), (33, 17)]
-    poly(img, lower, lambda x, y: PURPLE[2] if (x + 3) % 6 < 3 else PURPLE[1])
-    for x in range(3, 34):
-        img.put(x, 17 + (1 if (x // 3) % 2 else 0), PURPLE[3])
-    if open_ == 0:
-        upper = [(3, 17), (6, 9), (18, 5), (30, 9), (33, 17), (28, 19), (18, 20), (8, 19)]
-        poly(img, upper, lambda x, y: PURPLE[3] if (x + 3) % 6 < 2 else PURPLE[2])
-    else:
-        lift = 6 if open_ == 1 else 11
-        ell(img, 18, 18, 13, 5, lambda nx, ny: PINK[3] if ny > 0 else PINK[2])
-        upper = [(4, 16 - lift // 2), (7, 9 - lift // 2 - 3), (18, 1), (29, 9 - lift // 2 - 3), (32, 16 - lift // 2), (18, 18 - lift)]
-        poly(img, upper, lambda x, y: PURPLE[2] if (x + 3) % 6 < 2 else PURPLE[1])
-        if open_ == 2:
-            ball(img, 18, 17, 5, 5, GLOW, .15)
-            img.put(16, 15, GLOW[3]); img.put(17, 15, GLOW[3])
-        else:
-            ball(img, 18, 19, 3.5, 3, GLOW, .1)
-    return done(img, (19, 29, 16, 4))
-
-
-@frame(UW, 'clam_0', 36, 33)
-def uw_clam0(img):
-    return clam(img, 0)
-
-
-@frame(UW, 'clam_1', 36, 33)
-def uw_clam1(img):
-    return clam(img, 1)
-
-
-@frame(UW, 'clam_2', 36, 33)
-def uw_clam2(img):
-    return clam(img, 2)
-
-
-def anemone(img, ramp, phase, seed):
-    rng = random.Random(seed)
-    ell(img, 14, 23, 7, 4, lambda nx, ny: ramp[1] if ny < 0 else ramp[0])
-    for i in range(11):
-        bx = 8 + i * 1.2
-        sway = math.sin(phase * 2.1 + i * .9) * 3
-        top = 6 + abs(i - 5) * 1.3 + rng.uniform(-1.5, 1.5)
-        tx = 3 + i * 2.2 + sway
-        pts = curve([(bx, 22), (bx + (tx - bx) * .2, 15), (tx, top)], 14)
-        tube(img, pts, 2.6, 1.6, ramp, .06 if i % 2 else -.06)
-        ex, ey = pts[-1]
-        rect(img, ex - .5, ey - 1, 2, 2, GLOW[2] if i % 3 else GLOW[3])
-    done(img, (15, 25, 9, 3))
-
-
-for _k, _ramp in enumerate((PINK, PURPLE)):
-    for _f in range(3):
-        def _fn(img, ramp=_ramp, f=_f, seed=250 + _k):
-            anemone(img, ramp, f, seed)
-        UW[f'anemone{_k}_{_f}'] = (28, 28, _fn)
 
 
 @frame(UW, 'duck', 16, 15)
@@ -802,34 +807,23 @@ for _k, _ramp in enumerate((ORANGE, GLOW, PINK)):
         UW[f'fish{_k}_{_f}'] = (16, 11, _fn)
 
 
-def crab(img, step):
-    ball(img, 11, 8, 6, 4.5, RED)
+def frog(img, step):
+    """Żaba z góry — w zalanych toaletach czuje się jak u siebie."""
     for side in (-1, 1):
-        for i, y in enumerate((7, 10, 12)):
-            off = 1 if (i + step) % 2 else 0
-            line(img, 11 + side * 5, y, 11 + side * (9 - off), y + 1 + off, RED[1])
-        line(img, 11 + side * 4, 5, 11 + side * 7, 2 + step, RED[2], 2)
-        ball(img, 11 + side * 8, 2 + step, 2.3, 2.3, RED, .1)
-    img.put(9, 4, IRON[0]); img.put(13, 4, IRON[0])
+        line(img, 11 + side * 3, 10, 11 + side * (8 + step), 13 + step, MOSS[1], 2)
+        line(img, 11 + side * (8 + step), 13 + step, 11 + side * 6, 15, MOSS[1])
+        line(img, 11 + side * 4, 6, 11 + side * 8, 4 - step, MOSS[1])
+    ball(img, 11, 8, 5.5, 5, MOSS)
+    for side in (-1, 1):
+        ball(img, 11 + side * 3, 3, 2.2, 2.2, MOSS, .15)
+        img.put(11 + side * 3, 3, IRON[0])
     done(img)
 
 
 for _f in range(2):
     def _fn(img, step=_f):
-        crab(img, step)
-    UW[f'crab_{_f}'] = (23, 16, _fn)
-
-
-@frame(UW, 'bigfish', 120, 48)
-def uw_bigfish(img):
-    """Cień wielkiej ryby przepływającej nad dnem — sama ciemna sylwetka (gra rysuje ją półprzezroczyście)."""
-    c = ok(.14, .040, 230)
-    poly(img, curve([(116, 24), (100, 6), (60, 6), (26, 22)], 30) + curve([(26, 22), (60, 40), (100, 42), (116, 24)], 30), c)
-    poly(img, [(30, 23), (4, 6), (12, 24), (4, 42)], c)
-    poly(img, [(70, 9), (54, 0), (60, 10)], c)
-    poly(img, [(80, 38), (62, 47), (68, 36)], c)
-    img.put(104, 19, ok(.60, .10, 160)); img.put(105, 19, ok(.60, .10, 160))
-    return img
+        frog(img, step)
+    UW[f'frog_{_f}'] = (23, 17, _fn)
 
 
 # ================= Komnaty Pułapek =================

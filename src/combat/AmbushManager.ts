@@ -156,7 +156,7 @@ export class AmbushManager {
 
   constructor(private readonly deps: AmbushDeps) {
     this.gates = findRoomEntrances(deps.floor, deps.room);
-    // Krok 234: przedmiot, który ktoś z drużyny może wziąć (pusta pula — dowolny, na ziemi zamieni się w złoto).
+    // Krok 235: przedmiot, który ktoś z drużyny może wziąć (pusta pula — dowolny, na ziemi zamieni się w złoto).
     this.itemId = pickWeightedItem(deps.itemPool.length > 0 ? deps.itemPool : ITEM_POOL, deps.rng)!;
     this.flightPath = this.planFlight();
     const picked = pickAmbushVariant(AMBUSH_VARIANTS, deps.rng, this.flightPath !== null);

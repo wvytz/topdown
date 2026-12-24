@@ -80,7 +80,7 @@ describe('computeWeaponEffects', () => {
     const tick = (n: number) => computeWeaponEffects(many(ItemId.FireFist, n), ITEM_EFFECTS).meleeStatus.burn?.tickDamage;
     expect([1, 2, 3, 4, 5].map(heal)).toEqual([2, 3, 4, 4, 4]);
     expect([1, 2, 3, 4, 5].map(tick)).toEqual([3, 5, 6, 7, 7]);
-    // Krok 234: powyżej tablicy poziomów leczenie już nie rośnie.
+    // Krok 235: powyżej tablicy poziomów leczenie już nie rośnie.
     expect(heal(30)).toBe(ITEM_EFFECTS.vampireFang.heal.at(-1));
   });
 

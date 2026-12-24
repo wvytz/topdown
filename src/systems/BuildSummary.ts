@@ -33,7 +33,7 @@ export function summarizeBuild(
     // Krok 170: relikwia bossa — jedna sztuka, bez poziomu.
     if (item.kind === ItemKind.Relic) return { id, color: item.color, title: `◆ ${item.name} (relikwia)`, detail: item.effect, evolved: false, tier: 1 };
     const level = Math.min(copies, config.maxLevel);
-    // Krok 234: statystyka rośnie z poziomem, efekt broni — siłą efektu.
+    // Krok 235: statystyka rośnie z poziomem, efekt broni — siłą efektu.
     const base = level > 1 ? (evolution?.next ?? item.effect) : item.effect;
     if (!evolution) {
       return { id, color: item.color, title: `${item.name} +${level}`, detail: base, evolved: false, tier: itemIconTier(id, item.kind, level, config) };

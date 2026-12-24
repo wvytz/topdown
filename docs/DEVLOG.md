@@ -7666,7 +7666,23 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Czeka na ocenę** `#ocena`: czy na prawdziwym telefonie przycina mniej. Backlog, gdyby nadal przycinało: poświata pochodni na PC w co-opie (Wysoka) to reszta przełączeń bufora — można obniżyć automat w co-opie; ramki i paski HUD rysowane co klatkę (ok. 600 prostokątów).
 
-## Krok 234 (laboratorium, gałąź `lab`): poziomy przedmiotów +1…+5 i pięć miejsc `#przedmioty` `#decyzja` `#ocena`
+## Krok 234 (laboratorium, gałąź `lab`): podwodny poziom to zatopione toalety biurowca `#zatopiona-cysterna` `#wystroj-biomow` `#grafika` `#decyzja` `#ocena`
+
+**Skąd (24.12.2026):** właściciel po kroku 232: „biom podwodny pamiętaj znajduje się w starej wieży. więc powinien mieć rzeczy dostępne w budynku np. starym biurowcu, albo możesz przerobić ten biom na zatopioną toaletę!” `#decyzja`
+
+**Co powstało.**
+- **Własne kafle** (etap 3 z planu cysterny): `flooded_wc` — płytki w szachownicę, mozaika w korytarzach, kratki ściekowe i wyrwane płytki, betonowe mury z białymi kafelkami i niebieskim paskiem na licach, podajniki, lusterka i kratki (`tools/wc_tiles.py`, `tools/tower_ruins_tiles.py --biome flooded_wc`, `FLOODED_WC_DRESSING`).
+- **Wystrój** zamiast łodzi, auta, posągu i koralowców: kabiny (jedna zajęta, jedna z urwanymi drzwiami), umywalki z pękniętymi lustrami, pisuary, sedesy — bulgoczące i takie, które unoszą deskę, gdy się podpłynie (w środku złota kaczka), biurka z monitorem, kserokopiarka, wózek sprzątaczki, dystrybutor wody, automat, szafy na akta, krzesła, rośliny, kosze, tabliczki „mokra podłoga”, rury, suszarki, zegary, plakaty; drobiazgi: rolki, kartki, kubki, klawiatury.
+- **Żywe:** ławice ryb i żaby (zamiast krabów); cień wielkiej ryby usunięty. Ze starych detali zostały beczki, rury, okruchy i grzyb.
+- Skrzynia „z wraku” to teraz biurowy sejf; turkus wody trochę jaśniejszy, żeby kafelki były czytelne.
+
+**Decyzje.** Rozgrywka bez zmian (tlen, bańki, prądy, meduzy, ośmiornice). Nazwy w kodzie (`Underwater*`, `?flooded=1`) zostają.
+
+**Testy i weryfikacja:** dekorowanie nowym arkuszem w `tests/dungeon/FloorDressing.test.ts`, zaktualizowane testy wystroju i atlasów; `npm run build` zielony, smoke bez błędów, scena w Chromium bez błędów konsoli. Nie sprawdzono na prawdziwym telefonie.
+
+**Czeka na ocenę** `#ocena`: czy to się czyta jako toalety, gęstość rzeczy, jasność wody.
+
+## Krok 235 (laboratorium, gałąź `lab`): poziomy przedmiotów +1…+5 i pięć miejsc `#przedmioty` `#decyzja` `#ocena`
 
 **Skąd (24.12.2026):** właściciel: „dodajmy poziomy jak w mu online +1 +2 i co trzeci poziom przedmiot będzie ewoluował w mocniejszą wersję siebie”. Po dokumencie projektowym `#decyzja` na karcie: „Tak, z 5 miejscami” — etap 1, tylko laboratorium.
 

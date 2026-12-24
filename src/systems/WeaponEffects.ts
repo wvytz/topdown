@@ -34,7 +34,7 @@ export const NO_WEAPON_EFFECTS: WeaponEffects = {
 };
 
 /**
- * Zlicza poziomy przedmiotów z efektem i zamienia je na efekty broni (krok 234: tablice według poziomu).
+ * Zlicza poziomy przedmiotów z efektem i zamienia je na efekty broni (krok 235: tablice według poziomu).
  * `baseMaxHp` — bazowe HP bohatera (bez Serc): od niego liczymy sufit leczenia kła (krok 117).
  */
 export function computeWeaponEffects(itemIds: readonly ItemId[], config: ItemEffectsConfig, baseMaxHp = 100): WeaponEffects {

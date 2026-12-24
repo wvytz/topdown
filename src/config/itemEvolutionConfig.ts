@@ -5,7 +5,7 @@ import { ItemId } from '@/core/lootTypes';
  * Przemiany przedmiotów (krok 150, `#decyzja` właściciela „trzy kopie to przemiana”): +1 i +2 wzmacniają liczbę,
  * +3 zmienia mechanikę, bez nowych przycisków (pad, telefon i co-op bez zmian).
  *
- * Poziomy (krok 234, `#decyzja` właściciela 24.12 „Tak, z 5 miejscami”): kopie to poziomy +1…+5, bohater nosi
+ * Poziomy (krok 235, `#decyzja` właściciela 24.12 „Tak, z 5 miejscami”): kopie to poziomy +1…+5, bohater nosi
  * najwyżej 5 różnych przedmiotów (relikwie osobno, bez poziomów); +4 i +5 dają mniejsze przyrosty niż +1…+3.
  * Tablice po przemianie zaczynają się od +3.
  *

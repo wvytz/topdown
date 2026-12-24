@@ -23,7 +23,7 @@ describe('usefulItemPool (krok 117)', () => {
     expect(ids).toContain(ItemId.Heart);
   });
 
-  it('krok 234: Buty wypadają do +4, na +5 już nie', () => {
+  it('krok 235: Buty wypadają do +4, na +5 już nie', () => {
     expect(pool(HeroId.Barbarian, many(ItemId.Boots, 4))).toContain(ItemId.Boots);
     expect(pool(HeroId.Barbarian, many(ItemId.Boots, 5))).not.toContain(ItemId.Boots);
   });

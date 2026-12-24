@@ -314,7 +314,7 @@ export class HudScene extends Phaser.Scene {
   private drawPartner(partner: HudPartnerData | null, time: number): void {
     for (const part of [this.partnerLabel, this.partnerHpText, this.partnerPortrait]) part.setVisible(partner !== null);
     if (!partner) {
-      // Bez grafiki: puste ramki miejsc (krok 234) należą tylko do partnera, którego nie ma.
+      // Bez grafiki: puste ramki miejsc (krok 235) należą tylko do partnera, którego nie ma.
       this.partnerItems.update([], null);
       return;
     }

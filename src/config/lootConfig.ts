@@ -8,7 +8,7 @@ import { RELIC_CONFIG } from '@/config/relicConfig';
 
 /**
  * Pula przedmiotów pasywnych (5 bazowych + 7 z efektem) — kumulują się w trakcie runu.
- * Krok 234: kopie to poziomy +1…+5 (limit i liczba miejsc w `ITEM_EVOLUTION`); tablice w `modifiers` to sumy na +1, +2, …
+ * Krok 235: kopie to poziomy +1…+5 (limit i liczba miejsc w `ITEM_EVOLUTION`); tablice w `modifiers` to sumy na +1, +2, …
  */
 export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
   [ItemId.Blade]: {
@@ -191,7 +191,7 @@ export const ITEM_DEFINITIONS: Readonly<Record<ItemId, ItemDefinition>> = {
   },
 };
 
-/** Siła efektów przedmiotów na poziomach +1, +2, … (krok 234; ostatnia wartość zostaje dla wyższych). */
+/** Siła efektów przedmiotów na poziomach +1, +2, … (krok 235; ostatnia wartość zostaje dla wyższych). */
 export const ITEM_EFFECTS: ItemEffectsConfig = {
   shuriken: { pierce: [1, 2, 3, 4, 5] },
   electricArrow: { stunMs: [900, 1200, 1500] },
@@ -282,7 +282,7 @@ export const LOOT_SCALING: LootScalingConfig = {
   goldPerFloor: 0.2,
 };
 
-/** Krok 234: złoto zamiast przedmiotu, którego nikt nie może już wziąć i nie ma czego ulepszać (rośnie z piętrem jak łupy). */
+/** Krok 235: złoto zamiast przedmiotu, którego nikt nie może już wziąć i nie ma czego ulepszać (rośnie z piętrem jak łupy). */
 export const ITEM_OVERFLOW_GOLD = 10;
 
 /**

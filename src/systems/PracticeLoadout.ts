@@ -74,7 +74,7 @@ export function simulatePracticeLoadout(
     sources[source] += 1;
   };
   const useful = () => usefulItemPool(ITEM_POOL, hero, items, ITEM_DEFINITIONS, STAT_LIMITS, ITEM_EFFECTS);
-  // Krok 234: jak w grze — z łupów tylko to, co da się jeszcze wziąć.
+  // Krok 235: jak w grze — z łupów tylko to, co da się jeszcze wziąć.
   const takeable = () => takeableItems(ITEM_POOL, items, ITEM_DEFINITIONS, ITEM_EFFECTS.evolution);
 
   for (let floor = 1; floor < targetFloor; floor += 1) {
