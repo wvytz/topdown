@@ -6867,6 +6867,16 @@ Wydarzenia w pokojach, przeklęta skrzynia, Passa, pęknięcia i atak kary miał
 
 **Czeka na ocenę:** tempo (3,0 → 1,75 s) i czas narastania, szerokość okna przy ścianie, czytelność czerwonych pasów w ciemnych piętrach, wygląd belki (rysowana w kodzie), hak kosy, wymiana płytek wstrzymania (2 s) w co-opie, czy 3 pasy wystarczą.
 
+## Krok 200 — Start gry nie pada, gdy przeglądarka nie pobierze arkusza kafli (poprawka błędu z testu Pochodni; laboratorium) `#ocena` `#diagnostyka`
+
+**Skąd:** właściciel 16.12.2026, po odpaleniu testu Pochodni na `/topdown/lab/` w przeglądarce, w której dawno nie grał: na ekranie startowym komunikat „TypeError: can't access property „groups", e is undefined” (Firefox).
+
+**Przyczyna:** to nie próba Pochodni. `BootScene.create` woła `registerTorchAnimation(…, this.cache.json.get(jsonKey))` dla arkuszy kafli wszystkich biomów. Gdy przeglądarka nie pobrała któregokolwiek JSON-a (np. zepsuty wpis w cache po wdrożeniach), Phaser kończył ładowanie normalnie, a `tileset` był `undefined` → `tileset.groups` (w Chromium: „Cannot read properties of undefined (reading 'groups')”). Błąd dotyczył więc każdego linku, także Zalewanej komnaty i Wahadeł, ale tylko w przeglądarce z uszkodzonym plikiem. W raportach D1 nie ma tego błędu (żaden tester go nie zgłosił).
+
+**Co weszło:** `core/assetRetry.ts` (czysto: co brakuje, adres z `?retry=N`, komunikat). `BootScene` po ładowaniu sprawdza arkusze kafli (JSON, PNG, klatki), brakujące pobiera ponownie (2 próby, z parametrem omijającym cache) i dopiero potem rzuca czytelny błąd „Nie udało się pobrać plików gry (…). Odśwież stronę z pominięciem cache (Ctrl+F5)”; do dziennika F9 trafia `tileset-missing`.
+
+**Testy:** `tests/core/assetRetry.test.ts`. W przeglądarce (Playwright, blokada `graveyard_tileset.json`): stary kod — `reading 'groups'` (odtworzone); nowy kod — 404 w cache na pierwszym żądaniu: gra startuje po ponowieniu; plik zablokowany na stałe: komunikat o odświeżeniu zamiast `groups`. Próby Pochodnie, Zalewana komnata i Wahadła przeszły w Chromium bez błędów strony.
+
 ## Krok 201b — Czarodziejka po przejściu gry (numer 201 dzielony z wpisem „Tablica wyników”; kolejność scalenia: Tablica 201, reset 202, Czarodziejka 201b): słabszy promień, Supernowa z rozbiegiem, falami i Przeciążeniem (laboratorium) `#ocena` `#czarodziejka` `#balans` `#supernowa`
 
 **Skąd:** właściciel (20.12.2026) przeszedł grę Czarodziejką (7 pięter, 886 zł, 22 przedmioty, 2 przemiany): „wydaje się zbyt silna, a jej superumiejętność jest bardzo niewidoczna i brakuje jej impactu”. Rdzeń klasy (ciągły promień + chód ze spowolnieniem) zostaje bez zmian (decyzja z kroku 180).
@@ -7703,6 +7713,16 @@ Ta sama warstwa co w kroku 214 (`effects/BossStageFx.ts`), tylko nowe motywy w `
 
 **Czeka na ocenę** `#ocena`: układ obu sal, czytelność regipsu pod wodą, HP stworków. Backlog: bot może na chwilę wejść w regips (ratuje go teleport), ośmiornice jako cel do bicia, łup z gabinetu.
 
+## Krok 235: poprawki telefonu z laboratorium w grze testerów `#sterowanie` `#wydajnosc` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel: „jak ta mobilna poprawka? do testowania pod standardowym linkiem?” i „nie no musisz wdrożyć tą poprawkę”.
+
+**Co trafiło z `lab` do `main`:** kroki 227 (tryb arcade i naprawy dotyku), 228 (guziki z ikonami), 231 (suwak AUTO dla każdej postaci) i 233 (płynność na telefonie i w co-opie). Reszta laboratorium (próby, cysterna, Komnaty Pułapek, czcionka, ekran nagrody) zostaje w `lab`.
+
+**Dopasowania przy przenoszeniu:** pauza i suwak AUTO mają tę samą szerokość co w `lab` (116), bo przy węższej napis „AUTO” dotykał krawędzi, a gałka wystawała; `TRIAL_SCENES` jest puste (sceny prób są tylko w `lab`); czas trzymania kierunku ucieczki to `TOUCH_ESCAPE.holdMs` (w `lab` z `dashTravelConfig`); poza kadrem nierysowany jest pokój zgniatacza; `public/lab.html` i `LightTrialView` nie istnieją na `main`. Wpisy kroków powyżej powstały w laboratorium.
+
+**Weryfikacja:** `npm run build` (3326 testów), `npm run smoke` solo i `--coop` bez błędów, zrzuty dotyku w emulacji (Pixel 7 i 667×375), suwak AUTO przełącza się i zapisuje. Na prawdziwym telefonie nie sprawdzone.
+
 ## Krok 236: czysty ekran główny i świąteczny przelot `#ocena` `#decyzja`
 
 **Skąd (24.12.2026):** właściciel ze zrzutem menu: „oczyśćmy trochę ten przeładowany ekran główny. zostawmy tylko Kontynuuj, Nowa Wspinaczka oraza co-op. tekst stereowanie zastąpmy zębatką i dajmy obok przycisku mute”, a potem: „dodać małą animację z mikołajem oraz gwiazdom betlejemską przelatującymi raz po raz na tle naszego domyślnego widoku”.
@@ -7733,3 +7753,33 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Testy i weryfikacja:** nowy `tests/systems/itemLevels.test.ts`, `npm run build` zielony (3713 testów); budżet przedmiotów na run bez zmian (17,1); zrzuty z Chromium: HUD, „Moje przedmioty”, karty za bossa; `npm run smoke` solo, `--coop` i `--bot` (wynik w opisie PR).
 
 **Czeka na ocenę** `#ocena`: czy 5 miejsc to nie za mało, czy przemiany dochodzą w odpowiednim tempie, czy przyrosty +4/+5 czuć.
+
+## Krok 237: całe laboratorium w grze testerów `#decyzja`
+
+**Skąd:** właściciel 24.12: „Wdrażaj i scalaj”.
+
+**Co weszło:** gałąź `lab` (kroki 195–236) scalona do `main`, plus gotowa poprawka z PR #138 (krok 200, ponawianie arkuszy kafli). Testerzy dostają m.in. zabójcze próby w zwykłej wspinaczce (od piętra 2), Zatopione toalety i Komnaty Pułapek, poziomy przedmiotów +1…+5 i 5 miejsc, nowe ikony i ekran nagrody, czcionkę z lat 80, oprawę bossów, wir miotły i poprawki dasha.
+
+**Decyzje przy scalaniu:**
+- `public/lab.html` nie trafia do gry testerów (`tools/deploy-pages.mjs` usuwa go poza `--subdir lab`).
+- `?spin=0` robi teraz run testowy — bez tego dałoby się wyłączyć atak bossa z wynikiem na tablicy.
+- PR #10 (stary wpis DEVLOG z października) zostawiony bez zmian.
+
+## Krok 238 (laboratorium, gałąź `lab`): ikony statusów nad postaciami `#hud` `#elity` `#przedmioty` `#ocena`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem elity: „dodajmy wiersz nad tekstem z cechami potwora w którym umieścimy rząd ikonek statusów odpowiadających umiejętnościom/kategorii potwora. wszystko ma być ze sobą powiązane - umiejętność>status>kategoria. myślę o podobnym systemie do wyświetlania nad naszą postacią […] dodaj w opcjach 2 checkboxy”. Poprosił o propozycję do przetestowania.
+
+**Łańcuch** (`config/statusIconConfig.ts`): umiejętność (cecha elity, atak potwora, przedmiot, relikwia) → **status** (jedna ikona 13×13, znak 9×9) → **kategoria** (barwa ramki: Atak czerwona, Kontrola fioletowa, Obrona stalowa, Ruch błękitna, Życie zielona). Ten sam status ma tę samą ikonę u potwora i u bohatera (np. Szybki = Buty = Pośpiech; Wampiryczny = Wampirzy kieł = Wysysa życie). Test pilnuje, że każda cecha i każdy przedmiot mają status.
+
+**Co widać.**
+- Elita: nad napisem z cechami rząd ikon — najpierw cechy w kolejności słów, po odstępie sposób walki i efekty ataków (trucizna, spowolnienie, skok…). Zwykli wrogowie i bossowie bez ikon.
+- Bohater: pasek HP nad głową; nad nim pulsujące, „wypełnione” ikony tego, co właśnie działa (trucizna, spowolnienie, unieruchomienie, poślizg, tarcza); wyżej po jednej ikonie na status z przedmiotów (po 6 w rzędzie). Poziomy zostają w HUD. W co-opie pasek stoi nad trójkątem gracza.
+- Pauza → „Dźwięk i obraz”: dwa checkboxy (pasek HP, ikony statusów), domyślnie włączone, zapamiętane.
+- „Moje przedmioty”: pod nazwą ikona z podpisem „status · kategoria”.
+
+**Kod:** `systems/StatusIcons.ts` (które ikony), `effects/statusBadges.ts` (tekstury z siatek znaków), `effects/HeroOverhead.ts`, `EliteMarker`; `PlayerLoadout.items`; `DisplaySettings.overheadHp/overheadIcons`.
+
+**Testy i weryfikacja:** `tests/systems/statusIcons.test.ts`; `npm run build` i `npm run smoke` (wynik w opisie PR); Chromium: elity, co-op z botem, emulacja telefonu, pauza.
+
+**Czeka na ocenę** `#ocena`: wielkość i gęstość ikon nad postacią, czytelność znaków, podział na kategorie. Backlog: ikony u bossów i zwykłych wrogów, podpis ikony po najechaniu / dotknięciu.
+

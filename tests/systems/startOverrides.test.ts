@@ -48,6 +48,10 @@ describe('start z adresu — run testowy (krok 41g)', () => {
     expect(parseStartOverrides('?wagi=1')).toEqual({ practice: true });
   });
 
+  it('wyłączenie wiru miotły (krok 237) robi run testowy', () => {
+    expect(parseStartOverrides('?spin=0')).toEqual({ practice: true });
+  });
+
   it('adres wymusza zabójczą próbę (krok 197: ?torches=1)', () => {
     expect(parseStartOverrides('?torches=1').trial).toBe(DeadlyTrialKind.Torches);
     expect(parseStartOverrides('?memory=1').trial).toBe(DeadlyTrialKind.Memory);

@@ -43,6 +43,9 @@ import { dragTrailActive, showSlowTint } from '@/systems/DragTrail';
 import { RENDER_DEPTH } from '@/config/renderLayers';
 import { attachGroundShadow } from '@/effects/GroundShadow';
 import { JellyGuard } from '@/systems/Relics';
+import { attachHeroOverhead } from '@/effects/HeroOverhead';
+import type { HeroAfflictions } from '@/systems/StatusIcons';
+import type { ItemId } from '@/core/lootTypes';
 
 /** Krok 170: Korona Szlamu zbiła trafienie — scena pokazuje napis nad bohaterem. */
 export const PLAYER_JELLY_EVENT = 'player-jelly';
@@ -125,6 +128,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private stats: PlayerStats;
   private combat: PlayerCombatConfig;
   private weaponEffects: WeaponEffects;
+  /** Posiadane przedmioty (kopia z loadoutu) — nowa tablica przy każdej zmianie, po tym HUD nad głową poznaje zmianę. */
+  private items: readonly ItemId[];
+  /** Co-op: scena rysuje nad bohaterem trójkąt gracza (krok U5d) — pasek i ikony (krok 238) idą wyżej. */
+  seatMarked = false;
   /** Numer bieżącego dasha — Burzowy pęd rani każdego wroga raz na dash. */
   private dashCount = 0;
   /** Poślizg z kałuży (krok 125) i chwila ostatniego ruchu — krok czasu bezwładności. */
@@ -205,6 +212,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.stats = loadout.stats;
     this.combat = loadout.combat;
     this.weaponEffects = loadout.effects;
+    this.items = [...loadout.items];
     this.health = new Health(loadout.stats.maxHp, startHp ?? loadout.stats.maxHp);
     this.attackCycle = new AttackCycle(0, loadout.combat.attackCooldownMs);
     this.dash = new DashController(loadout.combat.dash);
@@ -234,6 +242,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.animator.play(this.visual.idle);
 
     this.aimMarker = scene.add.image(x, y, LOOT_ATLAS.key, LOOT_FRAMES.aim[0]).setDepth(RENDER_DEPTH.aimMarker);
+    attachHeroOverhead(this);
   }
 
   get isDead(): boolean {
@@ -247,6 +256,24 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** Numer bieżącego (lub ostatniego) dasha. */
+  /** Posiadane przedmioty — do ikon nad postacią (krok 238). */
+  get heldItems(): readonly ItemId[] {
+    return this.items;
+  }
+
+  /** Efekty działające teraz na bohatera (ikony nad postacią, krok 238). */
+  afflictions(now: number): HeroAfflictions {
+    return {
+      poisoned: this.status.isPoisoned(now),
+      burning: this.status.isBurning(now),
+      slowed: this.status.isSlowed(now),
+      paralyzed: this.status.isParalyzed(now),
+      rooted: this.root.isRooted(now),
+      slipping: this.isSlipping(now),
+      shielded: this.bloodShield > 0,
+    };
+  }
+
   get dashId(): number {
     return this.dashCount;
   }
@@ -272,6 +299,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.bloodShield = Math.min(this.bloodShield, loadout.effects.evolved.bloodShieldMax);
     this.combat = loadout.combat;
     this.weaponEffects = loadout.effects;
+    this.items = [...loadout.items];
     this.ultimateGauge.setPassiveMultiplier(loadout.effects.relics.ultimatePassiveMultiplier, now);
     this.health.setMax(loadout.stats.maxHp);
     this.kit = loadout.kit;

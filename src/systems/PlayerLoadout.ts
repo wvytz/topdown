@@ -18,6 +18,8 @@ export interface PlayerLoadout {
   readonly effects: WeaponEffects;
   /** Broń bohatera po przedmiotach: wręcz i strzał, magia Czarodziejki albo łuk. */
   readonly kit: HeroKit;
+  /** Posiadane przedmioty (po limitach) — ikony statusów nad postacią (krok 238). */
+  readonly items: readonly ItemId[];
 }
 
 const NO_MODIFIERS: Readonly<Record<keyof StatModifiers, number>> = {
@@ -120,6 +122,7 @@ export function computeLoadout(
     },
     effects: computeWeaponEffects(items, effectsConfig, baseStats.maxHp),
     kit: bottomlessKit(applyKitModifiers(baseKit, mods, limits), bottomless, quiver, chargedBoost),
+    items,
   };
 }
 

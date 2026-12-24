@@ -564,4 +564,5 @@ export class TouchScene extends Phaser.Scene {
     g.fillStyle(on ? 0xfff4d0 : 0xb0b0c4, 1).fillCircle(knobX, c.y, 9);
     label.setText(TOUCH_LABELS.autoSwitch).setColor(on ? '#f1e2a9' : '#9a9ab0').setPosition(c.x - 20, c.y);
   }
+
 }

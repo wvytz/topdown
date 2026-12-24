@@ -10,7 +10,14 @@ export function parseDisplaySettings(raw: unknown, defaults: DisplaySettings): D
     // Krok U1: pola dopisane do tego samego klucza — stary zapis (bez nich) dostaje wartości domyślne.
     quality: isQualityChoice(data.quality) ? data.quality : defaults.quality,
     reduceFlashes: typeof data.reduceFlashes === 'boolean' ? data.reduceFlashes : defaults.reduceFlashes,
+    overheadHp: typeof data.overheadHp === 'boolean' ? data.overheadHp : defaults.overheadHp,
+    overheadIcons: typeof data.overheadIcons === 'boolean' ? data.overheadIcons : defaults.overheadIcons,
   };
+}
+
+/** Krok 238: checkboxy nad postacią. */
+export function toggleOverhead(settings: DisplaySettings, field: 'overheadHp' | 'overheadIcons'): DisplaySettings {
+  return { ...settings, [field]: !settings[field] };
 }
 
 export function toggleFillWindow(settings: DisplaySettings): DisplaySettings {
