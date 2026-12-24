@@ -106,7 +106,7 @@ describe('pikselowy krój pisma (krok U7)', () => {
     expect(fontLook(8, UI_FONT_LOOK)).toMatchObject({ px: 8, outline: 2, shadow: 4, strip: 2 });
     expect(fontLook(1, UI_FONT_LOOK)).toMatchObject({ px: 1, outline: 1, strip: 1, shadow: 0, effects: false });
     expect(fontLook(2, UI_FONT_LOOK)).toMatchObject({ shadow: 0, effects: false });
-    // Krój z lat 80 (krok 228) jest szeroki — odstęp liter to 1 piksel fontu, jak w automatach.
+    // Krój z lat 80 (krok 230) jest szeroki — odstęp liter to 1 piksel fontu, jak w automatach.
     expect(fontLook(2, UI_FONT_LOOK).gap).toBe(2);
   });
 

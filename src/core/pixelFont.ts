@@ -3,7 +3,7 @@ import { FONT_DATA } from '@/core/pixelFontData';
 /**
  * Pikselowy krój pisma interfejsu (krok U7): jeden font na wszystkich ekranach gry, bez silnika.
  *
- * Litery i cyfry pochodzą z kroju z lat 80 (krok 228, `tools/pixel_font.py` → `pixelFontData.ts`).
+ * Litery i cyfry pochodzą z kroju z lat 80 (krok 230, `tools/pixel_font.py` → `pixelFontData.ts`).
  *
  * Siatka znaku: wiersz 0 = góra wersalika, wersaliki i cyfry mają 7 wierszy (0–6), małe litery — 5 (2–6),
  * wydłużenia w górę sięgają wiersza 0, w dół — do 8. Akcenty wersalików leżą w wierszach −3…−2 (wiersz −1

@@ -1,5 +1,5 @@
 """
-Krój interfejsu z lat 80 (krok 228): przerabia font z zewnątrz (licencja OFL) na siatkę pikseli
+Krój interfejsu z lat 80 (krok 230): przerabia font z zewnątrz (licencja OFL) na siatkę pikseli
 gry i zapisuje `src/core/pixelFontData.ts`. Gra nie ładuje pliku fontu — litery są danymi.
 
 Kroje (paczki npm `@fontsource/<nazwa>`, pliki `.woff` latin i latin-ext):

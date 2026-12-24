@@ -255,7 +255,7 @@ export class HudScene extends Phaser.Scene {
 
     this.goldText.setText(String(hud.gold));
     this.goldNoteText.setText(goldNote(hud, BOSS_RUSH_TEXT.goldSuffix)).setX(this.goldText.x + this.goldText.width + 6);
-    // Krok 229: na telefonie pasek bossa leży w tym samym wierszu co dopisek — krój z lat 80 jest szeroki.
+    // Krok 230: na telefonie pasek bossa leży w tym samym wierszu co dopisek — krój z lat 80 jest szeroki.
     this.goldNoteText.setVisible(!(currentPlatform() === 'mobile' && hud.boss));
     this.items.update(hud.items, this.bars);
     this.updateItemNotice(hud.itemNotice);

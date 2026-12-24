@@ -52,7 +52,7 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
-    ['Czcionka na lata 80 (krok 229)', 'Cała gra pisze teraz krojem z salonów gier (grube litery z pełnymi polskimi znakami). Zajrzyj do menu, na wybór bohatera, pauzę i karty za bossa. Działa w każdym eksperymencie z tej strony.', [
+    ['Czcionka na lata 80 (krok 230)', 'Cała gra pisze teraz krojem z salonów gier (grube litery z pełnymi polskimi znakami). Zajrzyj do menu, na wybór bohatera, pauzę i karty za bossa. Działa w każdym eksperymencie z tej strony.', [
       ['gra od menu', './'],
       ['gra na telefonie od menu', './mobile.html'],
       ['arena pierwszego bossa', './?hero={hero}&floor=1&seed=7&boss=1'],
@@ -74,11 +74,11 @@
       ['prawdziwa droga: Zalewana komnata → wpadnij do wody', './?hero={hero}&floor=2&seed=7&flood=1'],
       ['pod wodą z botem-partnerem', './?hero={hero}&floor=2&seed=7&flooded=1&bot=1'],
     ], '2026-12-21'],
-    ['Ekran nagrody za bossa (kroki 216–219)', 'Ekran „BOSS POKONANY — wybierz nagrodę”, surowo i ponuro: ciemne tło, matowe ramki w barwach rzadkości (bazowa — stal, efekt broni — bursztyn, karta rozwoju — zieleń, przemiana — matowe złoto, relikwia — karmazyn), prosty nagłówek z krzyżem, krótkie wejście kart, bez promieni, iskier i gwiazdek (krok 218 zdjął „świętowanie”). Krok 219: tło jeszcze bardziej ascetyczne, a wybranie karty PRZEMIANY odpala animację ewolucji jak w Pokémonach (biała sylwetka zmienia się ze starej ikony w nową coraz szybciej, błysk, poświata i pierścienie; klik pomija). Naprawione tytuły kart (były pod ramką) i nachodzenie „PRZEMIANA” na kropki poziomu. Test: wejdź na arenę bossa i naciśnij B (tryb dev pokonuje bossa).', [
+    ['Ekran nagrody za bossa (kroki 216–229)', 'Ekran „BOSS POKONANY — wybierz nagrodę”, surowo i ponuro: ciemne tło, matowe ramki w barwach rzadkości (bazowa — stal, efekt broni — bursztyn, karta rozwoju — zieleń, przemiana — matowe złoto, relikwia — karmazyn), prosty nagłówek z krzyżem, krótkie wejście kart, bez promieni, iskier i gwiazdek (krok 218 zdjął „świętowanie”). Krok 219: tło jeszcze bardziej ascetyczne. Krok 229: przemiana jako podgląd na samej karcie — ikona wiruje, zmienia się ze starej formy w nową i wraca; po wybraniu karty jeszcze jeden obrót i nowa forma zostaje. Naprawione tytuły kart (były pod ramką) i nachodzenie „PRZEMIANA” na kropki poziomu. Test: wejdź na arenę bossa i naciśnij B (tryb dev pokonuje bossa).', [
       ['arena bossa piętra 4 → B pokonuje bossa (bohater z przycisków u góry)', './?hero={hero}&floor=4&seed=7&boss=1'],
       ['piętro 6, relikwia sprzątaczek (po B)', './?hero={hero}&floor=6&seed=1&boss=1'],
       ['piętro 7, relikwia Wiedźmy (po B)', './?hero={hero}&floor=7&seed=1&boss=1'],
-    ], '2026-12-21'],
+    ], '2026-12-24'],
     ['Upgrade wizualny bossów — paczki 1–2 (kroki 214–215)', 'Wszyscy bossowie wspinaczki (Król Szlamu, pajęczy duet, Pożeracz, Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma) dostają oprawę: aura z cząstek (bąble szlamu, zarodniki, jedwab), poświata na posadzce, pierścień pyłu przy wejściu i bogatsza śmierć (pierścienie i odłamki). Bez zmian mechaniki. Trzeci link wyłącza oprawę do porównania.', [
       ['Król Szlamu (piętro 1)', './?hero={hero}&floor=1&seed=7&boss=1'],
       ['pajęczy duet (piętro 2)', './?hero={hero}&floor=2&seed=7&boss=1'],

@@ -29,7 +29,7 @@ export const HERO_SELECT_BOT_TEXT = 'Z BOTEM · bot gra bohaterem po twoim · ru
 export const HERO_SELECT_LAYOUT = {
   centerX: GAME_WIDTH / 2,
   title: { y: 44, fontSize: 30, letterSpacing: 1 },
-  // Trzy karty (krok 82: łucznik) mieszczą się w szerokości gry: 3 × 292 + 2 × 16 = 908 px (krok 229: krój z lat 80 jest szerszy).
+  // Trzy karty (krok 82: łucznik) mieszczą się w szerokości gry: 3 × 292 + 2 × 16 = 908 px (krok 230: krój z lat 80 jest szerszy).
   card: { width: 292, height: 340, gap: 16, top: 104, borderWidth: 3 },
   /** Postać na karcie: skala całkowita (pixel-perfect), środek względem górnej krawędzi karty. */
   sprite: { scale: 3, offsetY: 104 },
