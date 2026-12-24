@@ -296,6 +296,37 @@ def aim_frames():
     return frames
 
 
+def column_frames():
+    """Rzymska kolumna pod nagrodę (32x32, krok 244): plinta, baza, żłobkowany trzon, głowica i abakus z marmuru."""
+    dark, mid, light, shine = BONE[0], BONE[0], BONE[1], BONE[2]
+    img = Img(SHRINE, SHRINE)
+
+    def slab(x0, x1, y0, y1, top=shine, body=light, shade=mid):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                img.put(x, y, top if y == y0 else (shade if x >= x1 - 3 or y == y1 - 1 else body))
+
+    slab(6, 26, 28, 31)  # plinta
+    slab(8, 24, 26, 28)  # torus bazy
+    # Trzon: żłobki co 3 px, światło z lewej.
+    for y in range(12, 26):
+        for x in range(10, 22):
+            groove = (x - 10) % 3 == 2
+            if x >= 19:
+                c = IRON[2] if groove else dark
+            else:
+                c = mid if groove else (shine if x < 13 else light)
+            img.put(x, y, c)
+    slab(9, 23, 10, 12)  # szyjka
+    slab(8, 24, 8, 10)  # echinus
+    slab(6, 26, 5, 8)  # abakus
+    # Pęknięcie — ruiny pamiętają upadek.
+    for x, y in ((15, 14), (15, 15), (14, 16), (14, 17), (13, 18)):
+        img.put(x, y, IRON[1])
+    outline(img, OUT)
+    return [('column_0', img)]
+
+
 def shrine_frames():
     """Kapliczka 32x32: kamienny postument w palecie C i kula — aktywna (puls 4 klatki) albo zgasła."""
     W = PALETTE.wall_top
@@ -456,7 +487,7 @@ def build():
     small += [(f'shot_pierce_{i}', img) for i, img in enumerate(pierce_frames())]
     small += [(f'aim_{i}', img) for i, img in enumerate(aim_frames())]
     small += [(f'purse_{i}', img) for i, img in enumerate(purse_frames())]
-    big = shrine_frames() + cursed_chest_frames()
+    big = shrine_frames() + cursed_chest_frames() + column_frames()
 
     cols = 16
     small_rows = (len(small) + cols - 1) // cols

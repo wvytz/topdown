@@ -3,7 +3,7 @@ import { SoundCue, sound } from '@/audio/SoundBoard';
 import { CHOICE_VAULT_CONFIG as C, CHOICE_VAULT_VISUAL as V } from '@/config/choiceVaultConfig';
 import { ITEM_DEFINITIONS } from '@/config/lootConfig';
 import { RENDER_DEPTH } from '@/config/renderLayers';
-import { LOOT_ATLAS, itemFrames } from '@/config/spriteConfig';
+import { LOOT_ATLAS, LOOT_FRAMES, itemFrames } from '@/config/spriteConfig';
 import type { ItemDefinition, ItemId } from '@/core/lootTypes';
 import type { Rng } from '@/core/random';
 import type { Vector2 } from '@/core/types';
@@ -37,6 +37,7 @@ interface Pedestal {
   readonly at: Vector2;
   readonly icon: Phaser.GameObjects.Image;
   readonly base: Phaser.GameObjects.Graphics;
+  readonly column: Phaser.GameObjects.Image;
   readonly label: UiText;
 }
 
@@ -66,10 +67,11 @@ export class ChoiceVaultSite {
     this.state.items.forEach((id, i) => {
       const at = { x: center.x + (i - (count - 1) / 2) * spacing, y: center.y };
       const def = ITEM_DEFINITIONS[id];
-      const base = scene.add.graphics().setDepth(RENDER_DEPTH.shrine);
-      const icon = scene.add.image(at.x, at.y - 12, LOOT_ATLAS.key, itemFrames(id, def.kind)[0]).setScale(C.iconScale).setDepth(RENDER_DEPTH.item);
+      const base = scene.add.graphics().setDepth(RENDER_DEPTH.shrine - 0.01);
+      const column = scene.add.image(at.x, at.y + V.columnBottomPx, LOOT_ATLAS.key, LOOT_FRAMES.column[0]).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.shrine);
+      const icon = scene.add.image(at.x, at.y - V.iconLiftPx, LOOT_ATLAS.key, itemFrames(id, def.kind)[0]).setScale(C.iconScale).setDepth(RENDER_DEPTH.item);
       const label = uiText(scene, at.x, at.y + 16, '', { color: V.colors.taken, align: 'center' }).setOrigin(0.5, 0).setDepth(RENDER_DEPTH.worldText).setVisible(false);
-      this.pedestals.push({ at, icon, base, label });
+      this.pedestals.push({ at, icon, column, base, label });
       this.drawBase(i, 0);
     });
     diag.note('choice-vault', { items: this.state.items.join(','), heroes: deps.party.members.length });
@@ -93,15 +95,17 @@ export class ChoiceVaultSite {
     return this.state.items.map((_, i) => i).filter((i) => this.state.ownerOf(i) === null && this.deps.canTake(hero, this.state.items[i]!));
   }
 
+  /** Poświata wokół nagrody; po wzięciu gaśnie, a kolumna ciemnieje. */
   private drawBase(index: number, now: number): void {
-    const { at, base } = this.pedestals[index]!;
+    const { at, base, column } = this.pedestals[index]!;
     const taken = this.state.ownerOf(index) !== null;
-    const pulse = taken ? 0 : 0.5 + 0.5 * Math.sin(now / 380 + index);
     base.clear();
-    if (!taken) base.fillStyle(V.glow, 0.1 + 0.1 * pulse).fillCircle(at.x, at.y - 6, 22);
-    base.fillStyle(taken ? V.takenDim : V.base, 1).fillRect(at.x - 14, at.y + 2, 28, 10);
-    base.fillStyle(taken ? V.takenDim : V.baseTop, 1).fillRect(at.x - 14, at.y + 2, 28, 3);
-    base.lineStyle(1, taken ? V.takenDim : V.baseEdge, 1).strokeRect(at.x - 14, at.y + 2, 28, 10);
+    if (taken) {
+      column.setTint(V.takenTint);
+      return;
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(now / 380 + index);
+    base.fillStyle(V.glow, 0.1 + 0.1 * pulse).fillCircle(at.x, at.y - V.iconLiftPx, 15);
   }
 
   update(now: number, interactPressed: (hero: Player) => boolean): void {
@@ -171,7 +175,7 @@ export class ChoiceVaultSite {
       const keep = this.state.ownerOf(i) !== null;
       // Reszta przedmiotów rozwiewa się; wzięte gasną razem z podpisem.
       scene.tweens.add({ targets: [p.icon, p.label], alpha: 0, duration: keep ? 500 : 700, onComplete: () => { p.icon.destroy(); p.label.destroy(); } });
-      scene.tweens.add({ targets: p.base, alpha: 0, duration: 800, onComplete: () => p.base.destroy() });
+      scene.tweens.add({ targets: [p.base, p.column], alpha: 0, duration: 800, onComplete: () => { p.base.destroy(); p.column.destroy(); } });
     });
     scene.tweens.add({ targets: this.title, alpha: 0, duration: 800, onComplete: () => { this.title.destroy(); this.prompt.destroy(); } });
     this.deps.onDone?.();

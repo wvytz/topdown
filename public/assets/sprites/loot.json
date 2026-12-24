@@ -2779,6 +2779,26 @@
     "w": 32,
     "h": 32
    }
+  },
+  "column_0": {
+   "frame": {
+    "x": 320,
+    "y": 224,
+    "w": 32,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 32
+   }
   }
  },
  "meta": {
@@ -2787,7 +2807,7 @@
   "image": "loot.png",
   "format": "RGBA8888",
   "size": {
-   "w": 320,
+   "w": 352,
    "h": 256
   },
   "scale": "1",
