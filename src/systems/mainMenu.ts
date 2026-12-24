@@ -17,7 +17,7 @@ export enum MenuEntry {
 
 /**
  * Pozycje na ekranie głównym. Krok 236 (prośba właściciela: „oczyśćmy przeładowany ekran”): zostały trzy wiersze,
- * a „Sterowanie” to zębatka obok głośnika (ostatnia w kolejności kursora). Schowane pozycje (`BotCoop`, `BossRush`,
+ * a krok 238 przywrócił areny bossów (cztery). „Sterowanie” to zębatka obok głośnika (ostatnia w kolejności kursora). Schowane pozycje (`BotCoop`,
  * `FloorSelect`, `Load`) mają dalej swój kod w scenie menu — żeby którąś przywrócić, wystarczy dopisać ją tutaj
  * (`Load` razem z `SAVE_CONFIG.manualSlots`).
  */
@@ -25,6 +25,7 @@ export const MENU_ORDER: readonly MenuEntry[] = [
   MenuEntry.Continue,
   MenuEntry.NewTower,
   MenuEntry.Coop,
+  MenuEntry.BossRush,
   MenuEntry.Controls,
 ];
 

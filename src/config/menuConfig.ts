@@ -30,7 +30,7 @@ export const MENU_PALETTE = {
 
 export const MENU_LAYOUT = {
   /** Lewy panel z pozycjami menu (z dala od wieży na środku i napisów TOP / DOWN). */
-  menu: { x: 32, y: 184, width: 316, height: 200, padX: 22, firstItemY: 52, step: 44, fontSize: 17, letterSpacing: 2 },
+  menu: { x: 32, y: 184, width: 316, height: 200, padX: 22, firstItemY: 34, step: 40, fontSize: 17, letterSpacing: 2 },
   /**
    * Środkowe najlepsze wyniki (krok 94): wspinaczka i areny, między panelami menu i opisu.
    * Bez tła i ramki (krok 94a) — sam tekst z cieniem na tle wieży. Tytuły list na środku, wiersze wyników
@@ -50,7 +50,8 @@ export const MENU_LAYOUT = {
     icon: { facing: DEATH_HERO_ICON.facing, crop: DEATH_HERO_ICON.crop, sizePx: 16, gapPx: 4 },
   },
   /** Prawy panel z opisem. */
-  info: { x: 612, y: 184, width: 316, height: 200, padX: 18, padY: 18, titleFontSize: 15, fontSize: 12, lineSpacing: 5 },
+  /** Za długi tytuł łamie się na dwa wiersze (krok 238); opis stoi `titleGap` px pod nim, nie wyżej niż `bodyTop` pod tytułem. */
+  info: { x: 612, y: 184, width: 316, height: 200, padX: 18, padY: 18, titleFontSize: 15, fontSize: 12, lineSpacing: 5, titleGap: 12, bodyTop: 30 },
   hint: { y: 524, fontSize: 12, letterSpacing: 2 },
   /** Wejście menu i wyjście do gry (ms). */
   fadeInMs: 300,
@@ -64,7 +65,7 @@ export const MENU_LABELS: Readonly<Record<MenuEntry, string>> = {
   [MenuEntry.NewTower]: 'NOWA WSPINACZKA',
   [MenuEntry.Coop]: 'CO-OP · 2 GRACZY',
   [MenuEntry.BotCoop]: 'GRAJ Z BOTEM',
-  [MenuEntry.BossRush]: 'ARENY BOSSÓW · TEST',
+  [MenuEntry.BossRush]: 'ARENY BOSSÓW',
   [MenuEntry.FloorSelect]: 'WYBÓR PIĘTRA',
   [MenuEntry.Load]: 'WCZYTAJ GRĘ',
   [MenuEntry.Controls]: 'STEROWANIE',
