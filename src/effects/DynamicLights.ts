@@ -48,6 +48,17 @@ class DynamicLightsView {
     this.tracked.push({ group, kind });
   }
 
+  /** Jak `combatFeel.suspend` (krok 235): światła piętra wracają po zamknięciu sceny próby. */
+  suspend(): () => void {
+    const { scene, tracked, tints } = this;
+    return () => {
+      if (this.scene !== null) return;
+      this.scene = scene;
+      this.tracked = tracked;
+      this.tints = tints;
+    };
+  }
+
   /** Błysk wybuchu albo magii o strefie `zone` (px): gaśnie przez `flash.durationMs`. */
   flash(scene: Phaser.Scene, x: number, y: number, zone: number, kind: LightKind, color?: number): void {
     if (!this.level.flashes) return;

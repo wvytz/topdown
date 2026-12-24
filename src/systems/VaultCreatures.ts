@@ -1,14 +1,16 @@
 import type { DungeonFloor, Room, TilePoint } from '@/core/dungeonTypes';
 import { RoomKind } from '@/core/dungeonTypes';
 import type { Rng } from '@/core/random';
+import type { DamageResult, Hit } from '@/core/combatTypes';
 import type { Vector2 } from '@/core/types';
+import type { MeleeTarget } from '@/systems/MeleeResolver';
 import type { IntSpan } from '@/systems/Underwater';
 
 /**
  * Mobki Komnat Pułapek (krok 226, uwaga właściciela: „jakieś mobki do zagęszczenia atmosfery”). Czysta logika:
- * rozstawienie po salach i automat zachowania. Nie da się ich zabić (w komnatach nie ma walki) — trzeba je ominąć albo
- * wykorzystać: skorpion po chybionym skoku w mur ogłusza się na dłuższą chwilę. Krzywdzą tylko telegrafowanym ciosem
- * (tułów i ślepia świecą na czerwono), samo dotknięcie nie rani. Bez krwi.
+ * rozstawienie po salach, automat zachowania i trafienia. Od kroku 235 da się je zabić (prośba właściciela: „musimy
+ * mieć możliwość atakowania tych skorpionów”); skorpion po chybionym skoku w mur i tak ogłusza się na dłuższą chwilę.
+ * Krzywdzą tylko telegrafowanym ciosem (tułów i ślepia świecą na czerwono), samo dotknięcie nie rani. Bez krwi.
  */
 
 export enum CreatureKind {
@@ -24,6 +26,8 @@ export enum CreaturePhase {
   Strike = 'strike',
   Recover = 'recover',
   Stunned = 'stunned',
+  /** Krok 235: chwila po trafieniu — przerywa zapowiedź i skok. */
+  Hurt = 'hurt',
 }
 
 export interface CreatureKindConfig {
@@ -44,6 +48,10 @@ export interface CreatureKindConfig {
   readonly hitRadiusPx: number;
   /** Promień ciała do kolizji z murem (px). */
   readonly halfBody: number;
+  /** Krok 235: życie, promień trafienia przez bohatera i czas przerwania po trafieniu (0 = nie przerywa). */
+  readonly hp: number;
+  readonly radius: number;
+  readonly staggerMs: number;
 }
 
 export interface CreaturesConfig {
@@ -135,6 +143,9 @@ export interface CreatureBrain {
   wanderUntil: number;
   /** Czy w tej fazie ataku cios już kogoś zranił (raz na atak). */
   hit: boolean;
+  /** Krok 235: życie (0 = zabity) i chwila ostatniego trafienia (błysk). */
+  hp: number;
+  hurtAt: number;
 }
 
 export type CreatureEvent = 'crash' | 'strike' | 'windup';
@@ -144,8 +155,8 @@ export interface CreatureTarget {
   readonly y: number;
 }
 
-export function newBrain(spawn: CreatureSpawn, now: number): CreatureBrain {
-  return { kind: spawn.kind, x: spawn.x, y: spawn.y, homeX: spawn.x, homeY: spawn.y, phase: CreaturePhase.Idle, phaseAt: now, dirX: 0, dirY: 1, wanderX: 0, wanderY: 0, wanderUntil: now, hit: false };
+export function newBrain(spawn: CreatureSpawn, now: number, cfg: CreaturesConfig): CreatureBrain {
+  return { hp: cfg.kinds[spawn.kind].hp, hurtAt: -Infinity, kind: spawn.kind, x: spawn.x, y: spawn.y, homeX: spawn.x, homeY: spawn.y, phase: CreaturePhase.Idle, phaseAt: now, dirX: 0, dirY: 1, wanderX: 0, wanderY: 0, wanderUntil: now, hit: false };
 }
 
 function unit(dx: number, dy: number): [number, number] {
@@ -178,6 +189,63 @@ function moveBy(brain: CreatureBrain, dx: number, dy: number, half: number, bloc
   return stopped;
 }
 
+/** Ułamek odrzutu ciosu (px/s), o jaki mobek od razu się cofa. */
+const KNOCKBACK_SHIFT_S = 0.06;
+
+/**
+ * Trafienie bohatera (krok 235): obrażenia, lekkie cofnięcie (bez wchodzenia w mur) i przerwanie ataku, jeśli rodzaj
+ * na to pozwala. Ogłuszonego po uderzeniu w mur cios nie budzi.
+ */
+export function hurtCreature(
+  brain: CreatureBrain,
+  cfg: CreaturesConfig,
+  damage: number,
+  knockback: Vector2,
+  now: number,
+  blocked: (x: number, y: number) => boolean,
+): DamageResult {
+  if (brain.hp <= 0) return { dealt: 0, died: false };
+  const k = cfg.kinds[brain.kind];
+  const dealt = Math.min(brain.hp, damage);
+  brain.hp -= dealt;
+  brain.hurtAt = now;
+  if (brain.hp <= 0) return { dealt, died: true };
+  moveBy(brain, knockback.x * KNOCKBACK_SHIFT_S, knockback.y * KNOCKBACK_SHIFT_S, k.halfBody, blocked);
+  if (k.staggerMs > 0 && brain.phase !== CreaturePhase.Stunned) {
+    brain.phase = CreaturePhase.Hurt;
+    brain.phaseAt = now;
+  }
+  return { dealt, died: false };
+}
+
+/** Mobek jako cel ataków bohatera (krok 235). Stały obiekt na całe życie — Burzowy pęd pamięta trafionych po nim. */
+export class CreatureBody implements MeleeTarget {
+  constructor(
+    readonly brain: CreatureBrain,
+    private readonly config: CreaturesConfig,
+    private readonly blocked: (x: number, y: number) => boolean,
+    private readonly onHit: (body: CreatureBody, result: DamageResult) => void,
+  ) {}
+
+  get x(): number {
+    return this.brain.x;
+  }
+
+  get y(): number {
+    return this.brain.y;
+  }
+
+  get radius(): number {
+    return this.config.kinds[this.brain.kind].radius;
+  }
+
+  takeHit(hit: Hit, now: number): DamageResult {
+    const result = hurtCreature(this.brain, this.config, hit.damage, hit.knockback, now, this.blocked);
+    if (result.dealt > 0) this.onHit(this, result);
+    return result;
+  }
+}
+
 /** Punkt, w którym cios mobka rani (skok: ciało, zamach strażnika: łuk przed nim). */
 export function strikeHead(brain: CreatureBrain, cfg: CreatureKindConfig): Vector2 {
   return brain.kind === CreatureKind.Sentinel ? { x: brain.x + brain.dirX * cfg.attackRangePx * 0.8, y: brain.y + brain.dirY * cfg.attackRangePx * 0.8 } : { x: brain.x, y: brain.y };
@@ -190,6 +258,7 @@ export function strikeHead(brain: CreatureBrain, cfg: CreatureKindConfig): Vecto
 export function stepCreature(brain: CreatureBrain, cfg: CreaturesConfig, now: number, dtMs: number, target: CreatureTarget | null, blocked: (x: number, y: number) => boolean, rng: Rng): CreatureEvent[] {
   const k = cfg.kinds[brain.kind];
   const events: CreatureEvent[] = [];
+  if (brain.hp <= 0) return events;
   const dt = dtMs / 1000;
   const elapsed = now - brain.phaseAt;
   const dist = target ? Math.hypot(target.x - brain.x, target.y - brain.y) : Infinity;
@@ -261,8 +330,9 @@ export function stepCreature(brain: CreatureBrain, cfg: CreaturesConfig, now: nu
       }
       break;
     }
+    case CreaturePhase.Hurt:
     case CreaturePhase.Stunned: {
-      if (elapsed >= k.stunMs) {
+      if (elapsed >= (brain.phase === CreaturePhase.Hurt ? k.staggerMs : k.stunMs)) {
         brain.phase = CreaturePhase.Idle;
         brain.phaseAt = now;
         brain.wanderUntil = now;

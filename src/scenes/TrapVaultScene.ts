@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { heroLoadout } from '@/combat/HeroCombat';
+import { TrialCombat } from '@/combat/TrialCombat';
 import { SAND_VAULT_TILESET_ASSET } from '@/config/tilesetConfig';
 import { biomeForFloor } from '@/config/biomeConfig';
 import { CAMERA_CONFIG, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE, getDungeonConfigForFloor } from '@/config/gameConfig';
@@ -13,6 +14,7 @@ import { VAULT_PROPS } from '@/config/biomePropsConfig';
 import { RenderQuality } from '@/core/displayTypes';
 import { BiomePropsView } from '@/effects/BiomePropsView';
 import { planBiomeProps } from '@/systems/BiomeProps';
+import { planStudy } from '@/systems/FinalRoom';
 import { vaultReservedTiles, wallsWithoutPillars } from '@/systems/VaultPropSpace';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import { createRng, deriveSeed } from '@/core/random';
@@ -53,8 +55,14 @@ import {
   sweptTiles,
 } from '@/systems/TrapVault';
 import type { TrapVaultPlan } from '@/systems/TrapVault';
-import { CreatureKind, CreaturePhase, newBrain, stepCreature, strikeHead } from '@/systems/VaultCreatures';
+import { CreatureBody, CreatureKind, CreaturePhase, newBrain, stepCreature, strikeHead } from '@/systems/VaultCreatures';
 import type { CreatureBrain } from '@/systems/VaultCreatures';
+import { arcadeReach } from '@/systems/arcadeAttack';
+import { hasLineOfSight } from '@/dungeon/lineOfSight';
+import { FocusRing } from '@/effects/FocusRing';
+import { CombatEffects } from '@/effects/CombatEffects';
+import type { HeroKit } from '@/core/heroTypes';
+import type { HeroId } from '@/core/heroTypes';
 import { uiText } from '@/ui/UiText';
 import type { UiText } from '@/ui/UiText';
 import { installSmoothPhysics } from '@/world/SmoothPhysics';
@@ -95,6 +103,8 @@ function ensureTextures(scene: Phaser.Scene): void {
 interface Creature {
   readonly brain: CreatureBrain;
   readonly image: Phaser.GameObjects.Image;
+  /** Cel ataków bohatera (krok 235). */
+  readonly body: CreatureBody;
   /** Poprzednia faza i czas — do dźwięków i migania. */
   walkClock: number;
 }
@@ -110,8 +120,8 @@ const tileKey = (t: TilePoint): string => `${t.x},${t.y}`;
 
 /**
  * Komnaty Pułapek (krok 226): piętro niżej po zaliczeniu próby zgniatacza. Klapa zrzuca tu ekipę; scena piętra jest tylko
- * uśpiona (`scene.sleep`), a drabina na końcu budzi ją z powrotem. Pod ziemią nie ma wrogów ani walki — to ruchome ściany,
- * kruszące się płyty, piaski, zapadnie i strzałki (`systems/TrapVault.ts`); zostaje chód i dash.
+ * uśpiona (`scene.sleep`), a drabina na końcu budzi ją z powrotem. To ruchome ściany, kruszące się płyty, piaski,
+ * zapadnie i strzałki (`systems/TrapVault.ts`) oraz mobki i żyjątka, które od kroku 235 da się bić (`TrialCombat`).
  */
 export class TrapVaultScene extends Phaser.Scene implements HudSource {
   private vault!: VaultSceneData;
@@ -146,6 +156,19 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
   private lastDt = 16;
   private creatureRng = createRng(1);
   private props: BiomePropsView | null = null;
+  /** Ataki bohaterów (krok 235). */
+  private combat!: TrialCombat;
+  private effects!: CombatEffects;
+  private focusRing: FocusRing | null = null;
+
+  /** Dla sterowania na telefonie (przyciski ataku jak na piętrze). */
+  get heroKit(): HeroKit['kind'] {
+    return HERO_DEFINITIONS[this.heroId].kit.kind;
+  }
+
+  get heroId(): HeroId {
+    return this.vault.heroes[0]!.hero;
+  }
 
   constructor() {
     super(SceneKey.TrapVault);
@@ -169,6 +192,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     this.goldFound = 0;
     this.lastShake = -Infinity;
     this.creatures = [];
+    this.focusRing = null;
   }
 
   create(): void {
@@ -202,6 +226,16 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     this.spawnCreatures();
     this.buildAtmosphere();
     this.buildProps(seed);
+    this.effects = new CombatEffects(this);
+    this.combat = new TrialCombat({
+      scene: this,
+      heroes: this.players.map((player, i) => ({ player, hero: this.vault.heroes[i]!.hero, items: this.vault.heroes[i]!.items })),
+      floorNumber,
+      floor: this.plan.floor,
+      walls: this.dungeonView.collisionLayer,
+      creatures: () => this.creatures.filter((c) => c.brain.hp > 0).map((c) => c.body),
+      critters: () => this.props?.critterTargets() ?? [],
+    });
     this.floorGfx = this.add.graphics().setDepth(RENDER_DEPTH.floorHazard);
     this.gfx = this.add.graphics().setDepth(RENDER_DEPTH.crusher);
     this.status = uiText(this, 0, 0, '', { color: V.colors.hit, align: 'center' }).setOrigin(0.5, 1).setDepth(RENDER_DEPTH.worldText).setVisible(false);
@@ -226,11 +260,14 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
   /** Wystrój krypty (krok 232): posągi, sarkofagi, misy z ogniem, malowidła i żywe drobiazgi — bez kolizji, poza pułapkami. */
   private buildProps(seed: number): void {
     const space = vaultReservedTiles(this.plan, TILE_SIZE);
-    const plan = planBiomeProps(
-      { floor: this.plan.floor, walls: wallsWithoutPillars(this.plan), tilePx: TILE_SIZE, reserved: space.reserved, blockedFaces: space.blockedFaces, route: this.plan.route },
+    // Sala z drabiną (krok 235): gabinet złola jak z Indiany Jonesa — biurko, artefakty, zbroja.
+    const study = planStudy({ floor: this.plan.floor, tilePx: TILE_SIZE, exitTile: this.plan.exitTile, route: this.plan.route });
+    const random = planBiomeProps(
+      { floor: this.plan.floor, walls: wallsWithoutPillars(this.plan), tilePx: TILE_SIZE, reserved: new Set([...space.reserved, ...(study?.reserved ?? [])]), blockedFaces: space.blockedFaces, route: this.plan.route },
       VAULT_PROPS,
       createRng(deriveSeed(seed, VAULT_PROPS.seedSalt)),
     );
+    const plan = study ? { props: [...random.props, ...study.props], clutter: random.clutter, faces: [...random.faces, ...study.faces] } : random;
     this.props = new BiomePropsView(this, {
       theme: 'vault',
       floor: this.plan.floor,
@@ -280,8 +317,22 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     for (const spawn of this.plan.creatures) {
       const frames = CREATURE_FRAMES[spawn.kind];
       const image = this.add.image(spawn.x, spawn.y, frames.walk[0]).setDepth(RENDER_DEPTH.enemy).setScale(C.creatures.spriteScale);
-      this.creatures.push({ brain: newBrain(spawn, 0), image, walkClock: 0 });
+      const brain = newBrain(spawn, 0, C.creatures);
+      const body = new CreatureBody(brain, C.creatures, (x, y) => solidAt(this.plan.floor, TILE_SIZE, x, y), (hit, result) => this.onCreatureHit(hit, result.died));
+      this.creatures.push({ brain, image, body, walkClock: 0 });
     }
+  }
+
+  /** Trafienie mobka (krok 235): błysk rysuje `drawCreature`; zabity rozsypuje się (bez krwi). */
+  private onCreatureHit(body: CreatureBody, died: boolean): void {
+    const { brain } = body;
+    sound.play(SoundCue.Impact, brain);
+    if (!died) return;
+    const creature = this.creatures.find((c) => c.brain === brain);
+    if (!creature) return;
+    this.effects.deathBurst(brain.x, brain.y, V.creatureDust[brain.kind], body.radius);
+    this.tweens.add({ targets: creature.image, alpha: 0, scale: creature.image.scale * 1.35, angle: creature.image.angle + 70, duration: 260, onComplete: () => creature.image.destroy() });
+    diag.note('vault-kill', { floor: this.vault.floorNumber, kind: brain.kind });
   }
 
   /** Mobki: automat z `systems/VaultCreatures.ts`; ranią tylko telegrafowanym ciosem (skok skorpiona, zamach strażnika). */
@@ -290,6 +341,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     const living = this.players.filter((p) => !p.isDead);
     for (const creature of this.creatures) {
       const { brain } = creature;
+      if (brain.hp <= 0) continue;
       const cfg = C.creatures.kinds[brain.kind];
       let target: Vector2 | null = null;
       let best = Infinity;
@@ -327,6 +379,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
   /** Cień pod mobkiem i telegraf ataku: pas skoku skorpiona, łuk zamachu strażnika (pulsują do chwili ciosu). */
   private drawCreatureMarks(g: Phaser.GameObjects.Graphics, time: number): void {
     for (const { brain } of this.creatures) {
+      if (brain.hp <= 0) continue;
       const cfg = C.creatures.kinds[brain.kind];
       g.fillStyle(0x000000, 0.3).fillEllipse(brain.x, brain.y + 4, brain.kind === CreatureKind.Scorpion ? 16 : 13, 7);
       if (brain.phase === CreaturePhase.Telegraph) {
@@ -376,6 +429,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       texture = CREATURE_FRAMES.sentinel.strike;
     }
     image.setTexture(texture);
+    if (time - brain.hurtAt < 90) image.setTintFill(0xffffff);
     image.setPosition(Math.round(brain.x), Math.round(brain.y));
     // Sprite jest narysowany „w górę”; obrót ku kierunkowi ruchu / ataku.
     image.setRotation(Math.atan2(brain.dirY, brain.dirX) + Math.PI / 2);
@@ -428,6 +482,8 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       hp: ready ? Math.round(hero!.health.value) : 0,
       maxHp: ready ? Math.round(hero!.health.max) : base.maxHp,
       dashReadiness: ready ? hero!.dashReadiness(now) : 1,
+      ranged: ready ? hero!.rangedStatus(now) : base.ranged,
+      beam: ready ? hero!.beamStatus(now) : null,
       enemiesAlive: 0,
       stairsUnlocked: false,
       onStairs: false,
@@ -489,8 +545,13 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     let climbing = false;
     this.players.forEach((player, i) => {
       if (player.isDead) return;
-      const actions = this.inputs[i]!.getActions({ origin: { x: player.x, y: player.y }, targets: () => [] });
-      // Pod ziemią nie ma wrogów: zostaje chód i dash.
+      const actions = this.inputs[i]!.getActions({
+        origin: { x: player.x, y: player.y },
+        targets: () => this.creatures.filter((c) => c.brain.hp > 0).map((c) => c.body),
+        canSee: (point) => hasLineOfSight(plan.floor, player, point, TILE_SIZE),
+        attackRange: arcadeReach(HERO_DEFINITIONS[this.vault.heroes[i]!.hero].kit.kind, player.combatConfig.meleeRange),
+        hero: this.vault.heroes[i]!.hero,
+      });
       const dashing = player.isDashing(time);
       const body = player.body as Phaser.Physics.Arcade.Body;
       const tile = tileOf(body.center);
@@ -507,7 +568,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       } else {
         player.setWindPush({ x: 0, y: 0 });
       }
-      player.tick({ ...actions, attack: false, shoot: false, interact: false, ultimate: false }, time);
+      this.combat.tick(i, actions, time);
 
       if (!dashing) {
         // Kruche płyty i zapadnie reagują na stanie bohatera; dash przelatuje nad nimi.
@@ -536,7 +597,10 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
       });
       if (!player.isDead && nearExitPoint(plan, player, C.exit.radiusPx)) climbing = true;
     });
+    this.combat.update(time);
     this.updateCreatures(time, this.lastDt);
+    const focusInput = this.inputs[0];
+    if (focusInput?.focus) (this.focusRing ??= new FocusRing(this)).draw(this.players[0]!.isDead ? null : focusInput.focus());
     if (this.hitMemory.size > 600) this.hitMemory.clear();
     if (this.players.every((p) => p.isDead)) this.beginLost(time);
     else if (climbing) this.beginClimbing(time);

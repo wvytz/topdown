@@ -74,10 +74,11 @@ export const TRAP_VAULT_CONFIG: TrapVaultConfig = {
     wanderChangeMs: { min: 900, max: 2200 },
     spriteScale: 1.5,
     kinds: {
+      // Krok 235: skorpion pada po 2 ciosach miecza (3 strzałach), strażnik po 4 — i nie da się go przerwać.
       // Skorpion: zapowiedź 0,6 s (ogon w górę, czerwony błysk), skok ok. 75 px, po chybieniu w mur ogłuszony 2,2 s.
-      scorpion: { walkSpeed: 26, chaseSpeed: 26, sightPx: 150, attackRangePx: 105, telegraphMs: 600, strikeMs: 300, strikeSpeed: 250, recoverMs: 1100, stunMs: 2200, damage: 8, knockbackPx: 90, hitRadiusPx: 15, halfBody: 8 },
+      scorpion: { walkSpeed: 26, chaseSpeed: 26, sightPx: 150, attackRangePx: 105, telegraphMs: 600, strikeMs: 300, strikeSpeed: 250, recoverMs: 1100, stunMs: 2200, damage: 8, knockbackPx: 90, hitRadiusPx: 15, halfBody: 8, hp: 30, radius: 10, staggerMs: 260 },
       // Strażnik: człapie wolniej niż bohater, zamach kością 0,7 s, cios w łuku przed nim, potem odpoczynek.
-      sentinel: { walkSpeed: 22, chaseSpeed: 44, sightPx: 170, attackRangePx: 34, telegraphMs: 700, strikeMs: 220, strikeSpeed: 0, recoverMs: 1300, stunMs: 0, damage: 12, knockbackPx: 110, hitRadiusPx: 18, halfBody: 9 },
+      sentinel: { walkSpeed: 22, chaseSpeed: 44, sightPx: 170, attackRangePx: 34, telegraphMs: 700, strikeMs: 220, strikeSpeed: 0, recoverMs: 1300, stunMs: 0, damage: 12, knockbackPx: 110, hitRadiusPx: 18, halfBody: 9, hp: 80, radius: 12, staggerMs: 0 },
     },
   },
   caches: { count: 3, radiusPx: 22, gold: { base: 45, perFloor: 12 } },
@@ -91,6 +92,8 @@ export const TRAP_VAULT_VISUAL = {
   background: 0x120d0a,
   warn: 0xff5a36,
   warnSoft: 0xffa066,
+  /** Barwa rozsypki zabitego mobka (krok 235). */
+  creatureDust: { scorpion: 0xc98a4a, sentinel: 0xe8e0c8 },
   stone: { face: 0x80857a, edge: 0x1f211b, light: 0xc3c7b6, mortar: 0x42463c, rune: 0xe8c36a },
   crumble: { solid: 0x8a7458, crack: 0x1a120c, dust: 0xd9c4a0 },
   sand: { base: 0xb88f45, swirl: 0xe6c978, dark: 0x5e4520 },
