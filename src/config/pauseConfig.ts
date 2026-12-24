@@ -92,7 +92,7 @@ export const PAUSE_CONFIG = {
     'A — dash · Y — E · RB — ultimate · Start — pauza',
     '',
     'SKRÓTY W PAUZIE',
-    '1 / 2 / 3 — zapis · M — menu główne · O — wypełnij okno',
+    'M — menu główne · O — wypełnij okno',
   ],
   /**
    * Krok 130 (uwaga testera): po „Wznów” gra nie rusza od razu — plansza stoi widoczna pod jasną nakładką

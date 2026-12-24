@@ -18,8 +18,9 @@ export class SpeakerButton {
     const x = scene.scale.width - B.marginX;
     const y = B.marginY;
     this.icon = scene.add.graphics({ x, y }).setDepth(depth);
-    this.label = uiText(scene, x - B.radius - 8, y, '', { color: '#a0a0b8' })
-      .setOrigin(1, 0.5)
+    // Podpis pod przyciskiem: po lewej stoi zębatka menu (krok 236).
+    this.label = uiText(scene, x + B.radius, y + B.radius + 6, '', { color: '#a0a0b8' })
+      .setOrigin(1, 0)
       .setDepth(depth)
       .setAlpha(0);
     const hit = scene.add

@@ -1,5 +1,6 @@
 import { SoundCue, sound } from '@/audio/SoundBoard';
-import { MUTE_KEY } from '@/config/audioConfig';
+import { MUTE_KEY, SPEAKER_BUTTON, GEAR_BUTTON } from '@/config/audioConfig';
+import { GearButton } from '@/effects/GearButton';
 import { MusicTheme } from '@/core/audioTypes';
 import Phaser from 'phaser';
 import type { CoopSelectData, FloorSceneData, HeroSelectData } from '@/core/types';
@@ -54,7 +55,8 @@ interface Row {
 
 /**
  * Menu główne (krok 91) na tle ekranu startowego (SplashScene trzyma ostatnią klatkę wieży z popiołem).
- * Kontynuuj (autozapis), nowa wspinaczka, areny bossów, wybór piętra, wczytanie slotu i sterowanie.
+ * Kontynuuj (autozapis), nowa wspinaczka i co-op, a sterowanie pod zębatką obok głośnika (krok 236).
+ * Widoki slotów i wyboru piętra działają, gdy ich pozycje wrócą do `MENU_ORDER`.
  * ↑ ↓ / W S / mysz — wybór; Enter, kliknięcie — OK (spacja nie, krok 130); Esc — wróć.
  */
 export class MenuScene extends Phaser.Scene {
@@ -73,6 +75,7 @@ export class MenuScene extends Phaser.Scene {
   private infoTitle!: UiText;
   private infoBody!: UiText;
   private hint!: UiText;
+  private gear!: GearButton;
   private fade!: Phaser.GameObjects.Rectangle;
   private scoresPanel!: StartScoresPanel;
   /** Dotyk (krok U9c): strzałki zmiany piętra po bokach pierwszego wiersza i przycisk usuwania zapisu. */
@@ -114,6 +117,19 @@ export class MenuScene extends Phaser.Scene {
       });
       this.rows.push({ text, zone });
     }
+    // Krok 236: „Sterowanie” to zębatka obok głośnika — ta sama pozycja kursora (klawiatura, pad, mysz, dotyk).
+    const controlsIndex = MENU_ORDER.indexOf(MenuEntry.Controls);
+    this.gear = new GearButton(
+      this,
+      this.scale.width - SPEAKER_BUTTON.marginX - GEAR_BUTTON.offsetX,
+      SPEAKER_BUTTON.marginY,
+      () => this.hover(controlsIndex),
+      () => {
+        if (this.view !== 'main') this.openMain();
+        this.hover(controlsIndex);
+        this.confirm();
+      },
+    );
     // Krok U9c: wybór piętra dotykiem — lewa i prawa część wiersza piętra zmieniają piętro, środek zatwierdza.
     const arrowWidth = menu.width / 3;
     this.floorArrows = [-1, 1].map((delta) => {
@@ -404,13 +420,17 @@ export class MenuScene extends Phaser.Scene {
     if (this.view === 'main') this.refreshMain();
     else if (this.view === 'floors') this.refreshFloors();
     else this.refreshSlots();
+    this.gear.setSelected(this.view === 'main' && MENU_ORDER[this.cursor] === MenuEntry.Controls);
   }
 
   private refreshMain(): void {
     const availability = this.availability();
     this.rows.forEach((row, i) => {
       const entry = MENU_ORDER[i];
-      if (entry === undefined) {
+      // Pusty wiersz (i „Sterowanie”, które ma zębatkę) nie reaguje na mysz ani dotyk.
+      const hidden = entry === undefined || entry === MenuEntry.Controls;
+      if (row.zone.input) row.zone.input.enabled = !hidden;
+      if (hidden) {
         row.text.setText('');
         return;
       }
@@ -468,6 +488,7 @@ export class MenuScene extends Phaser.Scene {
 
   private refreshSlots(): void {
     this.rows.forEach((row, i) => {
+      if (row.zone.input) row.zone.input.enabled = true;
       const active = i === this.slotCursor;
       const marker = active ? '▸ ' : '  ';
       if (i < SAVE_CONFIG.slotCount) {
@@ -505,6 +526,7 @@ export class MenuScene extends Phaser.Scene {
     const right = this.startFloor < best ? '▸' : ' ';
     const labels = [`${left} ${info.label.toUpperCase()} ${right}`, T.floorBack];
     this.rows.forEach((row, i) => {
+      if (row.zone.input) row.zone.input.enabled = true;
       const label = labels[i];
       const active = i === this.floorCursor;
       row.text.setText(label === undefined ? '' : `${active ? '▸ ' : '  '}${label}`).setColor(active ? P.itemSelected : P.item);
