@@ -7824,3 +7824,13 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; wdrożenie na GitHub Pages z `main`.
 
+
+## Krok 242: przedmioty w pasku HUD w kolejności znalezienia `#hud` `#przedmioty` `#ocena` `#decyzja`
+
+**Skąd (24.12.2026):** właściciel ze zrzutem (Pajęczy jedwab na samym końcu paska, za pustymi miejscami): „drugi raz się natknąłem na tą sytuację z umiejscowienia pajęczego kokonu […] itemy w pasku pod paskiem hp powinien zawsze być w kolejności chronologicznej od znalezienia”.
+
+**Przyczyna:** `slotRow` (krok 236) układał przedmioty, potem puste ramki, a relikwie zawsze za nimi.
+
+**Zmiana:** pasek (HUD i panel partnera w co-opie) pokazuje wszystko w kolejności pierwszego zdobycia, relikwie też; wolne miejsca są na końcu. Relikwie dalej nie zajmują miejsc. Ulepszenie (+2, +3…) nie przesuwa przedmiotu. Pauza i ekran końca runu miały tę kolejność już wcześniej.
+
+**Testy i weryfikacja:** `tests/systems/itemLevels.test.ts`; `npm run build`, `npm run smoke`; Chromium (`?hero=sorceress&seed=7&floor=3&items=hourglass,fire-fist,spider-silk,blade`).

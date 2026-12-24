@@ -59,12 +59,15 @@ export function takeableByAny(
   return pool.filter((item) => heroes.some((items) => canTakeItem(items, item.id, definitions, rules)));
 }
 
-/** Układ slotów w HUD: przedmioty, puste miejsca do `slots`, potem relikwie (null = pusta ramka). */
+/**
+ * Układ slotów w HUD: wszystko w kolejności znalezienia (relikwia też — decyzja właściciela, krok 242), a wolne
+ * miejsca do `slots` na końcu (null = pusta ramka). Relikwie nie zajmują miejsc.
+ */
 export function slotRow<T extends { readonly relic?: boolean }>(items: readonly T[], slots: number | undefined): readonly (T | null)[] {
   if (slots === undefined) return items;
-  const carried = items.filter((item) => !item.relic);
-  const free = Array.from({ length: Math.max(0, slots - carried.length) }, () => null);
-  return [...carried, ...free, ...items.filter((item) => item.relic)];
+  const carried = items.filter((item) => !item.relic).length;
+  const free = Array.from({ length: Math.max(0, slots - carried) }, () => null);
+  return [...items, ...free];
 }
 
 export interface ReplacementInput {
