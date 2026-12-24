@@ -14,7 +14,7 @@ import { LOOT_ATLAS } from '@/config/spriteConfig';
 import { MenuCommand } from '@/systems/gamepadInput';
 import { bindPadMenu } from '@/input/PadMenuInput';
 import { drawFrame } from '@/ui/UiFrame';
-import { ItemEvolveSequence } from '@/effects/ItemEvolveSequence';
+import { CardEvolvePreview } from '@/effects/CardEvolvePreview';
 import { screenFx } from '@/effects/ScreenFx';
 import { REWARD_CARD, UI_PALETTE } from '@/config/uiConfig';
 import { REWARD_SCREEN, REWARD_THEMES, type RewardTheme } from '@/config/rewardScreenConfig';
@@ -80,6 +80,8 @@ interface CardView {
   readonly baseY: number;
   readonly theme: RewardTheme;
   readonly draw: (hover: boolean) => void;
+  /** Krok 229: ruchomy podgląd przemiany (tylko karta przemiany). */
+  readonly preview: CardEvolvePreview | null;
   hovered: boolean;
 }
 
@@ -153,6 +155,10 @@ export class RewardScene extends Phaser.Scene {
 
     // Karty wjeżdżają po kolei (przygaszone), a gdy minie czas ochronny, rozjaśniają się i stają aktywne.
     this.time.delayedCall(BOSS_REWARD.armDelayMs, () => this.arm());
+  }
+
+  override update(_time: number, delta: number): void {
+    for (const card of this.cards) card.preview?.update(delta);
   }
 
   private arm(): void {
@@ -285,14 +291,27 @@ export class RewardScene extends Phaser.Scene {
     const iconFrame = itemIconFrame(itemId, iconTier);
     // Ikona przemiany bez iskier (kasynowy wygląd) — kopia klatki, atlas bez zmian.
     const cleanKey = iconTier === 3 ? ensureCleanIcon(this, LOOT_ATLAS.key, iconFrame) : null;
-    const icon = (cleanKey ? this.add.image(0, iconY, cleanKey) : this.add.image(0, iconY, LOOT_ATLAS.key, iconFrame)).setScale(REWARD_CARD.iconScale);
+    const after = cleanKey ? { texture: cleanKey } : { texture: LOOT_ATLAS.key, frame: iconFrame };
+    // Krok 229: karta przemiany nie pokazuje samej ikony, tylko wirujący podgląd „stara → nowa forma”.
+    const preview = evolution
+      ? new CardEvolvePreview(this, {
+          before: { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, itemIconTier(itemId, item.kind, owned, ITEM_EFFECTS.evolution)) },
+          after,
+          x: 0,
+          y: iconY,
+          scale: REWARD_CARD.iconScale,
+          color: theme.accent,
+          calm: !screenFx.profile.screenFlash,
+        })
+      : null;
+    const iconParts = preview ? preview.parts : [this.add.image(0, iconY, LOOT_ATLAS.key, iconFrame).setScale(REWARD_CARD.iconScale)];
     const keyLabel = uiTextFromStyle(this, left + 18, top + 20, `${index + 1}`, textStyle(13, theme.subtitle)).setOrigin(0.5);
     const footer = uiTextFromStyle(this, 0, footerTop + 5, theme.footerText, textStyle(11, theme.footer)).setOrigin(0.5, 0);
     const ribbonText = theme.ribbon ? uiTextFromStyle(this, 0, top + 9, theme.ribbon, { ...style, fontSize: '12px', color: theme.subtitle }).setOrigin(0.5, 0) : null;
 
-    const parts: Phaser.GameObjects.GameObject[] = [g, icon, keyLabel, title, subtitle, effect, progress, footer, ...(ribbonText ? [ribbonText] : [])];
+    const parts: Phaser.GameObjects.GameObject[] = [g, ...iconParts, keyLabel, title, subtitle, effect, progress, footer, ...(ribbonText ? [ribbonText] : [])];
     const box = this.add.container(x, y + intro.risePx, parts).setAlpha(0);
-    const view: CardView = { box, baseY: y, theme, draw, hovered: false };
+    const view: CardView = { box, baseY: y, theme, draw, preview, hovered: false };
     this.cards.push(view);
 
     // Wjazd: karta unosi się z dołu i pojawia się przygaszona; rozjaśni ją dopiero uaktywnienie.
@@ -354,34 +373,20 @@ export class RewardScene extends Phaser.Scene {
       this.scene.stop();
       data.onPick(itemId);
     };
-    const item = ITEM_DEFINITIONS[itemId];
-    const info = describeRewardCard(item, data.owned[itemId] ?? 0, ITEM_EFFECTS.evolution);
     this.tweens.killTweensOf(this.cards.map((c) => c.box));
-    if (info.kind === 'evolution') {
-      // Przemiana: karta gaśnie, a ikona przechodzi animację ewolucji (stara → nowa) z poświatą dookoła.
-      this.cards.forEach((card) => this.tweens.add({ targets: card.box, alpha: 0, duration: 200 }));
-      const cleanKey = ensureCleanIcon(this, LOOT_ATLAS.key, itemIconFrame(itemId, 3));
-      new ItemEvolveSequence(this, {
-        before: { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, 2) },
-        after: cleanKey ? { texture: cleanKey } : { texture: LOOT_ATLAS.key, frame: itemIconFrame(itemId, 3) },
-        beforeName: item.name,
-        afterName: info.title,
-        effect: info.effect,
-        calm: !screenFx.profile.screenFlash,
-        onDone: finish,
-      }).start();
-      return;
-    }
-    sound.play(SoundCue.ItemPickup);
+    const preview = chosen?.preview;
+    if (!preview) sound.play(SoundCue.ItemPickup);
     if (!chosen) {
       finish();
       return;
     }
-    // Zwykła karta: wybrana zostaje, reszta gaśnie; potem gra rusza.
+    // Wybrana karta zostaje, reszta gaśnie; potem gra rusza.
     const pick = REWARD_SCREEN.pick;
     this.cards.forEach((card, i) => {
       this.tweens.add({ targets: card.box, alpha: i === index ? 1 : pick.othersAlpha, duration: 120 });
     });
-    this.time.delayedCall(pick.holdMs, finish);
+    // Karta przemiany: ostatni obrót na karcie, nowa forma zostaje i dopiero wtedy wraca gra.
+    const hold = preview ? preview.commit(() => sound.play(SoundCue.ItemPickup)) + REWARD_SCREEN.previewLook.commitHoldMs : pick.holdMs;
+    this.time.delayedCall(hold, finish);
   }
 }
