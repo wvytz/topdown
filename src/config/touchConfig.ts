@@ -85,7 +85,7 @@ export const TOUCH_BUTTONS = {
    * Pauza (krok 140, uwaga właściciela: same „II” były nieczytelne nawet dla niego): podłużny przycisk
    * z ikonką i podpisem „PAUZA”, jaśniejszy od przycisków walki. Środek od prawego górnego rogu płótna.
    */
-  pause: { right: 54, top: 160, width: 92, height: 32 },
+  pause: { right: 66, top: 160, width: 116, height: 32 },
   /** Strefa dotyku jest trochę większa od rysunku — kciuk nie musi trafić idealnie. */
   hitSlop: 1.25,
 } as const;

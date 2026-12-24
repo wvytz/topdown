@@ -188,7 +188,7 @@ export class HudScene extends Phaser.Scene {
     this.modifierText = uiText(this, BAR_X, 0, '', { size: t, color: C.magic, wrap: L.noteWrap });
     this.itemNoticeText = uiText(this, BAR_X, 0, '', { size: t, color: C.gold, wrap: L.noteWrap }).setAlpha(0);
     this.layoutPanel();
-    this.toastText = uiText(this, this.scale.width / 2, 70, '', { size: 2, color: '#ffe08a', align: 'center' }).setOrigin(0.5);
+    this.toastText = uiText(this, this.scale.width / 2, 70, '', { size: 2, color: '#ffe08a', align: 'center', wrap: this.scale.width - 40 }).setOrigin(0.5);
 
     this.boss = currentPlatform() === 'mobile' ? L.bossBarMobile : L.bossBar;
     this.duetBarWidth = (this.boss.width - this.boss.duetGap) / 2;
@@ -255,6 +255,8 @@ export class HudScene extends Phaser.Scene {
 
     this.goldText.setText(String(hud.gold));
     this.goldNoteText.setText(goldNote(hud, BOSS_RUSH_TEXT.goldSuffix)).setX(this.goldText.x + this.goldText.width + 6);
+    // Krok 230: na telefonie pasek bossa leży w tym samym wierszu co dopisek — krój z lat 80 jest szeroki.
+    this.goldNoteText.setVisible(!(currentPlatform() === 'mobile' && hud.boss));
     this.items.update(hud.items, this.bars);
     this.updateItemNotice(hud.itemNotice);
 
