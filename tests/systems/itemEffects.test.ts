@@ -57,22 +57,22 @@ describe('computeWeaponEffects', () => {
 
   it('każdy przedmiot daje swój efekt', () => {
     const fx = (id: ItemId) => computeWeaponEffects([id], ITEM_EFFECTS);
-    expect(fx(ItemId.Shuriken).shotPierce).toBe(ITEM_EFFECTS.shuriken.pierce);
-    expect(fx(ItemId.ElectricArrow).shotStatus.stun?.durationMs).toBe(ITEM_EFFECTS.electricArrow.stunMs);
-    expect(fx(ItemId.FireFist).meleeStatus.burn?.tickDamage).toBe(ITEM_EFFECTS.fireFist.tickDamage);
-    expect(fx(ItemId.VampireFang).meleeHeal).toBe(ITEM_EFFECTS.vampireFang.heal);
-    expect(fx(ItemId.StormDash).dashDamage).toBe(ITEM_EFFECTS.stormDash.damage);
-    expect(fx(ItemId.FrostShard).shotStatus.slow?.pct).toBe(ITEM_EFFECTS.frostShard.slowPct);
+    expect(fx(ItemId.Shuriken).shotPierce).toBe(ITEM_EFFECTS.shuriken.pierce[0]);
+    expect(fx(ItemId.ElectricArrow).shotStatus.stun?.durationMs).toBe(ITEM_EFFECTS.electricArrow.stunMs[0]);
+    expect(fx(ItemId.FireFist).meleeStatus.burn?.tickDamage).toBe(ITEM_EFFECTS.fireFist.tickDamage[0]);
+    expect(fx(ItemId.VampireFang).meleeHeal).toBe(ITEM_EFFECTS.vampireFang.heal[0]);
+    expect(fx(ItemId.StormDash).dashDamage).toBe(ITEM_EFFECTS.stormDash.damage[0]);
+    expect(fx(ItemId.FrostShard).shotStatus.slow?.pct).toBe(ITEM_EFFECTS.frostShard.slowPct[0]);
   });
 
-  it('kolejne kopie wzmacniają efekt', () => {
+  it('kolejne poziomy wzmacniają efekt', () => {
     const fx = computeWeaponEffects(
       [...many(ItemId.Shuriken, 3), ...many(ItemId.FireFist, 2), ...many(ItemId.ElectricArrow, 2)],
       ITEM_EFFECTS,
     );
-    expect(fx.shotPierce).toBe(ITEM_EFFECTS.shuriken.pierce + 2 * ITEM_EFFECTS.shuriken.piercePerStack);
-    expect(fx.meleeStatus.burn?.tickDamage).toBe(ITEM_EFFECTS.fireFist.tickDamage + ITEM_EFFECTS.fireFist.tickDamagePerStack);
-    expect(fx.shotStatus.stun?.durationMs).toBe(ITEM_EFFECTS.electricArrow.stunMs + ITEM_EFFECTS.electricArrow.stunMsPerStack);
+    expect(fx.shotPierce).toBe(ITEM_EFFECTS.shuriken.pierce[2]);
+    expect(fx.meleeStatus.burn?.tickDamage).toBe(ITEM_EFFECTS.fireFist.tickDamage[1]);
+    expect(fx.shotStatus.stun?.durationMs).toBe(ITEM_EFFECTS.electricArrow.stunMs[1]);
   });
 
   it('kroki 93 i 117: kolejne kopie kła i pięści dają coraz mniej', () => {
@@ -80,13 +80,13 @@ describe('computeWeaponEffects', () => {
     const tick = (n: number) => computeWeaponEffects(many(ItemId.FireFist, n), ITEM_EFFECTS).meleeStatus.burn?.tickDamage;
     expect([1, 2, 3, 4, 5].map(heal)).toEqual([2, 3, 4, 4, 4]);
     expect([1, 2, 3, 4, 5].map(tick)).toEqual([3, 5, 6, 7, 7]);
-    // Nawet dużo kopii nie przekroczy sumy szeregu geometrycznego (base + 2 × perStack).
-    expect(heal(30)).toBeLessThanOrEqual(ITEM_EFFECTS.vampireFang.heal + 2 * ITEM_EFFECTS.vampireFang.healPerStack);
+    // Krok 234: powyżej tablicy poziomów leczenie już nie rośnie.
+    expect(heal(30)).toBe(ITEM_EFFECTS.vampireFang.heal.at(-1));
   });
 
   it('spowolnienie ma górny limit', () => {
     expect(computeWeaponEffects(many(ItemId.FrostShard, 20), ITEM_EFFECTS).shotStatus.slow?.pct).toBe(
-      ITEM_EFFECTS.frostShard.maxSlowPct,
+      ITEM_EFFECTS.frostShard.slowPct.at(-1),
     );
   });
 
@@ -107,7 +107,7 @@ describe('Kołczan w computeLoadout', () => {
   });
 
   it('loadout niesie efekty broni', () => {
-    expect(loadout([ItemId.StormDash]).effects.dashDamage).toBe(ITEM_EFFECTS.stormDash.damage);
+    expect(loadout([ItemId.StormDash]).effects.dashDamage).toBe(ITEM_EFFECTS.stormDash.damage[0]);
   });
 });
 

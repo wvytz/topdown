@@ -6,6 +6,7 @@ import { applyArcheryModifiers } from '@/systems/Archery';
 import { applySorceryModifiers } from '@/systems/Sorcery';
 import { attackCooldownMultiplier } from '@/systems/StatScaling';
 import { computeWeaponEffects } from '@/systems/WeaponEffects';
+import { atLevel } from '@/systems/ItemLevels';
 import { capItemCopies, countItems, isItemEvolved } from '@/systems/ItemEvolution';
 import { ItemId as ItemIds } from '@/core/lootTypes';
 
@@ -19,7 +20,7 @@ export interface PlayerLoadout {
   readonly kit: HeroKit;
 }
 
-const NO_MODIFIERS: StatModifiers = {
+const NO_MODIFIERS: Readonly<Record<keyof StatModifiers, number>> = {
   maxHp: 0,
   meleeDamage: 0,
   moveSpeedPct: 0,
@@ -42,22 +43,17 @@ function applyKitModifiers(kit: HeroKit, mods: StatModifiers, limits: StatLimits
   }
 }
 
-/** Sumuje modyfikatory wszystkich posiadanych przedmiotów (przedmioty się kumulują). */
+/** Sumuje modyfikatory wszystkich posiadanych przedmiotów według ich poziomu (krok 234). */
 export function sumModifiers(
   itemIds: readonly ItemId[],
   definitions: Readonly<Record<ItemId, ItemDefinition>>,
 ): StatModifiers {
-  return itemIds.reduce<StatModifiers>((acc, id) => {
+  const sum = { ...NO_MODIFIERS };
+  for (const [id, level] of countItems(itemIds)) {
     const mods = definitions[id].modifiers;
-    return {
-      maxHp: acc.maxHp + (mods.maxHp ?? 0),
-      meleeDamage: acc.meleeDamage + (mods.meleeDamage ?? 0),
-      moveSpeedPct: acc.moveSpeedPct + (mods.moveSpeedPct ?? 0),
-      attackSpeedPct: acc.attackSpeedPct + (mods.attackSpeedPct ?? 0),
-      dashCooldownPct: acc.dashCooldownPct + (mods.dashCooldownPct ?? 0),
-      rangedCharges: acc.rangedCharges + (mods.rangedCharges ?? 0),
-    };
-  }, NO_MODIFIERS);
+    for (const key of Object.keys(mods) as (keyof StatModifiers)[]) sum[key] += atLevel(mods[key] ?? [], level);
+  }
+  return sum;
 }
 
 /** Bazowe statystyki + przedmioty → finalne statystyki i efekty, z ograniczeniami (limity). */
@@ -72,7 +68,7 @@ export function computeLoadout(
   /** Krok 150, Rozpęd: chwilowe tempo ataku ponad przedmioty (w tym samym limicie). */
   extraAttackSpeedPct = 0,
 ): PlayerLoadout {
-  // Krok 150: kopie ponad limit przedmiotu nic nie dają (karty i kapliczka ich nie proponują).
+  // Krok 234: kopie ponad najwyższy poziom nic nie dają (łupy, karty i kapliczka ich nie proponują).
   const items = capItemCopies(itemIds, effectsConfig.evolution);
   const counts = countItems(items);
   const evolved = (id: ItemId): boolean => isItemEvolved(id, counts.get(id) ?? 0, effectsConfig.evolution);
@@ -85,6 +81,8 @@ export function computeLoadout(
   };
   const quiver = effectsConfig.evolution.quiver;
   const bottomless = evolved(ItemIds.Quiver);
+  // Kołczan +4/+5: mocniejszy strzał z ładunku (tablica od +3).
+  const chargedBoost = bottomless ? atLevel(quiver.chargedDamage, (counts.get(ItemIds.Quiver) ?? 0) - effectsConfig.evolution.copies + 1) : 1;
   const cooldownMultiplier = (pct: number): number => Math.max(limits.minCooldownMultiplier, 1 + pct);
   const speedMultiplier = Math.min(limits.maxMoveSpeedMultiplier, Math.max(0.1, 1 + mods.moveSpeedPct));
   const maxCharges = Math.min(
@@ -117,15 +115,16 @@ export function computeLoadout(
         maxCharges,
         // Kołczan bez dna (×3): ładunki wracają szybciej.
         rechargeMs: bottomless ? Math.round(baseCombat.ranged.rechargeMs * quiver.rechargeMultiplier) : baseCombat.ranged.rechargeMs,
+        damage: Math.round(baseCombat.ranged.damage * chargedBoost),
       },
     },
     effects: computeWeaponEffects(items, effectsConfig, baseStats.maxHp),
-    kit: bottomlessKit(applyKitModifiers(baseKit, mods, limits), bottomless, quiver),
+    kit: bottomlessKit(applyKitModifiers(baseKit, mods, limits), bottomless, quiver, chargedBoost),
   };
 }
 
 /** Kołczan bez dna u Czarodziejki (+1 kula, szybszy powrót) i łucznika (szersza salwa). */
-function bottomlessKit(kit: HeroKit, on: boolean, quiver: ItemEffectsConfig['evolution']['quiver']): HeroKit {
+function bottomlessKit(kit: HeroKit, on: boolean, quiver: ItemEffectsConfig['evolution']['quiver'], chargedBoost: number): HeroKit {
   if (!on) return kit;
   switch (kit.kind) {
     case 'melee':
@@ -134,7 +133,10 @@ function bottomlessKit(kit: HeroKit, on: boolean, quiver: ItemEffectsConfig['evo
       const { orbs } = kit.sorcery;
       return {
         kind: 'sorcery',
-        sorcery: { ...kit.sorcery, orbs: { ...orbs, maxOrbs: orbs.maxOrbs + quiver.extraOrbs, rechargeMs: Math.round(orbs.rechargeMs * quiver.rechargeMultiplier) } },
+        sorcery: {
+          ...kit.sorcery,
+          orbs: { ...orbs, maxOrbs: orbs.maxOrbs + quiver.extraOrbs, rechargeMs: Math.round(orbs.rechargeMs * quiver.rechargeMultiplier), damage: Math.round(orbs.damage * chargedBoost) },
+        },
       };
     }
     case 'archery': {

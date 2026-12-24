@@ -15,14 +15,13 @@ export function countItems(items: readonly ItemId[]): Map<ItemId, number> {
   return counts;
 }
 
-/** Kopie ponad limit przedmiotu (`maxCopies`) nic nie dają — odrzucamy je przed liczeniem statystyk. */
+/** Kopie ponad najwyższy poziom (krok 234) nic nie dają — odrzucamy je przed liczeniem statystyk. */
 export function capItemCopies(items: readonly ItemId[], config: ItemEvolutionConfig): ItemId[] {
   const seen = new Map<ItemId, number>();
   return items.filter((id) => {
     const count = (seen.get(id) ?? 0) + 1;
     seen.set(id, count);
-    const max = config.items[id]?.maxCopies;
-    return max === undefined || count <= max;
+    return count <= config.maxLevel;
   });
 }
 
@@ -41,79 +40,62 @@ export function isEvolved(count: number, config: ItemEvolutionConfig): boolean {
   return count >= config.copies;
 }
 
-/** Rodzaj karty: nowy przedmiot, kolejna kopia przed przemianą, przemiana albo kopia po przemianie. */
+/** Rodzaj karty: nowy przedmiot, kolejny poziom przed przemianą, przemiana albo poziom po przemianie. */
 export type RewardCardKind = 'new' | 'growth' | 'evolution' | 'evolved' | 'relic';
 
 export interface RewardCardInfo {
   readonly kind: RewardCardKind;
   /** Nazwa na karcie: po przemianie (i na karcie przemiany) — nazwa przemiany. */
   readonly title: string;
-  /** Mniejszy napis pod nazwą, np. „Elektryczna strzała → przemiana”. */
+  /** Mniejszy napis pod nazwą, np. „+2 → +3 · PRZEMIANA”. */
   readonly subtitle: string;
   /** Co da wzięcie tej karty. */
   readonly effect: string;
-  /** Kropki postępu: ile wypełnionych po wzięciu karty i ile razem (do przemiany). */
+  /** Kropki poziomu: ile wypełnionych po wzięciu karty i ile razem (maks. poziom); relikwia — brak. */
   readonly pips: { readonly filled: number; readonly total: number };
-  /** Krótka linia o postępie, np. „poziom 2/3 — jeszcze 1 do przemiany: Iskrownik”. */
+  /** Krótka linia o postępie, np. „na +3 przemiana: Iskrownik”. */
   readonly progress: string;
 }
 
 /**
  * Opis karty przedmiotu (krok 150, prośba właściciela i testera: karta rozwoju była niejasna). Karta mówi wprost:
- * który to poziom, co da ta kopia i ile brakuje do przemiany (z nazwą przemiany).
+ * z którego poziomu na który (krok 234: „+2 → +3”), co da ten poziom i kiedy przemiana.
  */
 export function describeRewardCard(item: ItemDefinition, owned: number, config: ItemEvolutionConfig): RewardCardInfo {
-  const evolution = config.items[item.id];
-  const after = owned + 1;
-  // Krok 170: relikwia bossa — jedna sztuka, bez kopii i przemiany.
+  // Krok 170: relikwia bossa — jedna sztuka, bez poziomów i przemiany.
   if (item.kind === ItemKind.Relic) {
-    return { kind: 'relic', title: item.name, subtitle: 'relikwia bossa', effect: item.effect, pips: { filled: 0, total: 0 }, progress: 'jedna na run · tylko z tego bossa' };
+    return { kind: 'relic', title: item.name, subtitle: 'relikwia bossa', effect: item.effect, pips: { filled: 0, total: 0 }, progress: 'jedna na run' };
   }
-  if (!evolution) {
-    // Przedmiot bez przemiany (krok 151): zwykła karta, bez kropek postępu.
+  const evolution = config.items[item.id];
+  const after = Math.min(config.maxLevel, owned + 1);
+  const step = owned === 0 ? 'nowy przedmiot · +1' : `+${owned} → +${after}`;
+  const pips = { filled: after, total: config.maxLevel };
+  const atMax = after >= config.maxLevel;
+  if (!evolution || after < config.copies) {
+    const effect = after >= 2 ? (evolution?.next ?? item.effect) : item.effect;
     return {
       kind: owned === 0 ? 'new' : 'growth',
       title: item.name,
-      subtitle: owned === 0 ? 'nowy przedmiot' : `masz ×${owned} — wzmacnia`,
-      effect: item.effect,
-      pips: { filled: 0, total: 0 },
-      progress: 'przemiana w przygotowaniu',
+      subtitle: step,
+      effect,
+      pips,
+      progress: evolution ? `na +${config.copies} przemiana:\n${evolution.name}` : 'przemiana w przygotowaniu',
     };
   }
-  const total = config.copies;
-  const pips = { filled: Math.min(total, after), total };
-  if (after < total) {
-    const left = total - after;
-    return {
-      kind: owned === 0 ? 'new' : 'growth',
-      title: item.name,
-      subtitle: owned === 0 ? 'nowy przedmiot' : `masz ×${owned} — wzmacnia`,
-      effect: item.effect,
-      pips,
-      progress: `jeszcze ${left} do przemiany:\n${evolution.name}`,
-    };
-  }
-  if (after === total) {
-    return {
-      kind: 'evolution',
-      title: evolution.name,
-      subtitle: `${item.name} → PRZEMIANA`,
-      effect: evolution.effect,
-      pips,
-      progress: `poziom ${total}/${total} · przemiana!`,
-    };
+  if (after === config.copies) {
+    return { kind: 'evolution', title: evolution.name, subtitle: `${step} · PRZEMIANA`, effect: evolution.effect, pips, progress: `${item.name} +${after} · przemiana!` };
   }
   return {
     kind: 'evolved',
     title: evolution.name,
-    subtitle: `masz ×${owned} — przemieniony`,
-    effect: evolution.after ?? item.effect,
+    subtitle: step,
+    effect: evolution.after,
     pips,
-    progress: evolution.maxCopies !== undefined ? `limit ${evolution.maxCopies} kopii` : 'po przemianie — wzmacnia dalej',
+    progress: atMax ? 'maksymalny poziom' : `najwyższy poziom: +${config.maxLevel}`,
   };
 }
 
-/** Kandydaci karty rozwoju: przedmioty z puli, których bohater ma 1 … `copies − 1` kopii. */
+/** Kandydaci karty rozwoju: przedmioty z puli, które bohater już ma, a nie ma ich na najwyższym poziomie. */
 export function developmentCandidates(
   pool: readonly ItemDefinition[],
   owned: ReadonlyMap<ItemId, number>,
@@ -121,7 +103,7 @@ export function developmentCandidates(
 ): ItemDefinition[] {
   return pool.filter((item) => {
     const count = owned.get(item.id) ?? 0;
-    return hasEvolution(item.id, config) && count > 0 && count < config.copies;
+    return item.kind !== ItemKind.Relic && count > 0 && count < config.maxLevel;
   });
 }
 
@@ -133,8 +115,9 @@ export interface RewardRoll {
 
 /**
  * Karty za bossa z kartą rozwoju (krok 150): `count` różnych przedmiotów z wagami, a gdy bohater ma przedmiot
- * w trakcie budowy (1–2 kopie), jedna karta zawsze jest takim przedmiotem — przemianę da się zbudować świadomie.
- * Bliższa przemiany (2 kopie) ma podwójną wagę.
+ * do ulepszenia, jedna karta zawsze jest takim przedmiotem — przemianę i poziomy da się budować świadomie.
+ * Przedmiot o krok od przemiany (+2) ma podwójną wagę. Pula z góry bez przedmiotów, których nie da się już
+ * wziąć (`takeableItems`, krok 234).
  */
 export function rollRewardChoices(
   pool: readonly ItemDefinition[],
@@ -146,7 +129,7 @@ export function rollRewardChoices(
   const owned = countItems(ownedItems);
   const candidates = developmentCandidates(pool, owned, config).map((item) => ({
     ...item,
-    weight: item.weight * ((owned.get(item.id) ?? 0) >= config.copies - 1 ? 2 : 1),
+    weight: item.weight * ((owned.get(item.id) ?? 0) === config.copies - 1 ? 2 : 1),
   }));
   const development = candidates.length > 0 ? pickWeightedItem(candidates, rng) : null;
   const rest = pool.filter((item) => item.id !== development);

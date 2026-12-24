@@ -14,8 +14,8 @@ describe('usefulItemPool (krok 117)', () => {
     for (const hero of Object.values(HeroId)) expect(pool(hero, [])).toHaveLength(ITEM_POOL.length);
   });
 
-  it('Klepsydra i Rękawice na limicie znikają z puli', () => {
-    const owned = [...many(ItemId.Boots, 6), ...many(ItemId.Hourglass, 3), ...many(ItemId.Gloves, 5)];
+  it('przedmioty na +5 znikają z puli', () => {
+    const owned = [...many(ItemId.Hourglass, 5), ...many(ItemId.Gloves, 5)];
     const ids = pool(HeroId.Barbarian, owned);
     expect(ids).not.toContain(ItemId.Hourglass);
     expect(ids).not.toContain(ItemId.Gloves);
@@ -23,18 +23,18 @@ describe('usefulItemPool (krok 117)', () => {
     expect(ids).toContain(ItemId.Heart);
   });
 
-  it('krok U8c: Buty po limicie prędkości dalej wypadają — każda kopia wzmacnia Rozdeptanie', () => {
-    expect(pool(HeroId.Barbarian, many(ItemId.Boots, 5))).toContain(ItemId.Boots);
-    expect(pool(HeroId.Barbarian, many(ItemId.Boots, 9))).toContain(ItemId.Boots);
+  it('krok 234: Buty wypadają do +4, na +5 już nie', () => {
+    expect(pool(HeroId.Barbarian, many(ItemId.Boots, 4))).toContain(ItemId.Boots);
+    expect(pool(HeroId.Barbarian, many(ItemId.Boots, 5))).not.toContain(ItemId.Boots);
   });
 
-  it('krok 150: przedmioty bez limitu (Ostrze, Serce, Iskrownik) wypadają też po przemianie', () => {
+  it('przemienione przedmioty wypadają dalej (+4, +5)', () => {
     const evolved = pool(HeroId.Barbarian, [...many(ItemId.Blade, 3), ...many(ItemId.Heart, 3), ...many(ItemId.ElectricArrow, 3)]);
     expect(evolved).toEqual(expect.arrayContaining([ItemId.Blade, ItemId.Heart, ItemId.ElectricArrow]));
   });
 
-  it('efekt bez dalszego przyrostu (kieł po 3 kopiach) też znika', () => {
-    expect(pool(HeroId.Barbarian, many(ItemId.VampireFang, 2))).toContain(ItemId.VampireFang);
-    expect(pool(HeroId.Barbarian, many(ItemId.VampireFang, 3))).not.toContain(ItemId.VampireFang);
+  it('przy pięciu zajętych miejscach w puli są tylko posiadane', () => {
+    const owned = [ItemId.Blade, ItemId.Heart, ItemId.Boots, ItemId.Gloves, ItemId.VampireFang];
+    expect(pool(HeroId.Barbarian, owned).sort()).toEqual([...owned].sort());
   });
 });

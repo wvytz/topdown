@@ -23,6 +23,8 @@ export interface ChoiceVaultDeps {
   readonly rng: Rng;
   /** Bohater wziął przedmiot — scena piętra dodaje go do jego zestawu. */
   readonly grantItem: (hero: Player, itemId: ItemId) => void;
+  /** Krok 234: czy bohater ma na przedmiot miejsce albo poziom. */
+  readonly canTake: (hero: Player, itemId: ItemId) => boolean;
   /** Wszyscy żywi wzięli po jednym; reszta przedmiotów zniknęła. */
   readonly onDone?: () => void;
   /** Bohater prowadzony przez AI (bot-partner): sam bierze losowy wolny przedmiot po chwili, bo nie naciska [E]. */
@@ -86,6 +88,11 @@ export class ChoiceVaultSite {
     return this.deps.party.members.indexOf(hero);
   }
 
+  /** Wolne piedestały, z których ten bohater może coś wziąć. */
+  private freeFor(hero: Player): number[] {
+    return this.state.items.map((_, i) => i).filter((i) => this.state.ownerOf(i) === null && this.deps.canTake(hero, this.state.items[i]!));
+  }
+
   private drawBase(index: number, now: number): void {
     const { at, base } = this.pedestals[index]!;
     const taken = this.state.ownerOf(index) !== null;
@@ -106,7 +113,7 @@ export class ChoiceVaultSite {
     // Bot-partner nie naciska [E]: po chwili bierze losowy wolny piedestał (jak człowiek, który się rozgląda).
     for (const hero of living) {
       if (!this.deps.isBot?.(hero) || this.state.hasClaimed(this.slotOf(hero)) || now - this.startedAt < C.botDelayMs) continue;
-      const free = this.state.items.map((_, i) => i).filter((i) => this.state.ownerOf(i) === null);
+      const free = this.freeFor(hero);
       const pick = free[this.deps.rng.int(0, free.length - 1)];
       if (pick !== undefined && this.state.claim(pick, this.slotOf(hero)) === 'ok') this.take(pick, hero);
     }
@@ -126,20 +133,22 @@ export class ChoiceVaultSite {
       if (best < 0) continue;
       this.nearIndex = best;
       promptFor = hero;
-      if (interactPressed(hero) && this.state.claim(best, this.slotOf(hero)) === 'ok') this.take(best, hero);
+      if (interactPressed(hero) && this.deps.canTake(hero, this.state.items[best]!) && this.state.claim(best, this.slotOf(hero)) === 'ok') this.take(best, hero);
     }
     if (this.finished) return;
     if (this.nearIndex !== null && promptFor) {
       const id = this.state.items[this.nearIndex]!;
       const def = ITEM_DEFINITIONS[id];
       const p = this.pedestals[this.nearIndex]!;
-      this.prompt.setText(V.prompt(def.name, def.effect)).setPosition(p.at.x, p.at.y + 34).setVisible(true);
+      const text = this.deps.canTake(promptFor, id) ? V.prompt(def.name, def.effect) : V.noRoom(def.name);
+      this.prompt.setText(text).setPosition(p.at.x, p.at.y + 34).setVisible(true);
     } else {
       this.prompt.setVisible(false);
     }
     this.pedestals.forEach((_, i) => this.drawBase(i, now));
     // Bohaterowie, którzy wzięli, nie blokują reszty: koniec, gdy wszyscy żywi mają swój przedmiot.
-    if (this.state.isDone(living.map((h) => this.slotOf(h)))) this.finish();
+    // Kto nie ma na żaden wolny przedmiot miejsca, nie trzyma komnaty otwartej.
+    if (this.state.isDone(living.filter((h) => this.freeFor(h).length > 0).map((h) => this.slotOf(h)))) this.finish();
   }
 
   private take(index: number, hero: Player): void {

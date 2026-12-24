@@ -52,6 +52,12 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Poziomy przedmiotów +1…+5 i pięć miejsc (krok 234)', 'Kopia przedmiotu to teraz jego poziom: +1, +2, przemiana na +3, potem +4 i +5. Nosisz najwyżej 5 różnych przedmiotów (relikwie bossów osobno). Gdy miejsca są pełne, łupy i karty dają już tylko ulepszenia tego, co masz. W grze przez „B” na arenie (test) albo pokonując bossa zobaczysz karty „+N → +N+1”.', [
+      ['arena bossa 4 z gotowym zestawem (B = karty)', './?hero={hero}&floor=4&seed=7&boss=1&items=blade*2,heart*4,boots,frost-shard*2,shuriken*5'],
+      ['piętro 4 z zestawem jak po przejściu', './?hero={hero}&floor=4&seed=7&items=auto'],
+      ['na telefonie', './mobile.html?hero={hero}&floor=4&seed=7&items=auto'],
+      ['gra od menu', './'],
+    ], '2026-12-24'],
     ['Płynność na telefonie i w co-opie (krok 233)', 'Wygląd bez zmian, mniej pracy dla karty graficznej. Dopisek perf=1 pokazuje w rogu licznik: FPS, najdłuższe klatki i liczbę wrogów. Porównaj z grą testerów pod tym samym adresem bez „lab”.', [
       ['telefon z licznikiem, piętro 4', './mobile.html?hero=archer&floor=4&seed=7&items=auto&perf=1'],
       ['telefon z licznikiem, piętro 7', './mobile.html?hero=archer&floor=7&seed=7&items=auto&perf=1'],

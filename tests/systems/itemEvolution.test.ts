@@ -44,9 +44,8 @@ describe('przemiany przedmiotów (krok 150)', () => {
       if (!evo) throw new Error(`brak przemiany: ${id}`);
       expect(evo.name.length).toBeGreaterThan(0);
       expect(evo.effect.length).toBeGreaterThan(0);
-      // Przedmiot bez limitu musi mówić, co dają kopie po przemianie.
-      if (evo.maxCopies === undefined) expect(evo.after).toBeDefined();
-      else expect(evo.maxCopies).toBeGreaterThanOrEqual(ITEM_EVOLUTION.copies);
+      // Krok 234: każdy przedmiot mówi, co dają poziomy po przemianie.
+      expect(evo.after.length).toBeGreaterThan(0);
     }
   });
 
@@ -70,26 +69,34 @@ describe('przemiany przedmiotów (krok 150)', () => {
     expect(fx([ItemId.ElectricArrow]).chain?.targets).toBe(1);
     expect(fx(many(ItemId.ElectricArrow, 2)).chain?.targets).toBe(2);
     expect(fx(many(ItemId.ElectricArrow, 9)).chain?.targets).toBe(ITEM_EVOLUTION.chain.maxTargets);
-    expect(fx(many(ItemId.ElectricArrow, 4)).sparker?.intervalMs).toBe(ITEM_EVOLUTION.sparker.intervalMs - ITEM_EVOLUTION.sparker.intervalStepMs);
-    expect(fx(many(ItemId.ElectricArrow, 20)).sparker?.intervalMs).toBe(ITEM_EVOLUTION.sparker.minIntervalMs);
+    expect(fx(many(ItemId.ElectricArrow, 4)).sparker?.intervalMs).toBe(ITEM_EVOLUTION.sparker.intervalMs[1]);
+    expect(fx(many(ItemId.ElectricArrow, 20)).sparker?.intervalMs).toBe(ITEM_EVOLUTION.sparker.intervalMs.at(-1));
   });
 
-  it('Napompowane serce: 3. kopia daje podwójne HP, kolejne znów zwykłe', () => {
+  it('Napompowane serce: +3 daje podwójne HP, poziomy po przemianie mniej', () => {
     const hp = (n: number) => loadout(many(ItemId.Heart, n)).stats.maxHp;
     expect(hp(2) - hp(1)).toBe(20);
     expect(hp(3) - hp(2)).toBe(40);
-    expect(hp(4) - hp(3)).toBe(20);
+    expect(hp(4) - hp(3)).toBe(15);
+    expect(hp(5) - hp(4)).toBe(15);
   });
 
-  it('limity kopii: Rękawice, Klepsydra, Kołczan, Kieł i Odłamek kończą się na 3', () => {
-    for (const id of [ItemId.Gloves, ItemId.Hourglass, ItemId.Quiver, ItemId.VampireFang, ItemId.FrostShard]) {
-      expect(capItemCopies(many(id, 7), ITEM_EVOLUTION)).toHaveLength(3);
-      expect(JSON.stringify(loadout(many(id, 7)))).toBe(JSON.stringify(loadout(many(id, 3))));
+  it('krok 234: każdy przedmiot kończy się na +5; dalsze kopie nic nie dają', () => {
+    for (const id of ALL_ITEM_IDS.filter((item) => ITEM_DEFINITIONS[item].kind !== ItemKind.Relic)) {
+      expect(capItemCopies(many(id, 9), ITEM_EVOLUTION)).toHaveLength(ITEM_EVOLUTION.maxLevel);
+      expect(JSON.stringify(loadout(many(id, 9)))).toBe(JSON.stringify(loadout(many(id, ITEM_EVOLUTION.maxLevel))));
     }
-    expect(capItemCopies(many(ItemId.Blade, 7), ITEM_EVOLUTION)).toHaveLength(7);
-    // Krok 151: Buty znów bez limitu kopii — rosną do limitu prędkości (+60%) jak przed krokiem 150.
-    expect(capItemCopies(many(ItemId.Boots, 7), ITEM_EVOLUTION)).toHaveLength(7);
-    expect(loadout(many(ItemId.Boots, 9)).stats.moveSpeed).toBe(Math.round(PLAYER_BASE_STATS.moveSpeed * STAT_LIMITS.maxMoveSpeedMultiplier));
+    // Buty +5: +38% prędkości (poniżej limitu +60%).
+    expect(loadout(many(ItemId.Boots, 5)).stats.moveSpeed).toBe(Math.round(PLAYER_BASE_STATS.moveSpeed * 1.38));
+    expect(loadout(many(ItemId.Blade, 5)).combat.meleeDamage).toBe(PLAYER_COMBAT.meleeDamage + 13);
+  });
+
+  it('krok 234: poziomy +4 i +5 przemienionych przedmiotów coś dają', () => {
+    for (const id of ALL_ITEM_IDS.filter((item) => ITEM_DEFINITIONS[item].kind !== ItemKind.Relic)) {
+      for (const level of [4, 5]) {
+        expect(JSON.stringify(loadout(many(id, level))), `${id} +${level}`).not.toBe(JSON.stringify(loadout(many(id, level - 1))));
+      }
+    }
   });
 
   it('krok U8c: Rozdeptanie — 3. kopia Butów, dash rani i odrzuca, kolejne kopie mocniejsze', () => {
@@ -101,8 +108,8 @@ describe('przemiany przedmiotów (krok 150)', () => {
     expect(isItemEvolved(ItemId.Boots, 3, ITEM_EVOLUTION)).toBe(true);
     expect(fx(many(ItemId.Boots, 2)).stomp).toBeNull();
     const { stomp } = ITEM_EVOLUTION;
-    expect(fx(many(ItemId.Boots, 3)).stomp).toEqual({ damage: stomp.damage, knockback: stomp.knockback, radiusBonus: stomp.radiusBonus });
-    expect(fx(many(ItemId.Boots, 5)).stomp?.damage).toBe(stomp.damage + 2 * stomp.damagePerStack);
+    expect(fx(many(ItemId.Boots, 3)).stomp).toEqual({ damage: stomp.damage[0], knockback: stomp.knockback, radiusBonus: stomp.radiusBonus });
+    expect(fx(many(ItemId.Boots, 5)).stomp?.damage).toBe(stomp.damage.at(-1));
   });
 
   it('Pętla czasu: dash z 2 ładunkami; Kołczan bez dna skraca ładowanie strzału', () => {
@@ -125,21 +132,26 @@ describe('przemiany przedmiotów (krok 150)', () => {
 describe('karta nagrody i karta rozwoju (krok 150)', () => {
   const blade = ITEM_DEFINITIONS[ItemId.Blade];
 
-  it('karta mówi poziom i ile brakuje do przemiany', () => {
+  it('krok 234: karta mówi „+N → +N+1” i na którym poziomie przemiana', () => {
     const fresh = describeRewardCard(blade, 0, ITEM_EVOLUTION);
     expect(fresh.kind).toBe('new');
-    expect(fresh.pips).toEqual({ filled: 1, total: 3 });
+    expect(fresh.subtitle).toBe('nowy przedmiot · +1');
+    expect(fresh.pips).toEqual({ filled: 1, total: 5 });
     expect(fresh.progress).toContain('Fala ostrza');
     const growth = describeRewardCard(blade, 1, ITEM_EVOLUTION);
     expect(growth.kind).toBe('growth');
-    expect(growth.progress).toContain('jeszcze 1');
+    expect(growth.subtitle).toBe('+1 → +2');
+    expect(growth.progress).toContain('na +3');
     const evolution = describeRewardCard(blade, 2, ITEM_EVOLUTION);
     expect(evolution.kind).toBe('evolution');
     expect(evolution.title).toBe('Fala ostrza');
     expect(evolution.effect).toBe(ITEM_EVOLUTION.items[ItemId.Blade]?.effect);
+    expect(evolution.subtitle).toBe('+2 → +3 · PRZEMIANA');
     const after = describeRewardCard(blade, 3, ITEM_EVOLUTION);
     expect(after.kind).toBe('evolved');
+    expect(after.subtitle).toBe('+3 → +4');
     expect(after.effect).toBe(ITEM_EVOLUTION.items[ItemId.Blade]?.after);
+    expect(describeRewardCard(blade, 4, ITEM_EVOLUTION).progress).toBe('maksymalny poziom');
   });
 
   it('karta rozwoju: zawsze jedna karta przedmiotu w trakcie budowy', () => {
@@ -151,9 +163,10 @@ describe('karta nagrody i karta rozwoju (krok 150)', () => {
     }
   });
 
-  it('bez przedmiotów w budowie karty są zwykłe; przemienione nie są kandydatami', () => {
+  it('bez przedmiotów do ulepszenia karty są zwykłe; przedmiot +5 nie jest kandydatem', () => {
     expect(rollRewardChoices(ITEM_POOL, 3, createRng(5), [], ITEM_EVOLUTION).development).toBeNull();
-    expect(developmentCandidates(ITEM_POOL, countItems(many(ItemId.Blade, 3)), ITEM_EVOLUTION)).toEqual([]);
+    expect(developmentCandidates(ITEM_POOL, countItems(many(ItemId.Blade, 3)), ITEM_EVOLUTION).map((i) => i.id)).toEqual([ItemId.Blade]);
+    expect(developmentCandidates(ITEM_POOL, countItems(many(ItemId.Blade, 5)), ITEM_EVOLUTION)).toEqual([]);
   });
 
   it('?items= — lista przedmiotów z kopiami', () => {
@@ -227,7 +240,7 @@ describe('mechaniki przemian (krok 150)', () => {
   });
 
   it('Rozpęd: stopnie rosną przy ciągłym ataku, przerwa zeruje', () => {
-    const effect = ITEM_EVOLUTION.attackRamp;
+    const effect = fx(many(ItemId.Gloves, 3)).attackRamp!;
     const ramp = new AttackRamp();
     for (let t = 0; t <= 2000; t += 300) ramp.onAttack(t, effect);
     expect(ramp.step(2000, effect)).toBe(effect.steps);
