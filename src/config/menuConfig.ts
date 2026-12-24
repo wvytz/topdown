@@ -30,7 +30,7 @@ export const MENU_PALETTE = {
 
 export const MENU_LAYOUT = {
   /** Lewy panel z pozycjami menu (z dala od wieży na środku i napisów TOP / DOWN). */
-  menu: { x: 40, y: 150, width: 300, height: 268, padX: 22, firstItemY: 20, step: 29, fontSize: 17, letterSpacing: 2 },
+  menu: { x: 40, y: 184, width: 300, height: 200, padX: 22, firstItemY: 52, step: 44, fontSize: 17, letterSpacing: 2 },
   /**
    * Środkowe najlepsze wyniki (krok 94): wspinaczka i areny, między panelami menu i opisu.
    * Bez tła i ramki (krok 94a) — sam tekst z cieniem na tle wieży. Tytuły list na środku, wiersze wyników
@@ -50,7 +50,7 @@ export const MENU_LAYOUT = {
     icon: { facing: DEATH_HERO_ICON.facing, crop: DEATH_HERO_ICON.crop, sizePx: 16, gapPx: 4 },
   },
   /** Prawy panel z opisem. */
-  info: { x: 620, y: 150, width: 300, height: 268, padX: 18, padY: 18, titleFontSize: 15, fontSize: 12, lineSpacing: 5 },
+  info: { x: 620, y: 184, width: 300, height: 200, padX: 18, padY: 18, titleFontSize: 15, fontSize: 12, lineSpacing: 5 },
   hint: { y: 524, fontSize: 12, letterSpacing: 2 },
   /** Wejście menu i wyjście do gry (ms). */
   fadeInMs: 300,
@@ -101,7 +101,7 @@ export const MENU_TEXT = {
     'LPM / PPM — ataki bohatera',
     'Spacja — dash',
     'E — kapliczka, schody',
-    'Esc / P — pauza i zapis gry',
+    'Esc / P — pauza',
     'F9 — raport błędów',
   ],
   /** Telefon (krok 227); pełny opis przycisków w pauzie → Sterowanie. */

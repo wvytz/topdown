@@ -4,6 +4,11 @@
  * W walce z bossem zapisu nie ma (krok 121, `BossSaveLock` w `systems/SaveGame.ts`).
  */
 export const SAVE_CONFIG = {
+  /**
+   * Ręczne sloty w pauzie (klawisze 1, 2, 3). Krok 236: wyłączone, bo z ekranu głównego zniknęło „Wczytaj grę”
+   * i zapisu nie dałoby się wczytać. Zostaje autozapis „Kontynuuj”.
+   */
+  manualSlots: false as boolean,
   /** Liczba ręcznych slotów (pauza → 1, 2, 3). */
   slotCount: 3,
   /** Klucze localStorage; `v1` = wersja formatu zapisu. */
