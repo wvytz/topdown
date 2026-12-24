@@ -32,6 +32,7 @@ export interface RoomEventConfig {
     readonly burnoutDread: number;
     readonly warnFraction: number;
     readonly lightRadius: { readonly full: number; readonly end: number };
+    readonly vanish: { readonly holdMs: number; readonly fadeMs: number };
   };
   readonly purse: {
     readonly lifetimeMs: number;

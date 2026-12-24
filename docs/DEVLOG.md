@@ -7824,3 +7824,11 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; wdrożenie na GitHub Pages z `main`.
 
+
+## Krok 242: pochodnia z wyzwania znika po walce `#ocena` `#grzybnia`
+
+**Skąd (25.12.2026):** właściciel ze zrzutem z własnego runu: słup po wyzwaniu „zabij, zanim zgaśnie” (w Grzybni z błękitnym płomieniem) „wprowadził mnie w błąd bo myślałem że to kapliczka. nawet cofnąłem się by sprawdzić drugi raz!”.
+
+**Zmiana:** po wygranej płomień buchnął i sypnął złotem jak dotąd, a po chwili płomień, światło i słup gasną i znikają; po przegranej słup też znika (`ROOM_EVENT_CONFIG.torch.vanish`, `RoomEventManager.vanishTorch`).
+
+**Testy i weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; zrzuty przed/po (`?hero=sorceress&floor=2&seed=7&event=torch`).

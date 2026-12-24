@@ -220,13 +220,34 @@ export class RoomEventManager {
       torch.light.radius = config.torch.lightRadius.full;
       this.reward(torch.at, eventGold(config.torch.reward, this.deps.floorNumber));
       sound.play(SoundCue.UiConfirm, torch.at);
-      this.deps.scene.time.delayedCall(900, () => torch.flame.setScale(1));
     } else {
       torch.flame.setVisible(false);
       torch.light.radius = 0;
       sound.play(SoundCue.CandleSnuff, torch.at);
       this.deps.effects.impact(torch.at.x, torch.at.y - 20, 8);
     }
+    this.vanishTorch(torch);
+  }
+
+  /** Po wyzwaniu słup nie zostaje: płomień i światło gasną płynnie, potem znika całość. */
+  private vanishTorch(torch: TorchView): void {
+    const { holdMs, fadeMs } = this.deps.config.torch.vanish;
+    const lit = torch.light.radius;
+    this.deps.scene.tweens.add({
+      targets: [torch.stand, torch.flame],
+      alpha: 0,
+      delay: holdMs,
+      duration: fadeMs,
+      onUpdate: () => {
+        // Promień światła co 8 px (stemple); idzie za słupem.
+        torch.light.radius = Math.round((lit * torch.stand.alpha) / 8) * 8;
+      },
+      onComplete: () => {
+        torch.light.radius = 0;
+        torch.stand.setVisible(false);
+        torch.flame.setVisible(false);
+      },
+    });
   }
 
   // ——— Sakiewka ———
