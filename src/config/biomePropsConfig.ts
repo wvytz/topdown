@@ -1,5 +1,5 @@
 /**
- * Wystrój Zatopionej cysterny i Komnat Pułapek (krok 232, `#wystroj-biomow`): co stoi, gdzie i jak często.
+ * Wystrój zatopionych toalet (dawniej cysterny) i Komnat Pułapek (kroki 232 i 234, `#wystroj-biomow`): co stoi, gdzie i jak często.
  * Klatki z atlasów `tools/biome_props.py`; rozmieszczenie liczy `systems/BiomeProps.ts`, rysuje
  * `effects/BiomePropsView.ts`. Wszystko czysto wizualne: bez kolizji i bez wpływu na rozgrywkę.
  */
@@ -81,40 +81,48 @@ const GLOW_COLD = 0x9ffff0;
 export const UNDERWATER_PROPS: BiomePropsConfig = {
   seedSalt: 0x2b91,
   landmarkMinArea: 30,
-  // Pod wodą się pływa: znalezisko na drodze do wyrwy niczego nie udaje (nie ma kolizji).
+  // Pod wodą się pływa: rzecz na drodze do wyrwy niczego nie udaje (nie ma kolizji).
   routeClearTiles: 0,
+  // Zatopione toalety biurowca (krok 234, uwaga właściciela): kabiny to wizytówka — pod północnym murem.
   landmarks: [
-    { frame: 'statue', w: 3, h: 2, tallPx: 66, spot: 'wall', max: 1 },
-    { frame: 'boat', w: 3, h: 2, tallPx: 50, spot: 'open', flat: true, max: 1 },
-    { frame: 'car', w: 3, h: 2, tallPx: 54, spot: 'open', flat: true, max: 1, glow: { color: GLOW_WARM, radius: 46, alpha: 0.3, dy: -22 } },
-    { frame: 'piano', w: 2, h: 2, tallPx: 54, spot: 'north', max: 1, effect: 'bubbles' },
-    { frame: 'column', w: 3, h: 1, tallPx: 32, spot: 'open', flat: true, max: 2 },
-    { frame: 'bell', w: 2, h: 1, tallPx: 44, spot: 'open', max: 1 },
-    { frame: 'anchor', w: 2, h: 1, tallPx: 48, spot: 'wall', max: 1 },
+    { frame: 'stalls', w: 3, h: 1, tallPx: 62, spot: 'north', max: 3 },
+    { frame: 'sinks', w: 3, h: 1, tallPx: 58, spot: 'north', max: 2 },
+    { frame: 'urinals', w: 3, h: 1, tallPx: 44, spot: 'north', max: 1 },
+    { frame: 'desk', w: 2, h: 1, tallPx: 46, spot: 'open', max: 2, glow: { color: GLOW_COLD, radius: 40, alpha: 0.4, dy: -34 } },
+    { frame: 'copier', w: 2, h: 1, tallPx: 44, spot: 'wall', max: 1, glow: { color: GLOW_COLD, radius: 44, alpha: 0.45, dy: -28 } },
+    { frame: 'cart', w: 2, h: 1, tallPx: 48, spot: 'wall', max: 1 },
   ],
   furniture: [
+    { frame: 'toilet', w: 1, h: 1, tallPx: 30, spot: 'north', max: 6, weight: 1.8, effect: 'bubbles' },
+    { frame: 'wc', w: 1, h: 1, tallPx: 38, spot: 'north', max: 3, weight: 1.6, effect: 'clam', glow: { color: GLOW_WARM, radius: 34, alpha: 0.55, dy: -18 } },
+    { frame: 'sink', w: 1, h: 1, tallPx: 48, spot: 'north', max: 4, weight: 1.4 },
     { frame: 'vending', w: 1, h: 1, tallPx: 50, spot: 'north', max: 1, weight: 1.2, glow: { color: GLOW_COLD, radius: 62, alpha: 0.45, dy: -26 } },
-    { frame: 'lamp', w: 1, h: 1, tallPx: 60, spot: 'wall', max: 3, weight: 1.4, glow: { color: GLOW_WARM, radius: 74, alpha: 0.5, dy: -42 } },
-    { frame: 'tv', w: 2, h: 1, tallPx: 36, spot: 'north', max: 2, weight: 1.2, glow: { color: GLOW_COLD, radius: 44, alpha: 0.4, dy: -26 } },
-    { frame: 'diver', w: 1, h: 1, tallPx: 32, spot: 'wall', max: 1, weight: 1, effect: 'bubbles' },
-    { frame: 'amphora_0', w: 1, h: 1, tallPx: 25, spot: 'wall', max: 6, weight: 1.6 },
-    { frame: 'amphora_1', w: 1, h: 1, tallPx: 25, spot: 'wall', max: 4, weight: 1 },
-    { frame: 'brain_0', w: 1, h: 1, tallPx: 28, spot: 'wall', max: 4, weight: 1 },
-    { frame: 'brain_1', w: 1, h: 1, tallPx: 28, spot: 'corner', max: 4, weight: 1 },
-    { frame: 'anemone0', w: 1, h: 1, tallPx: 28, spot: 'wall', frames: 3, fps: 3, max: 7, weight: 2.2, glow: { color: 0xff9ad0, radius: 26, alpha: 0.35, dy: -10 } },
-    { frame: 'anemone1', w: 1, h: 1, tallPx: 28, spot: 'corner', frames: 3, fps: 3, max: 7, weight: 2.2, glow: { color: 0xc49aff, radius: 26, alpha: 0.35, dy: -10 } },
-    { frame: 'clam', w: 1, h: 1, tallPx: 33, spot: 'wall', max: 3, weight: 1.2, effect: 'clam', glow: { color: GLOW_COLD, radius: 34, alpha: 0.5, dy: -14 } },
-    { frame: 'tire', w: 1, h: 1, tallPx: 20, spot: 'open', flat: true, max: 3, weight: 0.8 },
+    { frame: 'cooler', w: 1, h: 1, tallPx: 46, spot: 'wall', max: 2, weight: 1.2, effect: 'bubbles' },
+    { frame: 'floorlamp', w: 1, h: 1, tallPx: 56, spot: 'wall', max: 3, weight: 1.2, glow: { color: GLOW_WARM, radius: 74, alpha: 0.5, dy: -46 } },
+    { frame: 'tv', w: 2, h: 1, tallPx: 36, spot: 'north', max: 1, weight: 0.8, glow: { color: GLOW_COLD, radius: 44, alpha: 0.4, dy: -26 } },
+    { frame: 'cabinet', w: 1, h: 1, tallPx: 40, spot: 'wall', max: 4, weight: 1.2 },
+    { frame: 'mopbucket', w: 1, h: 1, tallPx: 34, spot: 'wall', max: 3, weight: 1 },
+    { frame: 'plant', w: 1, h: 1, tallPx: 40, spot: 'corner', max: 4, weight: 1 },
+    { frame: 'bin', w: 1, h: 1, tallPx: 24, spot: 'wall', max: 5, weight: 1.2 },
+    { frame: 'chair', w: 1, h: 1, tallPx: 30, spot: 'open', flat: true, max: 4, weight: 1 },
+    { frame: 'wetfloor', w: 1, h: 1, tallPx: 26, spot: 'open', flat: true, max: 3, weight: 1 },
   ],
   tilesPerFurniture: 11,
   maxPerRoom: 7,
-  specials: [{ frame: 'duck', w: 1, h: 1, tallPx: 15, spot: 'open', max: 2, effect: 'bob' }],
+  specials: [{ frame: 'duck', w: 1, h: 1, tallPx: 15, spot: 'open', max: 4, effect: 'bob' }],
   clutter: [
-    { frame: 'starfish_0', chance: 0.012 },
-    { frame: 'starfish_1', chance: 0.01 },
-    { frame: 'urchin', chance: 0.012 },
+    { frame: 'roll', chance: 0.012 },
+    { frame: 'sheets', chance: 0.016 },
+    { frame: 'mug', chance: 0.004 },
+    { frame: 'keyboard', chance: 0.004 },
   ],
-  faces: [{ frame: 'chain', w: 1, chance: 0.07 }],
+  faces: [
+    { frame: 'pipes', w: 1, chance: 0.08 },
+    { frame: 'dryer', w: 1, chance: 0.04 },
+    { frame: 'sign_wc', w: 1, chance: 0.05 },
+    { frame: 'clock', w: 1, chance: 0.025 },
+    { frame: 'poster', w: 1, chance: 0.04 },
+  ],
   highlight: 0.3,
 };
 
@@ -166,7 +174,7 @@ export const PILLAR_FADE_ALPHA = 0.4;
 
 /** Żywe drobiazgi (tylko wygląd): uciekają przed bohaterami. */
 export const BIOME_CRITTERS = {
-  /** Ławice ryb w cysternie. */
+  /** Ławice ryb w zalanych toaletach. */
   fish: {
     groups: 9,
     perGroup: { min: 4, max: 8 },
@@ -181,18 +189,17 @@ export const BIOME_CRITTERS = {
     /** Jak szybko ryba wraca do spokojnego pływania (1/s). */
     calm: 1.8,
   },
-  /** Kraby na dnie cysterny. */
-  crabs: { groups: 8, perGroup: { min: 1, max: 2 }, scuttle: { fleeRadius: 52, dashFleeRadius: 90, runSpeed: 70, runMs: 700, spread: 0.9, wallMarginPx: 8, hidesAtWall: false } },
+  /** Żaby w zalanych toaletach. */
+  frogs: { groups: 8, perGroup: { min: 1, max: 2 }, scuttle: { fleeRadius: 52, dashFleeRadius: 90, runSpeed: 70, runMs: 700, spread: 0.9, wallMarginPx: 8, hidesAtWall: false } },
   /** Skarabeusze w krypcie. */
   scarabs: { groups: 9, perGroup: { min: 3, max: 6 }, scuttle: { fleeRadius: 58, dashFleeRadius: 100, runSpeed: 95, runMs: 800, spread: 1.2, wallMarginPx: 6, hidesAtWall: false } },
   /** Węże: uciekają w szczelinę pod murem. */
   snakes: { groups: 4, perGroup: { min: 1, max: 1 }, scuttle: { fleeRadius: 74, dashFleeRadius: 110, runSpeed: 84, runMs: 1400, spread: 0.6, wallMarginPx: 14, hidesAtWall: true } },
 } as const;
 
-/** Klimat sal: promienie światła z góry, strużki piasku, cień wielkiej ryby, iskry. */
+/** Klimat sal: światło z góry i strużki piasku. */
 export const BIOME_ATMOSPHERE = {
   godRays: { count: 14, alpha: 0.15, pulse: 0.06, color: 0xbff4ff },
   sunShafts: { count: 7, alpha: 0.16, pulse: 0.04, color: 0xffe6a8 },
   sandFalls: { count: 10, grains: 9, speedPx: 70, dropPx: 40 },
-  bigFish: { everyMs: { min: 9000, max: 20000 }, speedPx: 46, alpha: 0.3 },
 } as const;

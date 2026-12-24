@@ -7,7 +7,7 @@ import type { FloorSceneData } from '@/core/types';
 import type { SplashSceneData } from '@/scenes/SplashScene';
 import { SceneKey, TextureKey } from '@/core/types';
 import { BIOMES } from '@/config/biomeConfig';
-import { SAND_VAULT_TILESET_ASSET } from '@/config/tilesetConfig';
+import { SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET } from '@/config/tilesetConfig';
 import { TILE_SIZE } from '@/config/gameConfig';
 import type { TilesetMeta } from '@/core/tilesetTypes';
 import { registerTorchAnimation } from '@/world/Torches';
@@ -49,7 +49,7 @@ export class BootScene extends Phaser.Scene {
     // Wystrój Zatopionej cysterny i Komnat Pułapek (krok 232, tools/biome_props.py).
     loadBiomePropAtlases(this);
     // Arkusze kafli wszystkich biomów (krok 23a) — piętro wybiera swój w GameScene.
-    for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET]) {
+    for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET]) {
       this.load.image(tileset.imageKey, tileset.imageUrl);
       this.load.json(tileset.jsonKey, tileset.jsonUrl);
       this.load.spritesheet(tileset.sheetKey, tileset.imageUrl, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
@@ -60,7 +60,7 @@ export class BootScene extends Phaser.Scene {
     registerSpriteAnimations(this);
     registerLootAnimations(this);
     registerSpiderVaultAnimations(this);
-    for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET]) {
+    for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET]) {
       registerTorchAnimation(this, tileset, this.cache.json.get(tileset.jsonKey) as TilesetMeta);
     }
     this.generatePlaceholderTextures();
