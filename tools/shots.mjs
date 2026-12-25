@@ -30,7 +30,7 @@ const FRAMES = [
   { id: 'biome-5', title: '5 Zadymiona palarnia', hero: 'archer', floor: 5 },
   { id: 'biome-6', title: '6 Lustrzana komnata', hero: 'sorceress', floor: 6 },
   { id: 'biome-7', title: '7 Bociani Ogród', hero: 'barbarian', floor: 7 },
-  { id: 'boss-1', title: 'Boss: Król Szlamu', hero: 'archer', floor: 1, boss: true },
+  { id: 'boss-1', title: 'Boss: Szlamgur', hero: 'archer', floor: 1, boss: true },
   { id: 'boss-4', title: 'Boss: Palacz', hero: 'sorceress', floor: 4, boss: true },
   { id: 'boss-7', title: 'Boss: Brudna Wiedźma', hero: 'barbarian', floor: 7, boss: true },
   { id: 'hud', title: 'HUD z przedmiotami (piętro 5)', hero: 'sorceress', floor: 5, hud: true },
