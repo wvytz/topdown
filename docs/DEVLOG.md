@@ -7914,3 +7914,38 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Czeka na ocenę** `#ocena`: siła i liczba galaret, czy piętro 2 i co-op są dość wymagające, płynność co-opu przy większym tłumie.
 
+## Krok 247: czasy walk z bossami i czas runu przy wyniku `#wyniki` `#bossowie` `#hud` `#decyzja`
+
+**Skąd (25.12.2026):** tester Leon (8 lat) biega od bossa do bossa; na propozycję licznika czasu i tabeli rekordów właściciel: „tak chcę jeszcze prosty zapisas h:min:sec obok wyniku”.
+
+**Co powstało:**
+- Stoper każdej walki z bossem pod jego paskiem, obok rekord do pobicia („CZAS 0:12.3 · REKORD 0:21.4 MISIEK”). Po walce czas nad kartami nagrody i pod miejscem paska; złoty przy nowym rekordzie.
+- Rekordy na ekranie głównym: środek przełącza co 7 s (albo po kliknięciu) tablice wyników ↔ „REKORDY BOSSÓW” ↔ „TWOJE CZASY” (gdy ktoś ma lepsze) ↔ co-op (gdy ktoś w nim grał). Bez nowej pozycji w menu.
+- Czas runu h:mm:ss przy wyniku: linia wyniku i wiersze tablic na ekranie końca oraz wiersze w menu.
+- Worker: kolumna `time_ms` w tablicach, nowa tabela `boss_times`, trasy `GET`/`POST /boss-times` (zapis tylko lepszych czasów), migracja `0006_times.sql`.
+
+**Decyzje:**
+- Liczy się czas gry: bez pauzy i wyboru kart, z czasem w komnatach pod piętrem. Czas runu jedzie w punkcie kontrolnym piętra; run zaczęty przed tym krokiem czasu nie pokazuje.
+- Czas nie wpływa na miejsce w rankingu — dalej decyduje złoto (areny: arena).
+- Rekord na bossa to najkrótszy czas bez podziału na bohaterów; co-op osobno. Runy spoza tablic (testowe, ze slotu) rekordów nie ustawiają.
+- Na wspólną listę trafiają czasy z imieniem; telefon ma rekordy tylko lokalne (jak tablice wyników).
+- W menu, gdy wpis ma czas, piętro zostaje tylko na ekranie końca (wiersz nie mieścił się w środku ekranu), a długie imię skraca się do 10 znaków.
+
+**Testy i weryfikacja:** `tests/systems/bossRecords.test.ts`, `tests/persistence/bossRecordStore.test.ts`, `tests/worker/index.test.ts`; `npm run build`, `npm run smoke`, `npm run smoke -- --coop` (po jednym potknięciu bota na schodach w każdym; powtórzone przejścia czyste); Chromium: walka, karty, ekran śmierci, menu, telefon.
+
+## Krok 248 (laboratorium, gałąź `lab`): łączone ataki, ratunek pod presją i „kto więcej” `#coop` `#decyzja` `#ocena`
+
+**Skąd (25.12.2026):** właściciel wybrał etap pierwszy „współpracy” w co-opie („rób po kolei tak jak napisałeś”). Dalsze etapy: elity z parą tarcz, bossowie na dwoje.
+
+**Łączone ataki** (`systems/CoopCombo.ts`, `COOP_CONFIG.combo`):
+- Cel spowolniony albo podpalony przez jednego bohatera obrywa od drugiego ×2 (boss ×1,6), z błyskiem, napisem „COMBO!” i dźwiękiem (`effects/ComboFx.ts`). Jedno combo na cel co 1,2 s (boss 2,5 s).
+- Żeby działało od 1. piętra, w co-opie drugi atak (rzut, salwa, promień) spowalnia o 20% na 2 s. Przedmioty (Ognista pięść, Lodowy odłamek, Jedwab) też naznaczają.
+- Tarcza od frontu blokuje combo. Gra solo bez zmian (trafienia nie mają autora, `Hit.credit`).
+
+**Ratunek pod presją** (`systems/Revive.ts`, `COOP_CONFIG.revivePenalty`): kolejne powalenie tego samego bohatera na piętrze to 3 → 4,5 → 6 → 7,5 s podnoszenia i 40 → 30 → 20 → 15% HP. Nowe piętro zeruje licznik.
+
+**„Kto więcej”** (`systems/CoopScore.ts`, `scenes/CoopRaceScene.ts`): po bossie, przed kartami — obrażenia, pokonani, combo, podniesienia i upadki od wejścia na piętro. Zamyka Enter, klik albo A na padzie po 1,2 s.
+
+**Testy i weryfikacja:** `tests/systems/coopCombo.test.ts`, `coopScore.test.ts`, `revive.test.ts`; `npm run build`, `npm run smoke -- --coop` (piętra 1–4, trzy pary); Chromium: cios 20 → 40 po salwie partnera, podnoszenie 3 → 4,5 s, ekran po bossie i karty po nim.
+
+**Czeka na ocenę** `#ocena`: siła combo (szczególnie na bossach), czy spowolnienie z drugiego ataku nie ułatwia za bardzo, długość podnoszenia, czy ekran po bossie cieszy testerów.

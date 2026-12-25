@@ -23,7 +23,7 @@ describe('zapis gry', () => {
 
   it('zachowuje tryb aren i pełne HP (null)', () => {
     const arenas: SaveData = { ...data, run: { ...newRun(HeroId.Sorceress, false, RunMode.BossRush) } };
-    expect(roundTrip(arenas)?.run).toEqual({ hero: HeroId.Sorceress, gold: 0, items: [], hp: null, practice: false, mode: RunMode.BossRush });
+    expect(roundTrip(arenas)?.run).toEqual({ hero: HeroId.Sorceress, gold: 0, items: [], hp: null, practice: false, mode: RunMode.BossRush, timeMs: 0 });
   });
 
   it('stan z RunState po wczytaniu odtwarza ten sam snapshot', () => {

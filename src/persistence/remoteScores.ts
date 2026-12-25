@@ -31,6 +31,7 @@ export function createWorkerScoreSource(baseUrl: string, fetchFn: FetchFn, path 
           hero: entry.hero,
           // Co-op (etap C7): bohater P2 — tylko na tablicy co-op.
           ...(entry.partner !== undefined && { partner: entry.partner }),
+          ...(entry.time !== undefined && { time: entry.time }),
         }),
         signal,
       });

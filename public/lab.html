@@ -52,6 +52,11 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Co-op: combo, ratunek pod presją i „kto więcej” (krok 248)', 'Gdy jeden bohater spowolni albo podpali wroga, drugi zadaje mu dwa razy więcej (boss: 1,6×) — błyska „COMBO!”. W co-opie drugi atak (rzut, salwa, promień) sam spowalnia, więc działa od 1. piętra. Każde kolejne powalenie tego samego bohatera na piętrze to dłuższe podnoszenie i mniej HP. Po bossie ekran pokazuje, kto zadał więcej, kto kogo podniósł i kto częściej padał.', [
+      ['co-op na dwa urządzenia', './?hero=barbarian&coop=archer&floor=1&seed=7'],
+      ['od razu do bossa (ekran po walce)', './?hero=barbarian&coop=archer&floor=1&seed=7&boss=1&items=auto'],
+      ['z botem', './?hero={hero}&bot=1&floor=1&seed=7'],
+    ], '2026-12-25'],
     ['Galarety, trudniejsze 2. piętro i gęstszy co-op (krok 246)', 'Na każdym piętrze leżą galarety w innym kolorze. Śpią płasko, aż w nie wejdziesz albo uderzysz; potem pełzną, biją wręcz i spowalniają każdego, kto stoi w środku (dash przez nie przelatuje). Piętro 2 ma więcej wrogów i większe fale, a co-op dużo gęstszy tłum.', [
       ['piętro 2', './?hero={hero}&floor=2&seed=7&items=auto'],
       ['piętro 2 w co-opie z botem', './?hero={hero}&bot=1&floor=2&seed=7&items=auto'],
