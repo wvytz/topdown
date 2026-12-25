@@ -201,6 +201,7 @@ import { FEEDBACK_CONFIG } from '@/config/feedbackConfig';
 import { feedbackUi } from '@/diagnostics/FeedbackBox';
 import type { FloorModifierDefinition, FloorModifierEffects } from '@/core/floorModifierTypes';
 import { FLOOR_MODIFIER_CONFIG, FLOOR_MODIFIER_POOL } from '@/config/floorModifierConfig';
+import type { HudFloorModifier } from '@/core/types';
 import { ChoiceVaultSite } from '@/world/ChoiceVaultSite';
 import { UNDERWATER_CONFIG } from '@/config/underwaterConfig';
 import type { DiveResult, DiveSceneData } from '@/core/underwaterTypes';
@@ -329,7 +330,6 @@ const ESCAPED_HEADLINE = 'SPRZĄTACZKA UCIEKŁA!';
 /** Nazwa i efekt zdobytego przedmiotu pod ikonami w HUD (krok 67). */
 const ITEM_NOTICE_MS = 3000;
 /** Komunikat o modyfikatorze piętra wisi dłużej — to ważna informacja na start piętra. */
-const FLOOR_MODIFIER_TOAST_MS = 4500;
 
 export class GameScene extends Phaser.Scene implements HudSource {
   private player!: Player;
@@ -727,7 +727,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (this.bossRush) {
       this.showToast(BOSS_RUSH_TEXT.startToast);
     } else if (this.floorModifier) {
-      this.showToast(`${this.floorModifier.name}: ${this.floorModifier.description}`, FLOOR_MODIFIER_TOAST_MS);
+      // Krok 251: modyfikator ogłasza karta HUD-u (`HudScene`) — bez drugiego, takiego samego komunikatu.
     } else if (this.run.practice) {
       this.showToast('Run testowy — wynik nie trafi na tablicę');
     } else if (this.run.fromSave) {
@@ -959,7 +959,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       floor: this.floorNumber,
       hero: this.run.hero,
       arenaLabel: this.bossRush ? arenaLabel(this.floorNumber, this.bossFight.name, TOWER_CONFIG) : null,
-      floorModifier: this.floorModifier && { name: this.floorModifier.name, description: this.floorModifier.description },
+      floorModifier: this.hudFloorModifier(),
       hp: ready ? this.player.health.value : 0,
       maxHp: ready ? this.player.health.max : this.hero.stats.maxHp,
       dashReadiness: ready ? this.player.dashReadiness(this.time.now) : 1,
@@ -2041,11 +2041,19 @@ export class GameScene extends Phaser.Scene implements HudSource {
       onQuit: () => this.quitToMenu(),
       ...(openFeedback && { openFeedback: true }),
       build: this.buildSections(),
+      floorModifier: this.hudFloorModifier(),
       hero: this.run.hero,
     };
     this.scene.pause(played);
     this.scene.launch(SceneKey.Pause, data);
     sound.setMusicDuck(MUSIC_DUCK.pause);
+  }
+
+  /** Modyfikator piętra w postaci dla HUD-u i pauzy. */
+  private hudFloorModifier(): HudFloorModifier | null {
+    if (!this.floorModifier) return null;
+    const { id, name, description, short } = this.floorModifier;
+    return { id, name, description, short };
   }
 
   /** Krok 162: przedmioty bohaterów do strony „Moje przedmioty” w pauzie (co-op — osobno P1 i P2). */

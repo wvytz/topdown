@@ -80,9 +80,12 @@ export const HUD_LAYOUT = {
    * Krok U7b: 0 — sam skrót („WROGOWIE: 6”, „SCHODY OTWARTE”), bo pełna podpowiedź to „zbędna informacja”.
    */
   objectiveLongMs: 0,
-  /** Opis modyfikatora piętra (własna linia pod przedmiotami): widoczny przez tyle ms od wejścia na piętro, potem gaśnie. */
-  modifierLongMs: 9000,
-  /** Szerokość łamania opisu modyfikatora i wiadomości o przedmiocie pod rzędem przedmiotów. */
+  /**
+   * Modyfikator piętra (krok 251, właściciel: wielki trzywierszowy napis zasłaniał grę): mała karta u góry
+   * pośrodku wjeżdża na chwilę, potem pod przedmiotami zostaje sama ikona. `scale` — powiększenie ikon 16×16.
+   */
+  modifierCard: { top: 84, height: 68, pad: 8, slidePx: 16, inMs: 180, holdMs: 2600, outMs: 320, iconScale: 3, chipScale: 2 },
+  /** Szerokość łamania wiadomości o przedmiocie pod rzędem przedmiotów. */
   noteWrap: 480,
   /** Linia sterowania na dole: tylko na początku runu (STYLEGUIDE §13.10). */
   helpVisibleMs: 25000,

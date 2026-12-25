@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEATH_LAYOUT } from '@/config/deathScreenConfig';
 import { GAME_HEIGHT, GAME_WIDTH } from '@/config/gameConfig';
 import { HIGHSCORE_CONFIG } from '@/config/lootConfig';
-import { TOUCH_BUTTONS, TOUCH_BUTTONS_ARCADE, TOUCH_DEATH_BUTTONS, TOUCH_STICK, TOUCH_UI_SCALE } from '@/config/touchConfig';
-import { buttonAt, followStickOrigin, placeButton, touchUiScale } from '@/systems/touchLayout';
+import { TOUCH_ARCADE_STYLE, TOUCH_BUTTONS, TOUCH_BUTTONS_ARCADE, TOUCH_DEATH_BUTTONS, TOUCH_STICK, TOUCH_SYSTEM_KEYS, TOUCH_UI_SCALE } from '@/config/touchConfig';
+import { buttonAt, followStickOrigin, onSquareKey, placeButton, placeSystemKeys, touchUiScale, type CornerButtonSpec } from '@/systems/touchLayout';
 
 describe('placeButton — przycisk od prawego dolnego rogu ekranu', () => {
   it('liczy środek od krawędzi ekranu, nie płótna', () => {
@@ -126,5 +126,58 @@ describe('przyciski ekranu śmierci (krok 250)', () => {
     expect(y - height / 2).toBeGreaterThan(lastRow + DEATH_LAYOUT.rows.fontSize);
     expect(y + height / 2).toBeLessThanOrEqual(GAME_HEIGHT);
     expect(3 * width + 2 * gap).toBeLessThanOrEqual(GAME_WIDTH);
+  });
+});
+
+describe('klawisze pauzy i AUTO (krok 251)', () => {
+  const side = TOUCH_SYSTEM_KEYS.art * TOUCH_ARCADE_STYLE.pixel;
+  /** Płótno 16:9 dopasowane do ekranu i wyśrodkowane. */
+  const canvasFor = (width: number, height: number) => {
+    const k = Math.min(width / GAME_WIDTH, height / GAME_HEIGHT);
+    return { left: (width - GAME_WIDTH * k) / 2, top: (height - GAME_HEIGHT * k) / 2, width: GAME_WIDTH * k, height: GAME_HEIGHT * k };
+  };
+  const place = (width: number, height: number) => {
+    const scale = touchUiScale(height, TOUCH_UI_SCALE);
+    const keys = placeSystemKeys(TOUCH_SYSTEM_KEYS, side * scale, { width, height }, 0, canvasFor(width, height), GAME_HEIGHT, scale);
+    return { ...keys, scale };
+  };
+
+  it('na szerokim telefonie stoją w czarnym pasie obok gry, jeden pod drugim', () => {
+    const { pause, auto } = place(923, 411);
+    const canvas = canvasFor(923, 411);
+    expect(pause.x - pause.radius).toBeGreaterThanOrEqual(canvas.left + canvas.width);
+    expect(auto.x).toBe(pause.x);
+    expect(auto.y - auto.radius).toBeGreaterThanOrEqual(pause.y + pause.radius);
+  });
+
+  it('bez pasa (16:9, tablet) stoją w rzędzie pod minimapą', () => {
+    for (const [width, height] of [[640, 360], [1280, 800]] as const) {
+      const { pause, auto } = place(width, height);
+      expect(auto.y).toBe(pause.y);
+      expect(auto.x + auto.radius).toBeLessThanOrEqual(pause.x - pause.radius);
+      expect(pause.x + pause.radius).toBeLessThanOrEqual(width);
+    }
+  });
+
+  it('nie nachodzą na przyciski walki w obu układach', () => {
+    for (const [width, height] of [[640, 360], [844, 390], [923, 411], [1280, 800]] as const) {
+      const { pause, auto, scale } = place(width, height);
+      for (const [layout, ids] of [[TOUCH_BUTTONS, ['attack', 'shoot', 'dash', 'interact', 'ultimate']], [TOUCH_BUTTONS_ARCADE, ['dash', 'shoot', 'interact', 'ultimate']]] as const) {
+        for (const id of ids) {
+          const button = placeButton((layout as unknown as Record<string, CornerButtonSpec>)[id]!, { width, height }, scale);
+          for (const key of [pause, auto]) {
+            const dx = Math.max(0, Math.abs(button.x - key.x) - key.radius);
+            const dy = Math.max(0, Math.abs(button.y - key.y) - key.radius);
+            expect(Math.hypot(dx, dy), `${width}×${height} ${id}`).toBeGreaterThanOrEqual(button.radius);
+          }
+        }
+      }
+    }
+  });
+
+  it('dotyk obok rysunku, ale w zapasie strefy, liczy się', () => {
+    const key = { x: 100, y: 100, radius: 24 };
+    expect(onSquareKey(key, { x: 128, y: 72 }, 1.25)).toBe(true);
+    expect(onSquareKey(key, { x: 131, y: 100 }, 1.25)).toBe(false);
   });
 });

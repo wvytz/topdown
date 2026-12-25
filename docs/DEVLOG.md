@@ -7992,3 +7992,15 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Zostaje:** przy zoomie 1,6 piksele świata mają na ekranie nierówną szerokość (3 albo 4 piksele telefonu) i przy ruchu lekko „pływają”. Równe byłyby przy zoomie całkowitym (za blisko) albo rysowaniu w pełnej rozdzielczości telefonu (duża przeróbka).
 
+## Krok 251 (laboratorium, gałąź `lab`): telefon — klawisze pauzy i AUTO, karta modyfikatora piętra `#sterowanie` `#hud` `#ocena`
+
+**Skąd (25.12.2026):** właściciel ze zrzutem z telefonu: „nie podobają mi się jeszcze te przyciski pauza i auto. Tak samo jak system wyświetlania komunikatu o modyfikatorze poziomu” (trzy wiersze „Kapliczka łaski: …” zasłaniały grę).
+
+**Pauza i AUTO** (`mobile/arcadeSprites.ts` `keySprite`, `TOUCH_SYSTEM_KEYS`, `systems/touchLayout.ts` `placeSystemKeys`): zamiast podłużnych napisów na płótnie dwa kwadratowe klawisze automatu na warstwie dotyku — pauza z dwiema belkami, AUTO z napisem i lampką (zielony ze złotą obwódką, gdy włączony; szary, gdy nie). Na szerokim telefonie stoją w prawym czarnym pasie u góry, jeden pod drugim; na ekranie 16:9 i tablecie w rzędzie pod minimapą.
+
+**Modyfikator piętra** (`ui/FloorModifierCard.ts`, `HUD_LAYOUT.modifierCard`, `cardPhase`): mała karta u góry pośrodku (ikona, nazwa, jedna krótka linia — pole `short`) przez ok. 3 s, potem pod przedmiotami zostaje sama ikona. Pełny opis w pauzie pod „Gra wstrzymana”. Usunięty drugi, taki sam komunikat z `GameScene` i długi napis pod przedmiotami. Zmiana działa też na PC.
+
+**Grafika:** 6 ikon 16×16 z `tools/modifier_icons.py` → `public/assets/ui/floor_modifiers.png`; klawisze rysowane w kodzie.
+
+**Weryfikacja:** `npm run build`, `npm run smoke`; emulacja telefonu 923×411 i 640×360: karta, ikona po karcie, AUTO włączone i wyłączone, pauza z klawisza. Na prawdziwym telefonie nie sprawdzone.
+

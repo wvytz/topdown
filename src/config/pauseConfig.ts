@@ -46,6 +46,8 @@ export const PAUSE_CONFIG = {
     panel: { width: 680, top: 28, bottom: 512, color: 0x0f0e18, alpha: 0.9, border: 0x573e38 },
     titleY: 76,
     subtitleY: 116,
+    /** Krok 251: modyfikator piętra pod powodem pauzy. */
+    modifierY: 142,
     itemsY: 176,
     itemStep: 38,
     /** „Dźwięk i obraz” ma do 12 pozycji (krok 238) — wyżej i gęściej, żeby zmieściła się nad komunikatem. */

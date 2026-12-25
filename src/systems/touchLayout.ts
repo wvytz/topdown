@@ -73,3 +73,52 @@ export function followStickOrigin(origin: Vector2, thumb: Vector2, radius: numbe
   const excess = (length - radius) / length;
   return { x: origin.x + dx * excess, y: origin.y + dy * excess };
 }
+
+/** Prostokąt płótna gry na stronie (px CSS). */
+export interface CanvasRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface SystemKeysSpec {
+  readonly margin: number;
+  readonly gap: number;
+  readonly rowTopCanvas: number;
+  readonly columnRight: number;
+}
+
+/**
+ * Klawisze pauzy i AUTO (krok 251): w czarnym pasie po prawej stronie gry — jeden pod drugim od góry ekranu;
+ * gdy pasa nie ma (ekran 16:9, tablet) — obok siebie pod minimapą. `side` — bok klawisza w px CSS,
+ * `canvasHeight` — wysokość płótna w jego własnych pikselach (540).
+ */
+export function placeSystemKeys(
+  spec: SystemKeysSpec,
+  side: number,
+  screen: ScreenSize,
+  safeRight: number,
+  canvas: CanvasRect,
+  canvasHeight: number,
+  scale = 1,
+): { readonly pause: ScreenButton; readonly auto: ScreenButton } {
+  const half = side / 2;
+  const right = screen.width - safeRight;
+  const bar = right - (canvas.left + canvas.width);
+  const key = (x: number, y: number): ScreenButton => ({ x, y, radius: half });
+  if (bar >= side + 2 * spec.margin) {
+    const x = right - Math.max(spec.margin + half, Math.min(bar / 2, spec.columnRight * scale));
+    const y = spec.margin + half;
+    return { pause: key(x, y), auto: key(x, y + side + spec.gap) };
+  }
+  const x = Math.min(right, canvas.left + canvas.width) - spec.margin - half;
+  const y = canvas.top + (spec.rowTopCanvas * canvas.height) / canvasHeight + half;
+  return { pause: key(x, y), auto: key(x - side - spec.gap, y) };
+}
+
+/** Czy palec trafił w kwadratowy klawisz (ze strefą powiększoną o `hitSlop`). */
+export function onSquareKey(key: ScreenButton, point: Vector2, hitSlop: number): boolean {
+  const reach = key.radius * hitSlop;
+  return Math.abs(point.x - key.x) <= reach && Math.abs(point.y - key.y) <= reach;
+}
