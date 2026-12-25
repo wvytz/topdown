@@ -48,9 +48,10 @@ export const MENU_LAYOUT = {
     shadowBlur: 3,
     /** Miniaturka jak na ekranie śmierci (ten sam kadr), mniejsza, by mieściła się w wierszu. */
     icon: { facing: DEATH_HERO_ICON.facing, crop: DEATH_HERO_ICON.crop, sizePx: 16, gapPx: 4 },
-    /** Wysokość obszaru klikalnego (przełączanie stron, krok 247). */
-    height: 280,
-    dots: { size: 4, gap: 10 },
+    /** Wysokość obszaru klikalnego (przełączanie widoków, krok 247). */
+    height: 345,
+    /** Przełącznik WYNIKI/CZASY (krok 258): `height` — miejsce nad tablicami, `bottom` — dolna granica wierszy (widok wyników, widok czasów — wyżej, nad logo). */
+    tabs: { gap: 22, height: 22, underline: 2, bottom: [494, 440] },
   },
   /** Prawy panel z opisem. */
   /** Za długi tytuł łamie się na dwa wiersze (krok 238); opis stoi `titleGap` px pod nim, nie wyżej niż `bodyTop` pod tytułem. */

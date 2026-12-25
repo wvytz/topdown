@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { bossForFloor } from '@/config/bossConfig';
-import { BOSS_RECORD_ORDER } from '@/config/bossRecordConfig';
+import { BOSS_RECORD_ORDER, BOSS_RECORD_TEXT } from '@/config/bossRecordConfig';
 import { TOWER_CONFIG } from '@/config/towerConfig';
 import { HeroId } from '@/core/heroTypes';
 import { formatScoreRow } from '@/systems/deathScreen';
 import { NEW_RUN, RunState, newRun } from '@/systems/RunState';
 import { startBoardValue } from '@/systems/startScoreboard';
-import { BossTimer, bossRecordPages, findRecord, judgeBossTime, mergeRecords } from '@/systems/BossRecords';
+import { BossTimer, bossRecordSections, findRecord, judgeBossTime, mergeRecords } from '@/systems/BossRecords';
 import type { BossRecord } from '@/systems/BossRecords';
 import { formatBossTime, formatRunTime } from '@/systems/timeFormat';
 
@@ -70,15 +70,17 @@ describe('rekordy bossów', () => {
     expect(BOSS_RECORD_ORDER.map((b) => b.id)).toEqual(floors);
   });
 
-  it('strony ekranu głównego: brak czasów — brak stron; „twoje czasy” tylko, gdy ktoś ma lepsze', () => {
+  it('widok czasów: solo na górze, co-op na dole, także bez żadnego czasu', () => {
     const boss = BOSS_RECORD_ORDER[0]!.id;
-    expect(bossRecordPages([], [])).toEqual([]);
-    expect(bossRecordPages([], [r(boss, 20_000, 'Leon')])).toHaveLength(1);
-    const pages = bossRecordPages([r(boss, 10_000, 'Misiek')], [r(boss, 20_000, 'Leon')]);
-    expect(pages.map((p) => p[0]!.text)).toEqual(['REKORDY BOSSÓW', 'TWOJE CZASY']);
-    expect(pages[0]![1]!.text).toContain('0:10.0  Misiek');
-    expect(pages[1]![1]!.text).toContain('0:20.0  Leon');
-    expect(bossRecordPages([], [r(boss, 9_000, 'Para', true)]).map((p) => p[0]!.text)).toEqual(['BOSSOWIE W CO-OPIE']);
+    const empty = bossRecordSections([], []);
+    expect(empty.map((s) => s[0]!.text)).toEqual(['CZASY SOLO', 'CZASY CO-OP']);
+    expect(empty.map((s) => s[1]!.text)).toEqual([BOSS_RECORD_TEXT.empty, BOSS_RECORD_TEXT.empty]);
+
+    const [solo, coop] = bossRecordSections([r(boss, 10_000, 'Misiek')], [r(boss, 20_000, 'Leon'), r(boss, 9_000, 'Para', true)]);
+    expect(solo).toHaveLength(2);
+    expect(solo![1]!.text).toContain('0:10.0  Misiek');
+    expect(coop).toHaveLength(2);
+    expect(coop![1]!.text).toContain('0:09.0  Para');
   });
 });
 
