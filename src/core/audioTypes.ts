@@ -111,6 +111,8 @@ export enum SoundCue {
   Coin = 'coin',
   Heal = 'heal',
   ItemPickup = 'item-pickup',
+  /** Łączony atak w co-opie (krok 248). */
+  Combo = 'combo',
   Shrine = 'shrine',
   Stairs = 'stairs',
   GatesSlam = 'gates-slam',

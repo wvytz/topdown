@@ -16,6 +16,25 @@ export interface ReviveConfig {
   readonly hpFraction: number;
 }
 
+/** Ratunek pod presją (krok 248): co kosztuje każde kolejne powalenie. */
+export interface RevivePenalty {
+  readonly extraMs: number;
+  readonly maxDurationMs: number;
+  readonly hpLoss: number;
+  readonly minHpFraction: number;
+}
+
+/** Zasady wskrzeszenia dla bohatera, który padał już `downsBefore` razy (0 = pierwsze powalenie, bez kary). */
+export function pressuredRevive(base: ReviveConfig, penalty: RevivePenalty, downsBefore: number): ReviveConfig {
+  const times = Math.max(0, downsBefore);
+  return {
+    ...base,
+    durationMs: Math.min(Math.max(base.durationMs, penalty.maxDurationMs), base.durationMs + times * penalty.extraMs),
+    // Zaokrąglenie do setnych, żeby 0,4 − 2 × 0,1 dało równe 0,2.
+    hpFraction: Math.max(Math.min(base.hpFraction, penalty.minHpFraction), Math.round((base.hpFraction - times * penalty.hpLoss) * 100) / 100),
+  };
+}
+
 export interface ReviveInput {
   readonly downed: Vector2;
   /** Żywi partnerzy, którzy mogą wskrzeszać. */
@@ -27,7 +46,7 @@ export interface ReviveInput {
 export class ReviveProgress {
   private elapsed = 0;
 
-  constructor(private readonly config: ReviveConfig) {}
+  constructor(readonly config: ReviveConfig) {}
 
   /** 0..1 — do paska nad powalonym. */
   get progress(): number {
@@ -57,4 +76,11 @@ export class ReviveProgress {
 /** HP po wskrzeszeniu: część maksimum, co najmniej 1. */
 export function reviveHp(maxHp: number, config: Pick<ReviveConfig, 'hpFraction'>): number {
   return Math.max(1, Math.round(maxHp * config.hpFraction));
+}
+
+/** Napis o powaleniu; od drugiego razu mówi też, ile to kosztuje. */
+export function downedToast(tag: string, downsBefore: number, rules: Pick<ReviveConfig, 'durationMs' | 'hpFraction'>): string {
+  if (downsBefore <= 0) return `${tag} powalony — stań przy nim, by go podnieść!`;
+  const seconds = String(Math.round(rules.durationMs / 100) / 10).replace('.', ',');
+  return `${tag} powalony ${downsBefore + 1}. raz — podnoszenie ${seconds} s, wstanie z ${Math.round(rules.hpFraction * 100)}% HP`;
 }

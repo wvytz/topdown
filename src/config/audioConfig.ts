@@ -102,6 +102,15 @@ export const SOUND_RECIPES: Readonly<Record<SoundCue, SoundRecipe>> = {
       { wave: 'triangle', freq: 600, freqEnd: 1200, attack: 0.01, decay: 0.3, volume: 0.2 },
     ],
   },
+  /** Łączony atak (co-op): dwa jasne, szybkie dźwięki w górę i trzask. */
+  [SoundCue.Combo]: {
+    gain: 0.45,
+    layers: [
+      { wave: 'square', freq: 880, attack: 0.002, decay: 0.07, volume: 0.35, duty: 0.3, lowpass: 4000 },
+      { wave: 'square', freq: 1320, freqEnd: 1760, delay: 0.06, attack: 0.002, decay: 0.16, volume: 0.35, duty: 0.3, lowpass: 5000 },
+      { wave: 'noise', freq: 12000, freqEnd: 3000, attack: 0.002, decay: 0.09, volume: 0.35, lowpass: 5000, curve: 1.5 },
+    ],
+  },
   /** Strzała: syk lotu i krótkie brzęknięcie cięciwy. */
   [SoundCue.ArrowShot]: {
     gain: 0.3,
@@ -642,6 +651,7 @@ export const SOUND_GATE_RULES: Readonly<Record<SoundCue, SoundGateRule>> = {
   [SoundCue.OrbThrow]: { minGapMs: 50 },
   [SoundCue.OrbSplash]: { minGapMs: 60 },
   [SoundCue.Nova]: { minGapMs: 100 },
+  [SoundCue.Combo]: { minGapMs: 120 },
   [SoundCue.ArrowShot]: { minGapMs: 50 },
   [SoundCue.ArrowStrong]: { minGapMs: 60 },
   [SoundCue.Volley]: { minGapMs: 80 },

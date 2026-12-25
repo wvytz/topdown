@@ -1,4 +1,4 @@
-import type { DamageResult, Hit, PlayerCombatConfig, StatusApplication } from '@/core/combatTypes';
+import type { DamageResult, Hit, HitCredit, PlayerCombatConfig, StatusApplication } from '@/core/combatTypes';
 import type { Vector2 } from '@/core/types';
 import { isInMeleeArc, knockbackFrom } from '@/systems/CombatMath';
 
@@ -15,6 +15,7 @@ export interface MeleeSwing {
   readonly now: number;
   /** Statusy z przedmiotów (np. podpalenie). */
   readonly status?: StatusApplication;
+  readonly credit?: HitCredit;
 }
 
 export interface SwingResult<T> {
@@ -41,6 +42,7 @@ export function resolveMeleeSwing<T extends MeleeTarget>(swing: MeleeSwing, targ
       damage: combat.meleeDamage,
       knockback: knockbackFrom(origin, target, combat.knockback),
       ...(swing.status && { status: swing.status }),
+      ...(swing.credit && { credit: swing.credit }),
     };
     hit.push(target);
     if (target.takeHit(blow, now, source).died) killed.push(target);

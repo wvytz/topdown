@@ -52,6 +52,11 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Co-op: combo, ratunek pod presją i „kto więcej” (krok 248)', 'Gdy jeden bohater spowolni albo podpali wroga, drugi zadaje mu dwa razy więcej (boss: 1,6×) — błyska „COMBO!”. W co-opie drugi atak (rzut, salwa, promień) sam spowalnia, więc działa od 1. piętra. Każde kolejne powalenie tego samego bohatera na piętrze to dłuższe podnoszenie i mniej HP. Po bossie ekran pokazuje, kto zadał więcej, kto kogo podniósł i kto częściej padał.', [
+      ['co-op na dwa urządzenia', './?hero=barbarian&coop=archer&floor=1&seed=7'],
+      ['od razu do bossa (ekran po walce)', './?hero=barbarian&coop=archer&floor=1&seed=7&boss=1&items=auto'],
+      ['z botem', './?hero={hero}&bot=1&floor=1&seed=7'],
+    ], '2026-12-25'],
     ['Czasy walk z bossami i czas przy wyniku (krok 247)', 'Pod paskiem bossa leci stoper, po walce widać czas nad kartami, na ekranie końca i w menu stoi czas runu h:mm:ss. Środek menu przełącza się na rekordy bossów (samo albo po kliknięciu). Rekordy zapisują się tylko w zwykłym runie z menu; linki prosto na bossa pokazują sam stoper. W laboratorium rekordy są lokalne.', [
       ['zwykła gra (zapisuje rekordy)', './'],
       ['prosto na pierwszego bossa (sam stoper)', './?hero={hero}&floor=1&seed=7&boss=1'],

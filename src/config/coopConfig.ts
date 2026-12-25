@@ -1,5 +1,5 @@
 import { PAD_BUTTON } from '@/config/gamepadConfig';
-import type { ReviveConfig } from '@/systems/Revive';
+import type { ReviveConfig, RevivePenalty } from '@/systems/Revive';
 import type { CoopBalanceConfig } from '@/systems/CoopBalance';
 import type { HeroBubbleConfig } from '@/systems/HeroBubble';
 
@@ -38,6 +38,23 @@ export const COOP_CONFIG = {
    * sprężyna ich rozpycha (do 90 px/s — mniej niż chód, więc w korytarzu da się przecisnąć).
    */
   bubble: { paddingPx: 2, stiffness: 9, maxPushSpeed: 90, bounceGapMs: 450 } satisfies HeroBubbleConfig,
+  /**
+   * Łączone ataki (krok 248, `#decyzja`): cel spowolniony albo podpalony przez jednego bohatera dostaje od drugiego
+   * `multiplier`× obrażeń (boss: `bossMultiplier`), najwyżej raz na `cooldownMs` na cel. Żeby combo działało bez
+   * przedmiotów, w co-opie drugi atak (PPM: rzut, salwa, promień) spowalnia (`mark`); solo bez zmian.
+   */
+  combo: {
+    multiplier: 2,
+    bossMultiplier: 1.6,
+    cooldownMs: 1200,
+    bossCooldownMs: 2500,
+    mark: { slow: { pct: 0.2, durationMs: 2000 } },
+  },
+  /**
+   * Ratunek pod presją (krok 248): każde kolejne powalenie tego samego bohatera na piętrze wydłuża podnoszenie
+   * o `extraMs` (najwyżej do `maxDurationMs`) i zabiera `hpLoss` z HP po wstaniu (nie mniej niż `minHpFraction`).
+   */
+  revivePenalty: { extraMs: 1500, maxDurationMs: 7500, hpLoss: 0.1, minHpFraction: 0.15 } satisfies RevivePenalty,
   /** Nietykalność po wstaniu (ms). */
   reviveInvulnerabilityMs: 1500,
   /**
@@ -48,6 +65,15 @@ export const COOP_CONFIG = {
   // Krok 246 (`#decyzja`: większe zagęszczenie w co-opie — dwaj testerzy przeszli całą grę): +2 wrogów na pokój (było +1).
   balance: { enemyHpMultiplier: 1.4, bossHpMultiplier: 1.7, extraEnemiesPerRoom: 2 } satisfies CoopBalanceConfig,
 } as const;
+
+/** Błysk łączonego ataku (krok 248): tylko obraz. */
+export const COMBO_VISUAL = { color: 0xffd23a, core: 0xffffff, textColor: '#ffe066', ringPaddingPx: 6, rays: 6, flashMs: 240 } as const;
+
+/** Krok 248: ekran „kto więcej” po bossie; `armDelayMs` chroni przed zamknięciem klawiszem trzymanym w walce. */
+export const COOP_RACE_CONFIG = { armDelayMs: 1200 } as const;
+
+/** Podpowiedź o łączonych atakach na pierwszym piętrze co-opu. */
+export const COOP_COMBO_HINT = 'Combo: drugi atak spowalnia — partner uderza mocniej!';
 
 /** Nagłówki tablicy co-op na ekranie śmierci (etap C7). */
 export const COOP_BOARD_HEADERS = {

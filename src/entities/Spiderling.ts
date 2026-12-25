@@ -80,6 +80,8 @@ export class Spiderling extends Phaser.Physics.Arcade.Sprite implements MeleeTar
   }
 
   takeHit(hit: Hit, _now: number, _source: Vector2): DamageResult {
-    return this.health.takeDamage(hit.damage);
+    const result = this.health.takeDamage(hit.damage);
+    hit.credit?.record({ damage: result.dealt, killed: result.died, combo: false });
+    return result;
   }
 }

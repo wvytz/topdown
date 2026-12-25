@@ -1,4 +1,4 @@
-import type { BurnEffect, FreezeEffect, PyreEffect, StatusApplication, StatusResistance } from '@/core/combatTypes';
+import type { BurnEffect, FreezeEffect, HitCredit, PyreEffect, StatusApplication, StatusResistance } from '@/core/combatTypes';
 
 /** Krok 150: co dzieje się przy śmierci celu — Pożoga (płonął) i pęknięcie lodu (był zamrożony). */
 export interface DeathEcho {
@@ -66,11 +66,16 @@ export class StatusEffects {
   /** Krok 150: Zamrożenie — do kiedy cel jest zamrożony i jak pęknie. */
   private frozenUntil = -Infinity;
   private freeze: FreezeEffect | null = null;
+  /** Krok 248 (co-op): do kiedy cel jest spowolniony albo podpalony przez bohatera z danego miejsca w drużynie. */
+  private readonly markedUntil = new Map<number, number>();
+  private comboReadyAt = -Infinity;
+  private burnCredit: HitCredit | null = null;
 
   constructor(private readonly resistance: StatusResistance) {}
 
-  apply(status: StatusApplication | undefined, now: number): StatusApplyResult {
+  apply(status: StatusApplication | undefined, now: number, credit?: HitCredit): StatusApplyResult {
     if (!status) return { stunnedMs: 0 };
+    if (credit) this.mark(status, now, credit);
 
     if (status.burn) {
       this.burn.apply(this.resistBurn(status.burn), now);
@@ -109,6 +114,35 @@ export class StatusEffects {
       this.paralysisImmuneUntil = this.paralyzedUntil + (this.resistance.paralysisImmunityMs ?? 0);
     }
     return { stunnedMs };
+  }
+
+  /** Krok 248: spowolnienie albo podpalenie od bohatera „naznacza” cel dla partnera. */
+  private mark(status: StatusApplication, now: number, credit: HitCredit): void {
+    const slowMs = status.slow && status.slow.pct > 0 ? status.slow.durationMs : 0;
+    const burnMs = status.burn && status.burn.tickDamage > 0 ? status.burn.durationMs : 0;
+    if (burnMs > 0) this.burnCredit = credit;
+    const durationMs = Math.max(slowMs, burnMs);
+    if (durationMs <= 0) return;
+    this.markedUntil.set(credit.seat, Math.max(this.markedUntil.get(credit.seat) ?? 0, now + durationMs));
+  }
+
+  /**
+   * Krok 248, łączony atak: czy trafienie bohatera `seat` odpala combo — cel jest naznaczony przez kogoś innego.
+   * Zwraca true najwyżej raz na `cooldownMs` (to samo okno dla obu bohaterów).
+   */
+  takeCombo(seat: number, now: number, cooldownMs: number): boolean {
+    if (now < this.comboReadyAt) return false;
+    for (const [marker, until] of this.markedUntil) {
+      if (marker === seat || now >= until) continue;
+      this.comboReadyAt = now + cooldownMs;
+      return true;
+    }
+    return false;
+  }
+
+  /** Kto podpalił cel — jemu licznik przypisuje obrażenia od ognia. */
+  get burnAuthor(): HitCredit | null {
+    return this.burnCredit;
   }
 
   /** Krok 93: odporność na ogień osłabia tyknięcie (zaokrąglone, ale co najmniej 1 HP). */

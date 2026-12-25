@@ -104,6 +104,8 @@ export class BossDog extends Phaser.Physics.Arcade.Sprite implements MeleeTarget
 
   takeHit(hit: Hit, now: number, _source: Vector2): DamageResult {
     this.hitFlash.start(now, HIT_FLASH_MS);
-    return this.health.takeDamage(hit.damage);
+    const result = this.health.takeDamage(hit.damage);
+    hit.credit?.record({ damage: result.dealt, killed: result.died, combo: false });
+    return result;
   }
 }

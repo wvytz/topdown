@@ -1,6 +1,9 @@
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { combatFeel } from '@/effects/CombatFeel';
 import Phaser from 'phaser';
+import { COOP_CONFIG } from '@/config/coopConfig';
+import { comboDamage } from '@/systems/CoopCombo';
+import { comboFlash } from '@/effects/ComboFx';
 import type { BossAttackPlan, BossDefinition, BroomSpinMotion, GrateRow } from '@/core/bossTypes';
 import { BossPhase } from '@/core/bossTypes';
 import { attackLeadTimeMs } from '@/ai/bossAttacks';
@@ -297,14 +300,19 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
     const blocked = Boolean(shield) && this.isShieldedFrom(source);
     const raw = shield && blocked ? Math.max(1, Math.round(hit.damage * shield.frontMeleeMultiplier)) : hit.damage;
     // Boss z ucieczką windą (krok 125) nie spada poniżej 1 HP — ucieczka przy progu zawsze nastąpi.
-    const damage = escapeCappedDamage(raw, this.health.value, this.definition.escape);
+    // Krok 248 (co-op): combo na bossie — słabsze i rzadsze niż na zwykłych wrogach.
+    const combo = !blocked && hit.credit !== undefined && this.status.takeCombo(hit.credit.seat, now, COOP_CONFIG.combo.bossCooldownMs);
+    const boosted = combo ? comboDamage(raw, COOP_CONFIG.combo.bossMultiplier) : raw;
+    const damage = escapeCappedDamage(boosted, this.health.value, this.definition.escape);
     if (blocked && this.guard?.absorb(hit.damage, now)) this.shieldBreakPending = true;
     const result = this.health.takeDamage(damage);
+    hit.credit?.record({ damage: result.dealt, killed: result.died, combo });
+    if (combo) comboFlash(this.scene, this, this.radius);
     sound.play(blocked ? SoundCue.ShieldBlock : SoundCue.BossHit, this);
     combatFeel.hit(this, source, damage, { blocked, magic: hit.magic });
     if (!result.died) {
       // Ogłuszenie odsuwa też kolejny atak — boss „traci” ten czas, a nie tylko stoi.
-      const { stunnedMs } = this.status.apply(hit.status, now);
+      const { stunnedMs } = this.status.apply(hit.status, now, hit.credit);
       if (stunnedMs > 0) this.brain.delay(stunnedMs);
     }
     return result;
@@ -314,7 +322,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
   tickBurn(now: number): number {
     const damage = escapeCappedDamage(this.status.takeBurnDamage(now), this.health.value, this.definition.escape);
     if (damage > 0 && !this.isDead) {
-      this.health.takeDamage(damage);
+      const { dealt, died } = this.health.takeDamage(damage);
+      this.status.burnAuthor?.record({ damage: dealt, killed: died, combo: false });
       this.hitFlash.start(now, HIT_FLASH_MS);
     }
     return damage;

@@ -166,7 +166,10 @@ import type { AimTarget } from '@/systems/touchAim';
 import { LarderCocoon } from '@/entities/LarderCocoon';
 import { Party } from '@/entities/Party';
 import { spotBeside, straysOutside } from '@/systems/Party';
-import { ReviveProgress, reviveHp } from '@/systems/Revive';
+import { ReviveProgress, downedToast, pressuredRevive, reviveHp } from '@/systems/Revive';
+import { CoopScore, raceRows } from '@/systems/CoopScore';
+import type { HitCredit } from '@/core/combatTypes';
+import type { CoopRaceData } from '@/scenes/CoopRaceScene';
 import { SOLO_BALANCE, withExtraEnemies } from '@/systems/CoopBalance';
 import type { CoopBalanceConfig } from '@/systems/CoopBalance';
 import { isDeepInsideRoom } from '@/dungeon/arenaGates';
@@ -207,7 +210,7 @@ import { diag } from '@/diagnostics/DiagnosticsHub';
 import { drawBurstRing } from '@/effects/EvolutionEffects';
 import { HeroCombat, heroLoadout } from '@/combat/HeroCombat';
 import type { HeroStrikeTargets } from '@/combat/HeroCombat';
-import { COOP_CONFIG } from '@/config/coopConfig';
+import { COOP_COMBO_HINT, COOP_CONFIG } from '@/config/coopConfig';
 import { BubbleContact, bubblePush } from '@/systems/HeroBubble';
 import { drawBubbleRipple } from '@/effects/HeroBubbleEffects';
 import { leashPair, leashSpan, partyFocus } from '@/systems/CoopCamera';
@@ -356,6 +359,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private partnerActions: PlayerActions | null = null;
   /** Wskrzeszanie powalonych bohaterów (co-op, etap C4). */
   private readonly revives = new Map<Player, ReviveProgress>();
+  /** Krok 248: licznik drużyny na to piętro (combo, „kto więcej”); solo — brak. */
+  private coopScore: CoopScore | null = null;
   /** Krok 152: zetknięcia „żelowych” baniek bohaterów (co-op). */
   private readonly bubbleContact = new BubbleContact();
   private reviveGfx: Phaser.GameObjects.Graphics | null = null;
@@ -560,6 +565,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.partnerItems = [...(this.coop?.partner.items ?? [])];
     this.partnerActions = null;
     this.revives.clear();
+    this.coopScore = this.coop ? new CoopScore() : null;
     this.reviveGfx = null;
     this.lastReviveAt = 0;
     this.leashFrom = null;
@@ -912,7 +918,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
         const attacker = shooter?.player;
         // Krok 93: kieł leczy tylko za trafienie wroga lub bossa, nie kokonu (też spiżarni), purchawki czy urny.
         // Krok U11b: na Passie III strzał jest ciężki — przerywa zamach trafionego wroga.
-        const creature = this.enemies.resolvePlayerShot(shot, attacker?.weights.isHeavy ?? false) ?? this.bossFight.resolvePlayerShot(shot, attacker);
+        const signed = this.signed(shot, attacker);
+        const creature = this.enemies.resolvePlayerShot(signed, attacker?.weights.isHeavy ?? false) ?? this.bossFight.resolvePlayerShot(signed, attacker);
         const target =
           creature ?? this.cocoons?.resolvePlayerShot(shot) ?? this.puffballs?.resolvePlayerShot(shot) ?? this.secretRoom?.resolvePlayerShot(shot) ?? this.breakables?.resolvePlayerShot(shot) ?? this.arenaConditions?.resolvePlayerShot(shot) ?? null;
         if (target) shooter?.afterShotHit(shot, target, creature !== null && !(creature instanceof LarderCocoon), time);
@@ -1144,7 +1151,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Cele ataków bohaterów na piętrze — kolejność trafień jak przed co-opem. */
   private heroStrikes(): HeroStrikeTargets {
     return {
-      melee: (swing, attacker) => {
+      melee: (hit, attacker) => {
+        const swing = this.signed(hit, attacker);
         // Krok U11b: na Passie III cios jest ciężki — przerywa zamach trafionych wrogów.
         const creatureHits = this.enemies.resolvePlayerMelee(swing, attacker.weights.isHeavy) + this.bossFight.resolvePlayerMelee(swing, attacker);
         this.cocoons?.resolvePlayerMelee(swing);
@@ -1154,7 +1162,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
         this.arenaConditions?.resolvePlayerMelee(swing);
         return creatureHits;
       },
-      beam: (beam, attacker) => {
+      beam: (hit, attacker) => {
+        const beam = this.signed(hit, attacker);
         const creatureHits = this.enemies.resolvePlayerBeam(beam, attacker.weights.isHeavy) + this.bossFight.resolvePlayerBeam(beam, attacker);
         this.cocoons?.resolvePlayerBeam(beam);
         this.puffballs?.resolvePlayerBeam(beam);
@@ -1163,12 +1172,14 @@ export class GameScene extends Phaser.Scene implements HudSource {
         this.arenaConditions?.resolvePlayerBeam(beam);
         return creatureHits;
       },
-      splash: (strike, attacker) => {
+      splash: (hit, attacker) => {
+        const strike = this.signed(hit, attacker);
         this.enemies.resolveSplash(strike);
         this.bossFight.resolveSplash(strike, attacker);
       },
       clearShots: (center, radius) => this.projectiles.clearInRadius(center, radius),
-      dash: (sweep, alreadyHit, attacker) => {
+      dash: (hit, alreadyHit, attacker) => {
+        const sweep = this.signed(hit, attacker);
         this.enemies.resolveDashSweep(sweep, alreadyHit);
         this.bossFight.resolveDashSweep(sweep, alreadyHit, attacker);
         this.cocoons?.resolveDashSweep(sweep, alreadyHit);
@@ -1178,6 +1189,16 @@ export class GameScene extends Phaser.Scene implements HudSource {
         this.arenaConditions?.resolveDashSweep(sweep, alreadyHit);
       },
     };
+  }
+
+  /** Krok 248: w co-opie cios niesie autora (combo i licznik); solo — bez zmian. */
+  private signed<T extends object>(strike: T, attacker: Player | undefined): T & { readonly credit?: HitCredit } {
+    if (!this.coopScore || !attacker) return strike;
+    return { ...strike, credit: this.coopScore.credit(this.seatOf(attacker)) };
+  }
+
+  private seatOf(hero: Player): number {
+    return hero === this.player ? 0 : 1;
   }
 
   private setupCombat(): void {
@@ -1425,8 +1446,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
           floor: this.dungeon,
           strikes: this.heroStrikes(),
           aimTargets: () => this.aimTargets(),
+          ...(this.coop && { coopMark: COOP_CONFIG.combo.mark }),
         }),
     );
+    if (this.coop && this.floorNumber === 1) this.showToast(COOP_COMBO_HINT, TOAST_DURATION_MS * 2);
 
     // Zapowiedź bossa (krok 54): odcień światła, drżenie i iskry ku arenie; milknie w walce i po niej.
     // W arenach bossów gracz już stoi na arenie — zapowiedź nie ma sensu.
@@ -1829,13 +1852,17 @@ export class GameScene extends Phaser.Scene implements HudSource {
       if (!hero.isDead) continue;
       let progress = this.revives.get(hero);
       if (!progress) {
-        progress = new ReviveProgress(config);
+        // Krok 248: każde kolejne powalenie na piętrze trwa dłużej i daje mniej HP.
+        const downsBefore = this.coopScore?.downed(this.seatOf(hero)) ?? 0;
+        const rules = pressuredRevive(config, COOP_CONFIG.revivePenalty, downsBefore);
+        progress = new ReviveProgress(rules);
         this.revives.set(hero, progress);
-        diag.note('coop-downed', { floor: this.floorNumber, player: this.playerTag(hero) });
-        this.showToast(`${this.playerTag(hero)} powalony — stań przy nim, by go podnieść!`);
+        diag.note('coop-downed', { floor: this.floorNumber, player: this.playerTag(hero), times: downsBefore + 1 });
+        this.showToast(downedToast(this.playerTag(hero), downsBefore, rules));
       }
       if (progress.update({ downed: hero, helpers, dtMs })) {
-        hero.revive(reviveHp(hero.health.max, config), COOP_CONFIG.reviveInvulnerabilityMs, now);
+        hero.revive(reviveHp(hero.health.max, progress.config), COOP_CONFIG.reviveInvulnerabilityMs, now);
+        for (const helper of helpers) if (Math.hypot(helper.x - hero.x, helper.y - hero.y) <= config.radiusPx) this.coopScore?.revived(this.seatOf(helper));
         this.revives.delete(hero);
         this.effects.impact(hero.x, hero.y, TILE_SIZE);
         this.effects.floatingText(hero.x, hero.y - 12, 'Wstaje!', '#8affa0');
@@ -2096,7 +2123,28 @@ export class GameScene extends Phaser.Scene implements HudSource {
       const choices = withRelicCard(roll.choices, relic, this.itemsOf(hero), roll.development);
       this.offerRewardTo(hero, choices, offerNext, roll.development);
     };
-    offerNext();
+    this.showCoopRace(offerNext);
+  }
+
+  /** Krok 248: po bossie w co-opie ekran „kto więcej” (obrażenia, combo, ratunki), potem karty. */
+  private showCoopRace(onClose: () => void): void {
+    const { coopScore, partner } = this;
+    if (!coopScore || !partner || this.bossRush) {
+      onClose();
+      return;
+    }
+    const names = [this.player, partner].map((hero) => HERO_DEFINITIONS[this.heroIdOf(hero)].name);
+    const data: CoopRaceData = {
+      tags: [this.playerTag(this.player), this.playerTag(partner)],
+      names: [names[0] ?? '', names[1] ?? ''],
+      rows: raceRows(coopScore.tally(0), coopScore.tally(1)),
+      onClose: () => {
+        this.scene.resume(SceneKey.Game);
+        onClose();
+      },
+    };
+    this.scene.pause();
+    this.scene.launch(SceneKey.CoopRace, data);
   }
 
   /** Krok 117: pula bez przedmiotów, które temu bohaterowi już nic nie dadzą (karty za bossa, kapliczka). */
