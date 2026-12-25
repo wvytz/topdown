@@ -23,6 +23,13 @@ export const PAD_BUTTON = {
   Right: 15,
 } as const;
 
+/**
+ * Pady Valve (Steam Deck i wirtualny pad Steama) w Firefoksie na Linuksie mają zamienione X i Y (krok 256):
+ * przeglądarka odwraca je tylko sterownikom `xpad` i `microsoft`, więc fizyczne X przychodzi jako Y.
+ * Takie id pada (`28de-11ff-…`, producent-produkt-nazwa) podaje tylko Firefox.
+ */
+export const SWAPPED_XY_PAD = { idPrefix: '28de-' } as const;
+
 /** Osie gałek w standardowym układzie: lewa (ruch) i prawa (celowanie). */
 export const PAD_AXIS = { leftX: 0, leftY: 1, rightX: 2, rightY: 3 } as const;
 
