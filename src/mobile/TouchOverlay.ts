@@ -1,5 +1,5 @@
 import { TOUCH_ARCADE_STYLE, TOUCH_ICON_SHEET, type ArcadeToneId, type TouchIconId } from '@/config/touchConfig';
-import { ballSprite, baseSprite, buttonSprite, PROGRESS_STEPS } from '@/mobile/arcadeSprites';
+import { ballSprite, baseSprite, buttonSprite, keySprite, PROGRESS_STEPS, type KeyLook } from '@/mobile/arcadeSprites';
 import { samePaint, type PaintOp } from '@/systems/paintOps';
 import type { ScreenButton, ScreenSize } from '@/systems/touchLayout';
 
@@ -23,7 +23,11 @@ export interface OverlayButton extends ScreenButton {
   readonly progress?: number | undefined;
 }
 
+/** Kwadratowy klawisz (pauza, AUTO — krok 251): środek w px CSS i wygląd. */
+export interface OverlayKey extends ScreenButton, KeyLook {}
+
 export interface OverlayFrame {
+  readonly keys?: readonly OverlayKey[];
   readonly buttons: readonly OverlayButton[];
   readonly sticks: readonly OverlayStick[];
   /** Blada podpowiedź gałki ruchu, gdy kciuk jej nie trzyma. */
@@ -102,6 +106,7 @@ export class TouchOverlay {
       this.scale = frame.scale ?? 1;
       if (frame.restHint) this.drawStick(frame.restHint, 0.35);
       for (const button of frame.buttons) this.drawButton(button);
+      for (const key of frame.keys ?? []) this.stamp(keySprite(key), key.x, key.y, this.unit());
       for (const stick of frame.sticks) this.drawStick(stick, 1);
     }
     this.present();
@@ -127,8 +132,13 @@ export class TouchOverlay {
   }
 
   /** Bok jednego piksela guzika w pikselach urządzenia. */
-  private unit(): number {
-    return Math.max(2, Math.round(TOUCH_ARCADE_STYLE.pixel * this.scale * this.dpr));
+  private unit(scale = this.scale): number {
+    return Math.max(2, Math.round(TOUCH_ARCADE_STYLE.pixel * scale * this.dpr));
+  }
+
+  /** Bok klawisza (px CSS), tak jak będzie narysowany — strefa dotyku idzie za rysunkiem. */
+  keySide(art: number, scale: number): number {
+    return (art * this.unit(scale)) / this.dpr;
   }
 
   /** Płótno z guzikiem powiększone tak, żeby środek trafił w (x, y) podane w px CSS. */

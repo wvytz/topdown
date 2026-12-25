@@ -29,8 +29,10 @@ export interface FloorModifierEffects {
 export interface FloorModifierDefinition {
   readonly id: FloorModifierId;
   readonly name: string;
-  /** Krótki opis do HUD. */
+  /** Pełny opis (ekran pauzy). */
   readonly description: string;
+  /** Jedna krótka linia na kartę przy wejściu na piętro (krok 251) — bez nazwy. */
+  readonly short: string;
   readonly effects: Partial<FloorModifierEffects>;
 }
 

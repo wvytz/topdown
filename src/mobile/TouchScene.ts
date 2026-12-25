@@ -12,6 +12,7 @@ import {
   TOUCH_LABELS,
   TOUCH_SHOT_HOLD_MS,
   TOUCH_STICK,
+  TOUCH_SYSTEM_KEYS,
   TOUCH_TAP_MAX_MS,
   TOUCH_UI_SCALE,
   type TouchButtonSpec,
@@ -22,9 +23,9 @@ import type { GameScene } from '@/scenes/GameScene';
 import type { HudData } from '@/core/types';
 import { MenuCommand } from '@/systems/gamepadInput';
 import { dragDirection, stickState, stickToMovement } from '@/systems/touchAim';
-import { buttonAt, followStickOrigin, placeButton, touchUiScale, type ScreenButton } from '@/systems/touchLayout';
+import { buttonAt, followStickOrigin, onSquareKey, placeButton, placeSystemKeys, touchUiScale, type ScreenButton } from '@/systems/touchLayout';
 import { touchState } from '@/mobile/TouchState';
-import { TouchOverlay, type OverlayButton, type OverlayStick } from '@/mobile/TouchOverlay';
+import { TouchOverlay, type OverlayButton, type OverlayKey, type OverlayStick } from '@/mobile/TouchOverlay';
 
 export const TOUCH_SCENE_KEY = 'TouchScene';
 
@@ -57,14 +58,6 @@ interface Stick {
   dragged?: boolean;
 }
 
-/** Podłużny przycisk na płótnie gry: środek od prawego górnego rogu i rozmiar. */
-interface PillSpec {
-  readonly right: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-}
-
 interface DeathButton {
   readonly label: string;
   readonly x: number;
@@ -86,14 +79,14 @@ const ARCADE_BUTTONS: readonly ButtonId[] = ['shoot', 'dash', 'interact', 'ultim
  * Sterowanie dotykowe wersji mobilnej (krok 96; przeniesione z gałęzi testowej, kroki „49–49d”).
  * Lewa część ekranu — pływająca gałka ruchu, która idzie za kciukiem. Prawa ręka (krok 96a, układ właściciela):
  * duże kółko ataku podstawowego (LPM), nad nim i w prawo atak PPM (strzał / promień / salwa), po lewej zryw,
- * nad zrywem E (tylko gdy coś zrobi); pauza pod minimapą. Duże kółko atakuje od razu przy dotknięciu i celuje
+ * nad zrywem E (tylko gdy coś zrobi); pauza i AUTO u góry przy prawej krawędzi. Duże kółko atakuje od razu przy dotknięciu i celuje
  * samo, przeciągnięcie przejmuje cel; PPM: przeciągnij — celujesz, stuknij — celuje samo.
  * Krok 227, tryb arcade (domyślny): atak podstawowy leci sam, duże kółko pod kciukiem to ZRYW. Gałki ataku
  * liczą przeciągnięcie od miejsca dotknięcia, obrót do pionu pauzuje grę, sceny prób mają ruch i zryw.
  * Krok 141 (tester: „ciężkie i niewygodne”): gałka i przyciski walki w pikselach CSS ekranu, przy jego
  * krawędziach — na szerokim telefonie w czarnych pasach obok płótna; rysuje je `TouchOverlay`.
- * Scena nad grą i HUD-em: tylko zapisuje `touchState`; pauza i przyciski ekranu śmierci (zamiast R / C / M)
- * zostają na płótnie gry.
+ * Scena nad grą i HUD-em: tylko zapisuje `touchState`; przyciski ekranu śmierci (zamiast R / C / M) zostają
+ * na płótnie gry, a pauza i AUTO (krok 251) są klawiszami na `TouchOverlay`.
  *
  * Dotyku słuchamy zdarzeniami przeglądarki na całej stronie (#game), nie przez Phasera — Phaser śledzi palce
  * tylko nad płótnem, a kciuki na telefonie leżą przy krawędziach, często w czarnych pasach obok płótna.
@@ -101,8 +94,6 @@ const ARCADE_BUTTONS: readonly ButtonId[] = ['shoot', 'dash', 'interact', 'ultim
  */
 export class TouchScene extends Phaser.Scene {
   private gfx!: Phaser.GameObjects.Graphics;
-  private pauseLabel!: UiText;
-  private autoLabel!: UiText;
   private autoPointer: number | null = null;
   /** Postać gracza — od niej zależy, czy atak leci sam (krok 231). */
   private hero: HeroId = HeroId.Barbarian;
@@ -145,8 +136,6 @@ export class TouchScene extends Phaser.Scene {
 
   create(): void {
     this.gfx = this.add.graphics();
-    this.pauseLabel = uiTextFromStyle(this, 0, 0, '', { ...STYLE, fontSize: '16px' }).setOrigin(0.5).setVisible(false);
-    this.autoLabel = uiTextFromStyle(this, 0, 0, '', { ...STYLE, fontSize: '16px' }).setOrigin(0.5).setVisible(false);
     const page = document.getElementById('game') ?? document.body;
     this.page = page;
     this.overlay = new TouchOverlay(page);
@@ -174,7 +163,7 @@ export class TouchScene extends Phaser.Scene {
     return { id: touch.identifier, x: touch.clientX - rect.left, y: touch.clientY - rect.top };
   }
 
-  /** Punkt ekranu w pikselach płótna gry — także poza nim, w czarnych pasach (pauza, ekran śmierci). */
+  /** Punkt ekranu w pikselach płótna gry — także poza nim, w czarnych pasach (ekran śmierci). */
   private toCanvas(point: TouchPoint): TouchPoint {
     const page = this.page.getBoundingClientRect();
     const rect = this.game.canvas.getBoundingClientRect();
@@ -295,16 +284,17 @@ export class TouchScene extends Phaser.Scene {
     const playing = this.playingScene();
     if (!playing) return;
 
-    if (playing.kind === 'floor' && this.onPill(TOUCH_BUTTONS.pause, onCanvas)) {
+    const keys = playing.kind === 'floor' ? this.systemKeys() : null;
+    if (keys && onSquareKey(keys.pause, pointer, TOUCH_BUTTONS.hitSlop)) {
       this.pausePointer = pointer.id;
       return;
     }
     const buttons = this.screenButtons() as Record<ButtonId, ScreenButton>;
     const usable = (id: ButtonId): boolean => (playing.kind !== 'trial' || TRIAL_BUTTONS.includes(id)) && (id !== 'interact' || this.canInteract);
-    // Suwak AUTO: na małym telefonie stoi tuż nad umiejętnością, więc narysowane kółko ma pierwszeństwo przed
-    // suwakiem (kciuk w walce go nie przełączy), a suwak przed poszerzoną strefą dotyku kółka.
+    // Klawisz AUTO: na małym telefonie stoi tuż nad umiejętnością, więc narysowane kółko ma pierwszeństwo przed
+    // klawiszem (kciuk w walce go nie przełączy), a klawisz przed poszerzoną strefą dotyku kółka.
     const onCircle = buttonAt(buttons, pointer, 1, usable);
-    if (!onCircle && playing.kind === 'floor' && this.onPill(TOUCH_BUTTONS.autoSwitch, onCanvas)) {
+    if (!onCircle && keys && onSquareKey(keys.auto, pointer, TOUCH_BUTTONS.hitSlop)) {
       this.autoPointer = pointer.id;
       return;
     }
@@ -366,14 +356,14 @@ export class TouchScene extends Phaser.Scene {
     if (this.pausePointer === pointer.id) {
       this.pausePointer = null;
       const playing = this.playingScene();
-      if (playing?.kind === 'floor' && this.onPill(TOUCH_BUTTONS.pause, this.toCanvas(pointer))) {
+      if (playing?.kind === 'floor' && onSquareKey(this.systemKeys().pause, pointer, TOUCH_BUTTONS.hitSlop)) {
         this.releaseAll();
         playing.game.requestPause();
       }
     }
     if (this.autoPointer === pointer.id) {
       this.autoPointer = null;
-      if (this.playingScene()?.kind === 'floor' && this.onPill(TOUCH_BUTTONS.autoSwitch, this.toCanvas(pointer))) this.toggleAuto();
+      if (this.playingScene()?.kind === 'floor' && onSquareKey(this.systemKeys().auto, pointer, TOUCH_BUTTONS.hitSlop)) this.toggleAuto();
     }
     if (this.moveStick?.pointerId === pointer.id) {
       this.moveStick = null;
@@ -431,15 +421,14 @@ export class TouchScene extends Phaser.Scene {
     this.buzz(TOUCH_FEEDBACK.vibrate.interact);
   }
 
-  private pillCenter(spec: PillSpec): { x: number; y: number } {
-    return { x: this.scale.width - spec.right, y: spec.top };
-  }
-
-  private onPill(spec: PillSpec, pointer: TouchPoint): boolean {
-    const c = this.pillCenter(spec);
-    const slop = TOUCH_BUTTONS.hitSlop;
-    // Niski przycisk: w pionie strefa jeszcze o 2 px większa; sąsiednie (pauza i suwak) się nie nachodzą.
-    return Math.abs(pointer.x - c.x) <= (spec.width / 2) * slop && Math.abs(pointer.y - c.y) <= (spec.height / 2) * slop + 2;
+  /** Klawisze pauzy i AUTO (krok 251) — przy prawej krawędzi ekranu, u góry albo pod minimapą. */
+  private systemKeys(): { readonly pause: ScreenButton; readonly auto: ScreenButton } {
+    const page = this.page.getBoundingClientRect();
+    const rect = this.game.canvas.getBoundingClientRect();
+    const canvas = { left: rect.left - page.left, top: rect.top - page.top, width: rect.width, height: rect.height };
+    const k = this.uiScale();
+    const side = this.overlay.keySide(TOUCH_SYSTEM_KEYS.art, k);
+    return placeSystemKeys(TOUCH_SYSTEM_KEYS, side, this.overlay.screen, this.overlay.safeArea.right, canvas, this.scale.height, k);
   }
 
   /** Ekran śmierci na dotyku: imię (okno przeglądarki z klawiaturą telefonu) albo nowa wspinaczka / bohater / menu. */
@@ -493,17 +482,10 @@ export class TouchScene extends Phaser.Scene {
       g.fillStyle(0x1a1a24, 0.85).fillRect(button.x - width / 2, y - height / 2, width, height);
       g.lineStyle(2, 0xf1e2a9, 0.9).strokeRect(button.x - width / 2, y - height / 2, width, height);
     }
-    this.pauseLabel.setVisible(playing?.kind === 'floor');
-    this.autoLabel.setVisible(playing?.kind === 'floor');
     if (!playing) {
       this.overlay.draw(null);
       return;
     }
-    if (playing.kind === 'floor') {
-      this.drawPauseButton(g, this.pauseLabel);
-      this.drawAutoSwitch(g, this.autoLabel);
-    }
-
     const screen = this.screenButtons() as Record<ButtonId, ScreenButton>;
     const buttons: OverlayButton[] = [];
     for (const id of this.buttonIds()) {
@@ -534,36 +516,13 @@ export class TouchScene extends Phaser.Scene {
     const restX = left * k + this.overlay.safeArea.left;
     const restY = this.overlay.screen.height - this.overlay.safeArea.bottom - bottom * k;
     const restHint = this.moveStick ? null : { originX: restX, originY: restY, knobX: restX, knobY: restY, radius: TOUCH_STICK.radius * this.uiScale() };
-    this.overlay.draw({ buttons, sticks, restHint, scale: k });
+    const keys: OverlayKey[] = [];
+    if (playing.kind === 'floor') {
+      const at = this.systemKeys();
+      const art = TOUCH_SYSTEM_KEYS.art;
+      keys.push({ ...at.pause, side: art, face: 'pause', on: false, pressed: this.pausePointer !== null });
+      keys.push({ ...at.auto, side: art, face: 'auto', on: this.arcade, pressed: this.autoPointer !== null });
+    }
+    this.overlay.draw({ buttons, sticks, restHint, keys, scale: k });
   }
-
-  /** Pauza: ciemna pigułka ze złotą obwódką, ikonka ⏸ i podpis — widać ją od razu, w przeciwieństwie do samego „II”. */
-  private drawPauseButton(g: Phaser.GameObjects.Graphics, label: UiText): void {
-    const c = this.pillCenter(TOUCH_BUTTONS.pause);
-    const { width, height } = TOUCH_BUTTONS.pause;
-    const left = c.x - width / 2;
-    const top = c.y - height / 2;
-    g.fillStyle(0x1a1a24, 0.8).fillRoundedRect(left, top, width, height, height / 2);
-    g.lineStyle(2, 0xf1e2a9, 0.9).strokeRoundedRect(left, top, width, height, height / 2);
-    // Ikonka: dwie pionowe belki po lewej, podpis obok.
-    const iconX = left + 15;
-    g.fillStyle(0xf1e2a9, 1).fillRect(iconX - 5, c.y - 7, 4, 14).fillRect(iconX + 2, c.y - 7, 4, 14);
-    label.setText(TOUCH_LABELS.pause).setColor('#f1e2a9').setPosition(c.x + 12, c.y);
-  }
-
-  /** Suwak AUTO: włączony — zielony tor, gałka po prawej; wyłączony — szary, gałka po lewej. */
-  private drawAutoSwitch(g: Phaser.GameObjects.Graphics, label: UiText): void {
-    const c = this.pillCenter(TOUCH_BUTTONS.autoSwitch);
-    const { width, height } = TOUCH_BUTTONS.autoSwitch;
-    const on = this.arcade;
-    g.fillStyle(0x1a1a24, 0.8).fillRoundedRect(c.x - width / 2, c.y - height / 2, width, height, height / 2);
-    g.lineStyle(2, on ? 0xf1e2a9 : 0x7a7a90, 0.9).strokeRoundedRect(c.x - width / 2, c.y - height / 2, width, height, height / 2);
-    const trackLeft = c.x + 14;
-    g.fillStyle(on ? 0x2f9e58 : 0x44445a, 1).fillRoundedRect(trackLeft, c.y - 8, 32, 16, 8);
-    const knobX = on ? trackLeft + 24 : trackLeft + 8;
-    g.fillStyle(0x1b1a22, 1).fillCircle(knobX, c.y, 11);
-    g.fillStyle(on ? 0xfff4d0 : 0xb0b0c4, 1).fillCircle(knobX, c.y, 9);
-    label.setText(TOUCH_LABELS.autoSwitch).setColor(on ? '#f1e2a9' : '#9a9ab0').setPosition(c.x - 20, c.y);
-  }
-
 }

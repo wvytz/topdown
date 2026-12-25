@@ -1,5 +1,6 @@
 import type { InputRecording } from '@/core/diagnosticsTypes';
 import type { HeroId } from '@/core/heroTypes';
+import type { FloorModifierId } from '@/core/floorModifierTypes';
 import type { RunMode } from '@/core/runMode';
 /** Czyste typy domenowe — bez zależności od Phasera. */
 import type { RunSnapshot } from '@/core/lootTypes';
@@ -123,6 +124,14 @@ export interface UltimateHudData {
   readonly name: string;
 }
 
+/** Modyfikator piętra dla HUD-u i pauzy (krok 251). */
+export interface HudFloorModifier {
+  readonly id: FloorModifierId;
+  readonly name: string;
+  readonly description: string;
+  readonly short: string;
+}
+
 export interface HudData {
   readonly floor: number;
   /** Krok U7: bohater gracza (portret w HUD-zie). */
@@ -130,7 +139,7 @@ export interface HudData {
   /** Areny bossów (krok 90): napis areny zamiast piętra; null we wspinaczce. */
   readonly arenaLabel: string | null;
   /** Modyfikator bieżącego piętra; null na piętrach bez modyfikatora. */
-  readonly floorModifier: { readonly name: string; readonly description: string } | null;
+  readonly floorModifier: HudFloorModifier | null;
   readonly hp: number;
   readonly maxHp: number;
   /** 0..1, 1 = dash gotowy. */

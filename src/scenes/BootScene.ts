@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FLOOR_MODIFIER_ICONS } from '@/config/floorModifierConfig';
 import { extrudeTilesetTextures } from '@/effects/ExtrudedTileset';
 import { loadArenaArt } from '@/effects/ArenaConditionArt';
 import { loadSpiderVaultArt, registerSpiderVaultAnimations } from '@/effects/SpiderVaultView';
@@ -49,6 +50,9 @@ export class BootScene extends Phaser.Scene {
       diag.note('asset-load-error', { key: file.key, type: file.type, url: file.src }, 'error', `Nie załadowano zasobu „${file.key}”`);
     });
     loadSpriteSheets(this);
+    // Ikony modyfikatorów pięter (krok 251, tools/modifier_icons.py).
+    const { key, url, cell } = FLOOR_MODIFIER_ICONS;
+    this.load.spritesheet(key, url, { frameWidth: cell, frameHeight: cell });
     // Rekwizyty zmiennych aren 6–7 (krok U6, tools/arena_props.py).
     loadArenaArt(this);
     // Skarbiec pająków w ukrytej komnacie Grzybni (krok U4f, tools/spider_vault_sprites.py).

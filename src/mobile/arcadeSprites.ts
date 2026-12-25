@@ -24,6 +24,8 @@ const RIM = { base: '#5c5c76', light: '#a0a0bc', dark: '#34344a' } as const;
 const RIM_GOLD = { base: '#e0ac34', light: '#fff0a0', dark: '#8a6220' } as const;
 const RIM_EMPTY = { base: '#2c2c3a', light: '#44445a', dark: '#1e1e28' } as const;
 const GLINT = '#ffffff';
+/** Jasny nadruk na klawiszach pauzy i AUTO. */
+const KEY_INK = '#fff4d0';
 const CACHE_LIMIT = 240;
 
 const cache = new Map<string, HTMLCanvasElement>();
@@ -129,6 +131,77 @@ export function baseSprite(radius: number): HTMLCanvasElement {
         else if (d > radius - 2.65) pixel(ctx, x, y, dx + dy < 0 ? RIM.light : RIM.base, 0.6);
         else pixel(ctx, x, y, '#202030', 0.28);
       }
+    }
+    ctx.globalAlpha = 1;
+  });
+}
+
+/** Litery napisu AUTO, 7 pikseli wysokości; T węższe, żeby napis zmieścił się na czaszy klawisza. */
+const KEY_LETTERS: Readonly<Record<string, readonly string[]>> = {
+  A: ['.##.', '#..#', '#..#', '####', '#..#', '#..#', '#..#'],
+  U: ['#..#', '#..#', '#..#', '#..#', '#..#', '#..#', '.##.'],
+  T: ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '.#.'],
+  O: ['.##.', '#..#', '#..#', '#..#', '#..#', '#..#', '.##.'],
+};
+
+export interface KeyLook {
+  /** Bok klawisza w pikselach guzika. */
+  readonly side: number;
+  readonly face: 'pause' | 'auto';
+  /** AUTO włączone: zielona czasza i świecąca lampka. */
+  readonly on: boolean;
+  readonly pressed: boolean;
+}
+
+/** Kwadratowy klawisz automatu (krok 251): pauza z dwiema belkami albo AUTO z lampką. */
+export function keySprite(look: KeyLook): HTMLCanvasElement {
+  const { side, face, on, pressed } = look;
+  return cached(`s:${side}:${face}:${Number(on)}:${Number(pressed)}`, side, (ctx) => {
+    const { domeAlpha, rimAlpha, tones } = TOUCH_ARCADE_STYLE;
+    const tone = face === 'pause' ? tones.use : on ? tones.archery : RIM_EMPTY;
+    const rim = face === 'auto' && on ? RIM_GOLD : RIM;
+    const last = side - 1;
+    for (let y = 0; y < side; y++) {
+      for (let x = 0; x < side; x++) {
+        // Odległość od brzegu; ścięte rogi jak w ramkach HUD-u.
+        const edge = Math.min(x, y, last - x, last - y);
+        const corner = Math.min(x, last - x) + Math.min(y, last - y);
+        if (corner < 2) continue;
+        if (edge === 0 || corner === 2) pixel(ctx, x, y, OUTLINE, rimAlpha);
+        else if (edge <= 2) pixel(ctx, x, y, x + y < last - 2 ? rim.light : x + y > last + 2 ? rim.dark : rim.base, rimAlpha);
+        else {
+          const lit = pressed ? tone.dark : tone.light;
+          const shade = pressed ? tone.light : tone.dark;
+          pixel(ctx, x, y, y === 3 || x === 3 ? lit : y === last - 3 || x === last - 3 ? shade : tone.base, domeAlpha);
+        }
+      }
+    }
+    const drop = pressed ? 1 : 0;
+    const block = (x: number, y: number, w: number, h: number, color: string): void => {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y + drop, w, h);
+    };
+    const mid = side / 2;
+    if (face === 'pause') {
+      for (const x of [mid - 5, mid + 2]) {
+        block(x + 1, 8, 3, 12, OUTLINE);
+        block(x, 7, 3, 12, KEY_INK);
+      }
+    } else {
+      const letters = [...'AUTO'];
+      const glyphs = letters.map((letter) => KEY_LETTERS[letter]!);
+      const width = glyphs.reduce((sum, glyph) => sum + glyph[0]!.length + 1, -1);
+      let left = Math.floor(mid - width / 2);
+      for (const glyph of glyphs) {
+        glyph.forEach((row, ry) => {
+          for (let rx = 0; rx < row.length; rx++) if (row[rx] === '#') block(left + rx, 6 + ry, 1, 1, on ? KEY_INK : '#8a8aa2');
+        });
+        left += glyph[0]!.length + 1;
+      }
+      block(mid - 6, 16, 12, 5, OUTLINE);
+      block(mid - 5, 17, 10, 3, on ? '#3ddc84' : '#3a3a4c');
+      if (on) block(mid - 4, 17, 4, 1, '#d8ffe8');
     }
     ctx.globalAlpha = 1;
   });

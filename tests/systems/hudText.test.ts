@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fadingAlpha, floorModifierNote, goldNote, objectiveHint } from '@/systems/hudText';
+import { fadingAlpha, cardPhase, goldNote, objectiveHint } from '@/systems/hudText';
 
 const ARENA = { fightHint: 'Pokonaj bossa i pomocników', arenaHint: 'teleport dalej' };
 const base = { bossRush: false, boss: false, stairsUnlocked: false, onStairs: false, enemiesAlive: 4 };
@@ -20,11 +20,14 @@ describe('napisy HUD-u (krok U7)', () => {
     expect(objectiveHint({ ...base, bossRush: true }, 'Naciśnij E', ARENA)).toMatchObject({ key: 'arena', tone: 'arena' });
   });
 
-  it('modyfikator piętra we własnej linii: opis tylko na początku piętra, potem sama nazwa', () => {
-    const modifier = { name: 'Złota żyła', description: '+50% złota' };
-    expect(floorModifierNote(modifier, 1000, 9000)).toBe('Złota żyła: +50% złota');
-    expect(floorModifierNote(modifier, 9000, 9000)).toBe('Złota żyła');
-    expect(floorModifierNote(null, 0, 9000)).toBe('');
+  it('karta modyfikatora wjeżdża, stoi i znika (krok 251)', () => {
+    const t = { inMs: 200, holdMs: 1000, outMs: 400 };
+    expect(cardPhase(0, t)).toEqual({ alpha: 0, shift: 1 });
+    expect(cardPhase(100, t)?.alpha).toBeCloseTo(0.5);
+    expect(cardPhase(700, t)).toEqual({ alpha: 1, shift: 0 });
+    expect(cardPhase(1400, t)?.alpha).toBeCloseTo(0.5);
+    expect(cardPhase(1600, t)).toBeNull();
+    expect(cardPhase(-1, t)).toBeNull();
   });
 
   it('napis pomocy gaśnie po czasie', () => {

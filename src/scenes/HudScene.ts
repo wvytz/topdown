@@ -23,7 +23,8 @@ import { BOSS_POINTER_CONFIG } from '@/config/gameConfig';
 import { DEATH_HERO_ICON } from '@/config/deathScreenConfig';
 import { HUD_LAYOUT as L, UI_PALETTE as P, UI_TEXT_COLORS as C, type BossBarLayout } from '@/config/uiConfig';
 import { heroIconTexture } from '@/effects/heroIcon';
-import { fadingAlpha, floorModifierNote, goldNote, objectiveHint, type ObjectiveTone } from '@/systems/hudText';
+import { fadingAlpha, goldNote, objectiveHint, type ObjectiveTone } from '@/systems/hudText';
+import { FloorModifierCard } from '@/ui/FloorModifierCard';
 import { UiText, uiText } from '@/ui/UiText';
 import { drawBar, drawFrame, rampOf } from '@/ui/UiFrame';
 import { UNDERWATER_VISUAL } from '@/config/underwaterConfig';
@@ -133,8 +134,8 @@ export class HudScene extends Phaser.Scene {
   private goldNoteText!: UiText;
   private items!: ItemSlotView;
   private itemNoticeText!: UiText;
-  /** Opis modyfikatora piętra pod przedmiotami (krok U7b), gaśnie po `modifierLongMs`. */
-  private modifierText!: UiText;
+  /** Krok 251: karta modyfikatora na wejściu na piętro i jego ikona pod przedmiotami. */
+  private modifierCard!: FloorModifierCard;
   private toastText!: UiText;
   private bannerTitle!: UiText;
   private bannerSubtitle!: UiText;
@@ -152,6 +153,8 @@ export class HudScene extends Phaser.Scene {
   /** Krok U7: kiedy zaczął się run (linia pomocy), piętro i cel (pełne podpowiedzi gasną po chwili). */
   private createdAt = 0;
   private floorShown = -1;
+  /** Wiersz wiadomości o przedmiocie: pod ikoną modyfikatora, jeśli ta jest. */
+  private noticeY = 0;
   private floorSince = 0;
   private objectiveKey = '';
   private objectiveSince = 0;
@@ -190,7 +193,7 @@ export class HudScene extends Phaser.Scene {
     this.minimapTiles = new MinimapTiles(this);
     this.minimapMarks = this.add.graphics();
     this.items = new ItemSlotView(this, { x: BAR_X, y: geo.itemY, size: L.itemSlot.size, gap: L.itemSlot.gap, iconScale: 1, capacity: ALL_ITEMS.length, slots: ITEM_EFFECTS.evolution.slots });
-    this.modifierText = uiText(this, BAR_X, 0, '', { size: t, color: C.magic, wrap: L.noteWrap });
+    this.modifierCard = new FloorModifierCard(this);
     this.itemNoticeText = uiText(this, BAR_X, 0, '', { size: t, color: C.gold, wrap: L.noteWrap }).setAlpha(0);
     this.layoutPanel();
     this.toastText = uiText(this, this.scale.width / 2, 70, '', { size: 2, color: '#ffe08a', align: 'center', wrap: this.scale.width - 40 }).setOrigin(0.5);
@@ -234,9 +237,6 @@ export class HudScene extends Phaser.Scene {
       this.geo = hudGeometry(this.geo.t, hud.beam !== null);
       this.layoutPanel();
     }
-    const sinceFloor = time - this.floorSince;
-    const modifierLong = sinceFloor < L.modifierLongMs;
-    this.modifierText.setText(floorModifierNote(hud.floorModifier, sinceFloor, L.modifierLongMs)).setColor(modifierLong ? C.magic : C.dim);
     this.hpText.setText(`${hud.hp}/${hud.maxHp}`);
 
     const hpRatio = hud.maxHp > 0 ? hud.hp / hud.maxHp : 0;
@@ -255,9 +255,11 @@ export class HudScene extends Phaser.Scene {
       this.objectiveSince = time;
     }
     this.hintText.setText(time - this.objectiveSince < L.objectiveLongMs ? objective.long : objective.short).setColor(TONE_COLORS[objective.tone]);
-    // Pod przedmiotami: cel (gdy jest), modyfikator piętra, wiadomość o nowym przedmiocie — jedno pod drugim.
+    // Pod przedmiotami: cel (gdy jest), ikona modyfikatora piętra, wiadomość o nowym przedmiocie — jedno pod drugim.
     const lineGap = 10 * this.geo.t + 3;
-    this.modifierText.setY(this.geo.objectiveY + (this.hintText.text !== '' ? lineGap : 0));
+    const chipY = this.geo.objectiveY + (this.hintText.text !== '' ? lineGap : 0);
+    const modifier = hud.death ? null : hud.floorModifier;
+    this.noticeY = chipY + this.modifierCard.update(modifier, time - this.floorSince, BAR_X, chipY);
 
     this.goldText.setText(String(hud.gold));
     this.goldNoteText.setText(goldNote(hud, BOSS_RUSH_TEXT.goldSuffix)).setX(this.goldText.x + this.goldText.width + 6);
@@ -415,9 +417,7 @@ export class HudScene extends Phaser.Scene {
   /** „Nazwa — efekt” pod ikonami; wygasa pod koniec wyświetlania. */
   private updateItemNotice(notice: HudItemNotice | null): void {
     this.itemNoticeText.setText(notice ? `${notice.name} — ${notice.effect}` : '');
-    // Pod opisem modyfikatora, jeśli ten jeszcze widać.
-    const below = this.modifierText.text !== '' ? this.modifierText.height + 4 : 0;
-    this.itemNoticeText.setY(this.modifierText.y + below);
+    this.itemNoticeText.setY(this.noticeY);
     this.itemNoticeText.setAlpha(notice ? Math.min(1, notice.remainingMs / ITEM_NOTICE_FADE_MS) : 0);
   }
 

@@ -52,6 +52,10 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Telefon: nowe klawisze pauzy i AUTO, karta modyfikatora piętra (krok 251)', 'Pauza i AUTO to dwa małe kwadratowe klawisze w prawym górnym rogu (AUTO świeci na zielono, gdy atak leci sam). Modyfikator piętra pokazuje się na chwilę jako mała karta z ikoną u góry, potem zostaje sama ikona pod przedmiotami, a pełny opis jest w pauzie.', [
+      ['telefon, piętro 2', './mobile.html?hero=barbarian&floor=2&seed=12'],
+      ['komputer, piętro 2', './?hero=barbarian&floor=2&seed=12'],
+    ], '2026-12-25'],
     ['Telefon: czyste kafle i równe klatki (krok 250)', 'Znikają cienkie linie przecinające podłogę i ściany przy ruchu. Na ekranie 120 Hz gra rysuje równe 60 klatek zamiast skakać. Przyciski na ekranie śmierci nie zachodzą już na tabelę. Link z licznikiem pokazuje u góry klatki i ekran telefonu (zrzut ekranu wystarczy, żeby sprawdzić przycinanie).', [
       ['telefon z licznikiem', './mobile.html?perf=1'],
       ['telefon z licznikiem, bez limitu klatek', './mobile.html?perf=1&fps=max'],

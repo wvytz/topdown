@@ -71,7 +71,6 @@ export type TouchButtonSpec = CornerButtonSpec;
  * duże kółko ataku podstawowego (LPM) w rogu, atak PPM wyżej i bardziej w prawo, dash po lewej od kółka,
  * E nad dashem (tylko gdy coś zrobi), ultimate nad kółkiem.
  * Na szerokim telefonie przyciski leżą w czarnym pasie obok płótna i nie zasłaniają walki.
- * Pauza — przycisk pod minimapą, w pikselach płótna (od prawego górnego rogu płótna).
  */
 export const TOUCH_BUTTONS = {
   attack: { right: 92, bottom: 84, radius: 46 },
@@ -81,13 +80,6 @@ export const TOUCH_BUTTONS = {
   interact: { right: 268, bottom: 124, radius: 28 },
   /** Ultimate (krok 98): nad dużym kółkiem, na lewo od PPM; krok U12c: dalej od PPM (TOTEM i SALWA się stykały). */
   ultimate: { right: 162, bottom: 152, radius: 34 },
-  /**
-   * Pauza (krok 140, uwaga właściciela: same „II” były nieczytelne nawet dla niego): podłużny przycisk
-   * z ikonką i podpisem „PAUZA”, jaśniejszy od przycisków walki. Środek od prawego górnego rogu płótna.
-   */
-  pause: { right: 66, top: 160, width: 116, height: 32 },
-  /** Suwak AUTO (krok 231): włącza i wyłącza atak automatyczny bieżącej postaci; pod pauzą, te same jednostki. */
-  autoSwitch: { right: 66, top: 204, width: 116, height: 32 },
   /** Strefa dotyku jest trochę większa od rysunku — kciuk nie musi trafić idealnie. */
   hitSlop: 1.25,
 } as const;
@@ -110,6 +102,23 @@ export const TOUCH_BUTTONS_ARCADE = {
   shoot: { right: 46, bottom: 186, radius: 44 },
   ultimate: { right: 196, bottom: 54, radius: 36 },
   interact: { right: 200, bottom: 150, radius: 28 },
+} as const;
+
+/**
+ * Pauza i AUTO (krok 251, właściciel: podłużne napisy „nie podobają mi się”): dwa małe kwadratowe klawisze
+ * automatu przy prawej krawędzi ekranu, u góry. Na szerokim telefonie stoją w czarnym pasie obok gry, jeden pod
+ * drugim; bez pasa — w rzędzie pod minimapą. Jednostki: px CSS, `rowTopCanvas` — piksele płótna.
+ */
+export const TOUCH_SYSTEM_KEYS = {
+  /** Bok klawisza w „pikselach” guzika (rozmiar na ekranie = `art` × `TOUCH_ARCADE_STYLE.pixel`). */
+  art: 26,
+  /** Najmniejszy odstęp od krawędzi ekranu i między klawiszami. */
+  margin: 8,
+  gap: 8,
+  /** Bez czarnego pasa: górna krawędź rzędu, pod minimapą. */
+  rowTopCanvas: 146,
+  /** W pasie klawisz stoi w jednej kolumnie z przyciskiem umiejętności (odstęp środka od krawędzi). */
+  columnRight: TOUCH_BUTTONS_ARCADE.shoot.right,
 } as const;
 
 /** Zryw bez wychylonej gałki ruchu (krok 227): od najbliższego wroga w tym zasięgu, nie w jego stronę. */
@@ -139,7 +148,7 @@ export const TOUCH_ARCADE = {
 export const TOUCH_FOCUS_RING = { color: 0xf0c848, alpha: 0.9, width: 2, padding: 6 } as const;
 
 /**
- * Nazwy akcji: podpis pauzy i słowa w podpowiedziach tekstowych (`systems/inputHints.ts`). Same przyciski walki od
+ * Nazwy akcji: słowa w podpowiedziach tekstowych (`systems/inputHints.ts`). Same przyciski walki od
  * kroku 228 pokazują ikony (`TOUCH_ICONS`), nie napisy.
  */
 export const TOUCH_LABELS = {
@@ -148,8 +157,6 @@ export const TOUCH_LABELS = {
   dash: 'ZRYW',
   interact: 'E',
   ultimate: { melee: 'SZAŁ', sorcery: 'NOVA', archery: 'TOTEM' },
-  pause: 'PAUZA',
-  autoSwitch: 'AUTO',
 } as const;
 
 /**

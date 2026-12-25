@@ -13,6 +13,7 @@ import { saveSummary } from '@/systems/SaveGame';
 import { MenuCommand } from '@/systems/gamepadInput';
 import { currentPlatform } from '@/core/platform';
 import type { HeroId } from '@/core/heroTypes';
+import type { HudFloorModifier } from '@/core/types';
 import { attackMode } from '@/input/attackMode';
 import { bindPadMenu } from '@/input/PadMenuInput';
 import { SoundCue, sound } from '@/audio/SoundBoard';
@@ -51,6 +52,8 @@ export interface PauseSceneData {
   readonly openFeedback?: boolean;
   /** Krok 162: zebrane przedmioty do strony „Moje przedmioty” — jedna sekcja na bohatera (co-op: dwie). */
   readonly build?: readonly BuildSection[];
+  /** Krok 251: modyfikator piętra — karta na wejściu znika szybko, pełny opis zostaje tutaj. */
+  readonly floorModifier?: HudFloorModifier | null;
   /** Postać gracza (krok 231): pozycja „Atak” na dotyku dotyczy tylko jej. */
   readonly hero: HeroId;
 }
@@ -385,6 +388,8 @@ export class PauseScene extends Phaser.Scene {
     if (page === PausePage.Main) {
       add(uiTextFromStyle(this, cx, L.titleY, PAUSE_CONFIG.title, { ...this.style, fontSize: '40px', color: '#f0d27a', strokeThickness: 6 }).setOrigin(0.5));
       add(uiTextFromStyle(this, cx, L.subtitleY, PAUSE_CONFIG.reasonText[this.pauseData.reason], { ...this.style, fontSize: '14px', color: '#d8c0ff' }).setOrigin(0.5));
+      const modifier = this.pauseData.floorModifier;
+      if (modifier) add(uiTextFromStyle(this, cx, L.modifierY, `${modifier.name}: ${modifier.description}`, { ...this.style, fontSize: '13px', color: '#f0d27a' }).setOrigin(0.5));
     } else {
       add(uiTextFromStyle(this, cx, L.titleY, PAUSE_CONFIG.pageTitles[page], { ...this.style, fontSize: '28px', color: '#f0d27a', strokeThickness: 5 }).setOrigin(0.5));
     }

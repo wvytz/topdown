@@ -1,6 +1,6 @@
 /**
- * Napisy nowego HUD-u (krok U7) bez silnika: cel piętra w wersji pełnej i krótkiej, nagłówek piętra
- * z modyfikatorem, złoto i widoczność napisów, które gasną po chwili (STYLEGUIDE §13.10: HUD nie zasłania walki).
+ * Napisy nowego HUD-u (krok U7) bez silnika: cel piętra w wersji pełnej i krótkiej, karta modyfikatora
+ * piętra, złoto i widoczność napisów, które gasną po chwili (STYLEGUIDE §13.10: HUD nie zasłania walki).
  */
 
 /** Stan potrzebny do podpowiedzi celu. */
@@ -50,13 +50,23 @@ export function objectiveHint(state: ObjectiveState, pressE: string, arena: Obje
   return { key: 'explore', long: `${enemies} · znajdź komnatę bossa (zakratowane schody)`, short: '', tone: 'plain' };
 }
 
+/** Czasy karty modyfikatora piętra: wjazd, postój, zjazd (ms). */
+export interface CardTimings {
+  readonly inMs: number;
+  readonly holdMs: number;
+  readonly outMs: number;
+}
+
 /**
- * Linia modyfikatora piętra pod przedmiotami (krok U7d): przez pierwsze `longMs` „Złota żyła: +50% złota”,
- * potem sama nazwa. Nagłówek nad paskiem zdrowia to tylko numer piętra — nie może być dłuższy od paska.
+ * Karta przy wejściu na piętro (krok 251): `alpha` 0..1 i `shift` 1..0 — ułamek drogi, o który karta stoi
+ * jeszcze (albo już) wyżej. `null` — karty nie ma.
  */
-export function floorModifierNote(modifier: { readonly name: string; readonly description: string } | null, sinceFloorMs: number, longMs: number): string {
-  if (!modifier) return '';
-  return sinceFloorMs < longMs ? `${modifier.name}: ${modifier.description}` : modifier.name;
+export function cardPhase(elapsedMs: number, t: CardTimings): { readonly alpha: number; readonly shift: number } | null {
+  if (elapsedMs < 0 || elapsedMs >= t.inMs + t.holdMs + t.outMs) return null;
+  const rise = t.inMs > 0 ? Math.min(1, elapsedMs / t.inMs) : 1;
+  const left = t.outMs > 0 ? Math.min(1, (t.inMs + t.holdMs + t.outMs - elapsedMs) / t.outMs) : 1;
+  const alpha = Math.min(rise, left);
+  return { alpha, shift: 1 - alpha };
 }
 
 /** Krycie napisu widocznego przez `visibleMs`, który potem gaśnie przez `fadeMs`. */
