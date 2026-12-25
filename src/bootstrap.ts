@@ -26,6 +26,7 @@ import { PauseScene } from '@/scenes/PauseScene';
 import { RewardScene } from '@/scenes/RewardScene';
 import { CoopRaceScene } from '@/scenes/CoopRaceScene';
 import { SplashScene } from '@/scenes/SplashScene';
+import { installFramePacer, uncappedWanted } from '@/effects/FramePacing';
 import { installPageInputGuard } from '@/systems/PageInputGuard';
 import { PauseClock } from '@/systems/PauseClock';
 import { pixelPerfectScale } from '@/systems/pixelScale';
@@ -53,6 +54,8 @@ export interface GameStartOptions {
   readonly rescaleOn?: (rescale: () => void) => void;
   /** Ustawienia Phasera tylko tej wersji (np. kilka palców naraz, centrowanie płótna przez CSS). */
   readonly phaser?: Pick<Phaser.Types.Core.GameConfig, 'input'> & { readonly autoCenter?: Phaser.Scale.CenterType };
+  /** Krok 250: na szybkim ekranie równe 60 klatek zamiast skoków 60–120 (telefon); PC bez ograniczenia. */
+  readonly paceFrames?: boolean;
 }
 
 /** Skala płótna: na PC piksel świata = całkowita liczba pikseli ekranu (STYLEGUIDE §2); `fractional` — wypełnia ekran (telefon). */
@@ -111,6 +114,8 @@ export function startGame(options: GameStartOptions): Phaser.Game {
   game.events.once(Phaser.Core.Events.READY, () => installCaptureTargets(game));
   // Licznik wydajności (krok U0): `?perf=1` — także w wersji produkcyjnej, do pomiaru na telefonie.
   if (perfMeterWanted(window.location.search)) installPerfMeter(game);
+  // Krok 250: ostatnia nakładka na `game.step` — pominięte odświeżenie nie dochodzi do pozostałych.
+  if (options.paceFrames && !uncappedWanted(window.location.search)) installFramePacer(game);
   // Diagnostyka wejścia (krok 209): `?input=1` — co widzi przeglądarka, co rozumie gra, długość dasha.
   if (inputOverlayWanted(window.location.search)) installInputOverlay();
   diag.note('platform', { platform: options.platform });

@@ -212,10 +212,13 @@ export const TOUCH_ARCADE_STYLE = {
 
 export type ArcadeToneId = keyof typeof TOUCH_ARCADE_STYLE.tones;
 
-/** Przyciski ekranu śmierci na dotyku: pod napisem „R — nowa wspinaczka”. */
+/**
+ * Przyciski ekranu śmierci na dotyku: pod tablicą wyników, w miejscu klawiszowej podpowiedzi z PC.
+ * Krok 250: niżej i szersze — zachodziły na ostatni wiersz tablicy, a „NOWA WSPINACZKA” nie mieściła się w przycisku.
+ */
 export const TOUCH_DEATH_BUTTONS = {
-  y: 496,
-  width: 200,
+  y: 514,
+  width: 264,
   height: 44,
   gap: 16,
 } as const;

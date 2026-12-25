@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { extrudeTilesetTextures } from '@/effects/ExtrudedTileset';
 import { loadArenaArt } from '@/effects/ArenaConditionArt';
 import { loadSpiderVaultArt, registerSpiderVaultAnimations } from '@/effects/SpiderVaultView';
 import { loadBiomePropAtlases } from '@/effects/BiomePropsView';
@@ -105,6 +106,8 @@ export class BootScene extends Phaser.Scene {
     registerLootAnimations(this);
     registerSpiderVaultAnimations(this);
     for (const tileset of [...Object.values(BIOMES).map((biome) => biome.tileset), SAND_VAULT_TILESET_ASSET, FLOODED_WC_TILESET_ASSET]) {
+      // Krok 250: obwódka kafli przed animacją pochodni — animacja bierze klatki już z nowego arkusza.
+      extrudeTilesetTextures(this, tileset);
       registerTorchAnimation(this, tileset, this.cache.json.get(tileset.jsonKey) as TilesetMeta);
     }
     this.generatePlaceholderTextures();

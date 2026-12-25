@@ -11,6 +11,14 @@ export const PERF_CONFIG = {
   jankFrameMs: 1000 / 30 + 1,
   /** Co ile ms odświeżać napis licznika. */
   refreshMs: 500,
+  /**
+   * Równe klatki na telefonie (krok 250, `systems/FramePacer.ts`): ekran z odświeżaniem częstszym niż `capBelowMs`
+   * (120, 144 Hz) dostaje klatkę co drugie odświeżenie. 90 Hz i 60 Hz bez zmian.
+   */
+  pacing: { capBelowMs: 9.5, targetMs: 1000 / 60, minSamples: 30, windowSamples: 90, maxSampleMs: 100 },
+  /** `?fps=max` — bez ograniczenia, do porównania na telefonie. */
+  uncappedParam: 'fps',
+  uncappedValue: 'max',
 } as const;
 
 /** Krok 233: zapas (px świata) wokół komnaty próby, zanim przestaniemy ją rysować — wahadła i aury wystają poza pokój. */

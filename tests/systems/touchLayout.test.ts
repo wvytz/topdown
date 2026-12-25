@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { TOUCH_BUTTONS, TOUCH_BUTTONS_ARCADE, TOUCH_STICK, TOUCH_UI_SCALE } from '@/config/touchConfig';
+import { DEATH_LAYOUT } from '@/config/deathScreenConfig';
+import { GAME_HEIGHT, GAME_WIDTH } from '@/config/gameConfig';
+import { HIGHSCORE_CONFIG } from '@/config/lootConfig';
+import { TOUCH_BUTTONS, TOUCH_BUTTONS_ARCADE, TOUCH_DEATH_BUTTONS, TOUCH_STICK, TOUCH_UI_SCALE } from '@/config/touchConfig';
 import { buttonAt, followStickOrigin, placeButton, touchUiScale } from '@/systems/touchLayout';
 
 describe('placeButton — przycisk od prawego dolnego rogu ekranu', () => {
@@ -112,5 +115,16 @@ describe('touchUiScale — sterowanie rośnie z ekranem (krok U12b)', () => {
       const q = placeButton(TOUCH_BUTTONS[b], screen, TOUCH_UI_SCALE.max);
       expect(Math.hypot(p.x - q.x, p.y - q.y), `${a} / ${b}`).toBeGreaterThanOrEqual(p.radius + q.radius + 12);
     }
+  });
+});
+
+describe('przyciski ekranu śmierci (krok 250)', () => {
+  it('stoją pod całą tablicą wyników i mieszczą się na płótnie', () => {
+    // Podium, separator i wiersz bieżącego runu; ostatni wiersz ma wysokość czcionki z zapasem.
+    const lastRow = DEATH_LAYOUT.rows.y + (HIGHSCORE_CONFIG.podiumSize + 1) * DEATH_LAYOUT.rows.step;
+    const { y, width, height, gap } = TOUCH_DEATH_BUTTONS;
+    expect(y - height / 2).toBeGreaterThan(lastRow + DEATH_LAYOUT.rows.fontSize);
+    expect(y + height / 2).toBeLessThanOrEqual(GAME_HEIGHT);
+    expect(3 * width + 2 * gap).toBeLessThanOrEqual(GAME_WIDTH);
   });
 });
