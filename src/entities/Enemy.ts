@@ -2,6 +2,9 @@ import { SoundCue, sound } from '@/audio/SoundBoard';
 import { combatFeel } from '@/effects/CombatFeel';
 import { executeDamage } from '@/systems/Relics';
 import Phaser from 'phaser';
+import { COOP_CONFIG } from '@/config/coopConfig';
+import { comboDamage } from '@/systems/CoopCombo';
+import { comboFlash } from '@/effects/ComboFx';
 import type {
   BroodAttackDefinition,
   DamageResult,
@@ -392,7 +395,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   tickBurn(now: number): number {
     const damage = this.status.takeBurnDamage(now);
     if (damage > 0 && !this.isDead) {
-      this.health.takeDamage(damage);
+      const { dealt, died } = this.health.takeDamage(damage);
+      this.status.burnAuthor?.record({ damage: dealt, killed: died, combo: false });
       this.hitFlash.start(now, HIT_FLASH_MS);
       this.lastHitBlocked = false;
     }
@@ -571,11 +575,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       !hit.unblockable &&
       !this.isShieldLowered(now) &&
       isShielded(this, this.shieldFacing, shield.arcDeg, source);
-    const dealt = blocked ? Math.max(1, Math.round(hit.damage * shield.frontMultiplier)) : hit.damage;
+    // Krok 248 (co-op): cel spowolniony albo podpalony przez partnera obrywa mocniej.
+    const combo = !blocked && hit.credit !== undefined && this.status.takeCombo(hit.credit.seat, now, COOP_CONFIG.combo.cooldownMs);
+    const raw = combo ? comboDamage(hit.damage, COOP_CONFIG.combo.multiplier) : hit.damage;
+    const dealt = blocked ? Math.max(1, Math.round(hit.damage * shield.frontMultiplier)) : raw;
     // Topór Kata (krok 170): trafienie, po którym zostałoby mniej niż próg HP, dobija.
     const execute = hit.status?.execute;
     const damage = execute ? executeDamage(this.health.value, this.health.max, dealt, execute.belowPct) : dealt;
     const result = this.health.takeDamage(damage);
+    hit.credit?.record({ damage: result.dealt, killed: result.died, combo });
+    if (combo) comboFlash(this.scene, this, this.radius);
     this.hitFlash.start(now, HIT_FLASH_MS);
     this.lastHitBlocked = blocked;
     if (!result.died) sound.play(blocked ? SoundCue.ShieldBlock : SoundCue.EnemyHit, this);
@@ -587,7 +596,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.setVelocity(hit.knockback.x * ENEMY_KNOCKBACK_TAKEN, hit.knockback.y * ENEMY_KNOCKBACK_TAKEN);
     }
     this.brain.alert(source);
-    if (!result.died) this.status.apply(hit.status, now);
+    if (!result.died) this.status.apply(hit.status, now, hit.credit);
     return result;
   }
 

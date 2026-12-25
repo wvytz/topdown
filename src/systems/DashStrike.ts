@@ -1,4 +1,4 @@
-import type { Hit } from '@/core/combatTypes';
+import type { Hit, HitCredit } from '@/core/combatTypes';
 import type { Vector2 } from '@/core/types';
 import { distance } from '@/systems/CombatMath';
 import type { MeleeTarget, SwingResult } from '@/systems/MeleeResolver';
@@ -11,6 +11,7 @@ export interface DashSweep {
   /** Krok U8c, Rozdeptanie: kierunek dasha (wektor jednostkowy) i siła odrzutu na boki; brak — bez odrzutu. */
   readonly heading?: Vector2;
   readonly sideKnockback?: number;
+  readonly credit?: HitCredit;
 }
 
 /**
@@ -43,7 +44,8 @@ export function resolveDashSweep<T extends MeleeTarget>(
     if (alreadyHit.has(target) || distance(sweep.center, target) > sweep.radius + target.radius) continue;
     alreadyHit.add(target);
     hit.push(target);
-    const blow: Hit = { damage: sweep.damage, knockback: push ? sideKnockback(sweep.center, push.heading, target, push.force) : { x: 0, y: 0 } };
+    const knockback = push ? sideKnockback(sweep.center, push.heading, target, push.force) : { x: 0, y: 0 };
+    const blow: Hit = { damage: sweep.damage, knockback, ...(sweep.credit && { credit: sweep.credit }) };
     if (target.takeHit(blow, sweep.now, sweep.center).died) killed.push(target);
   }
   return { hit, killed };

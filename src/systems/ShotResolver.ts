@@ -1,4 +1,4 @@
-import type { Hit, StatusApplication } from '@/core/combatTypes';
+import type { Hit, HitCredit, StatusApplication } from '@/core/combatTypes';
 import type { Vector2 } from '@/core/types';
 import { distance, knockbackFrom } from '@/systems/CombatMath';
 import type { MeleeTarget } from '@/systems/MeleeResolver';
@@ -23,6 +23,8 @@ export interface PlayerShot {
   readonly magic?: boolean;
   /** Krok U11a, Szala: numer ataku bohatera (0 albo brak — nie liczy się do Passy). */
   readonly attackId?: number;
+  /** Krok 248 (co-op): strzelec. */
+  readonly credit?: HitCredit;
 }
 
 export interface ShotResult<T> {
@@ -58,6 +60,7 @@ export function resolvePlayerShot<T extends MeleeTarget>(shot: PlayerShot, targe
     knockback: knockbackFrom(behind, best, shot.knockback),
     ...(shot.status && { status: shot.status }),
     ...(shot.magic && { magic: true }),
+    ...(shot.credit && { credit: shot.credit }),
   };
   return { target: best, died: best.takeHit(hit, shot.now, shot.origin).died };
 }

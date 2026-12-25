@@ -1,4 +1,4 @@
-import type { Hit, StatusApplication, WeaponEffects } from '@/core/combatTypes';
+import type { Hit, StatusApplication, WeaponEffects, HitCredit } from '@/core/combatTypes';
 import type { BeamConfig, SorceryConfig } from '@/core/heroTypes';
 import type { StatLimits, StatModifiers } from '@/core/lootTypes';
 import type { Vector2 } from '@/core/types';
@@ -290,6 +290,7 @@ export interface BeamStrike {
   /** Skąd trafiony wróg „słyszy” atak (pozycja Czarodziejki). */
   readonly source: Vector2;
   readonly status?: StatusApplication;
+  readonly credit?: HitCredit;
 }
 
 /** Rozprysk kuli (krok 50): wokół miejsca trafienia, bez głównego celu; też fala uderzeniowa (krok 97). */
@@ -304,6 +305,7 @@ export interface OrbSplash {
   readonly exclude: object | null;
   /** Odrzut od środka (fala uderzeniowa); brak = bez odrzutu. */
   readonly knockback?: number;
+  readonly credit?: HitCredit;
 }
 
 /** Obrażenia rozprysku: ułamek obrażeń kuli, co najmniej 1. */
@@ -320,7 +322,8 @@ export function resolveSplash<T extends MeleeTarget>(splash: OrbSplash, targets:
     if (Math.hypot(target.x - splash.center.x, target.y - splash.center.y) > splash.radius + target.radius) continue;
     hit.push(target);
     const knockback = splash.knockback ? knockbackFrom(splash.center, target, splash.knockback) : { x: 0, y: 0 };
-    if (target.takeHit({ damage: splash.damage, knockback, magic: true }, splash.now, splash.source).died) killed.push(target);
+    const blow: Hit = { damage: splash.damage, knockback, magic: true, ...(splash.credit && { credit: splash.credit }) };
+    if (target.takeHit(blow, splash.now, splash.source).died) killed.push(target);
   }
   return { hit, killed };
 }
@@ -340,6 +343,7 @@ export function resolveBeam<T extends MeleeTarget>(beam: BeamStrike, targets: re
       damage: beam.damage,
       knockback: knockbackFrom(beam.from, target, beam.knockback),
       ...(beam.status && { status: beam.status }),
+      ...(beam.credit && { credit: beam.credit }),
       // Promień to magia — rani też bezcielesnych (krok 49b).
       magic: true,
     };

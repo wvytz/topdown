@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { dynamicLights } from '@/effects/DynamicLights';
+import type { StatusApplication } from '@/core/combatTypes';
 import type { DungeonFloor } from '@/core/dungeonTypes';
 import type { HeroId } from '@/core/heroTypes';
 import type { ItemId } from '@/core/lootTypes';
@@ -30,6 +31,7 @@ import type { MeleeSwing } from '@/systems/MeleeResolver';
 import type { PlayerLoadout } from '@/systems/PlayerLoadout';
 import { computeHeroLoadout } from '@/systems/PlayerLoadout';
 import type { BeamStrike, OrbSplash } from '@/systems/Sorcery';
+import { withCoopMark } from '@/systems/CoopCombo';
 import { beamGrowth, beamPulseStatus, beamTickDamage, beamReach, crystalPoint, isBeamPulse, splashDamage } from '@/systems/Sorcery';
 import { Timer } from '@/systems/Timer';
 import type { AimTarget } from '@/systems/touchAim';
@@ -75,6 +77,8 @@ export interface HeroCombatDeps {
   readonly strikes: HeroStrikeTargets;
   /** Cele totemu: żywi, widoczni wrogowie i boss z pomocnikami. */
   readonly aimTargets: () => Iterable<AimTarget>;
+  /** Krok 248: spowolnienie drugiego ataku w co-opie (łączone ataki); solo brak. */
+  readonly coopMark?: StatusApplication;
 }
 
 /** Barwa liczb obrażeń od trucizny nad bohaterem — zieleń jadu (krok 27). */
@@ -168,7 +172,7 @@ export class HeroCombat {
       const ranged = { ...combatConfig.ranged, damage: this.boost(combatConfig.ranged.damage) };
       const tally = this.tally(angles.length);
       for (const angle of angles) {
-        playerShots.fire({ x, y }, { x: Math.cos(angle), y: Math.sin(angle) }, ranged, player.effects, undefined, player, { homing: BARBARIAN_SHOT_HOMING, ...tally });
+        playerShots.fire({ x, y }, { x: Math.cos(angle), y: Math.sin(angle) }, ranged, player.effects, undefined, player, { homing: BARBARIAN_SHOT_HOMING, ...tally, ...this.secondaryMark() });
       }
       sound.play(SoundCue.ArrowShot, player);
     }
@@ -199,6 +203,12 @@ export class HeroCombat {
     player.weights.update(time);
     this.weightFx?.update(time);
     this.drawArrowLock();
+  }
+
+  /** Krok 248: w co-opie drugi atak (rzut, salwa, promień) spowalnia — partner może odpalić combo. */
+  private secondaryMark(): Pick<ShotFlight, 'mark'> {
+    const { coopMark } = this.deps;
+    return coopMark ? { mark: coopMark } : {};
   }
 
   /** Krok U11a: obrażenia ataku bohatera po bonusie Passy. */
@@ -409,7 +419,7 @@ export class HeroCombat {
     const ranged = { ...player.combatConfig.ranged, damage: this.boost(player.combatConfig.ranged.damage) };
     const tally = this.tally(directions.length);
     for (const direction of directions) {
-      this.deps.playerShots.fire(origin, direction, ranged, player.effects, this.arrowLook(direction, false, 0), player, tally);
+      this.deps.playerShots.fire(origin, direction, ranged, player.effects, this.arrowLook(direction, false, 0), player, { ...tally, ...this.secondaryMark() });
     }
   }
 
@@ -493,7 +503,7 @@ export class HeroCombat {
         knockback: config.knockback,
         now,
         source: { x: player.x, y: player.y },
-        ...(pulse && { status: beamPulseStatus(player.effects) }),
+        ...(pulse && { status: withCoopMark(beamPulseStatus(player.effects), this.deps.coopMark) }),
       };
       const hits = this.deps.strikes.beam(beam, player);
       if (!pulse) continue;

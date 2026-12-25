@@ -35,6 +35,8 @@ export enum SceneKey {
   Game = 'GameScene',
   Hud = 'HudScene',
   Reward = 'RewardScene',
+  /** Co-op (krok 248): ekran „kto więcej” po bossie. */
+  CoopRace = 'CoopRaceScene',
   Pause = 'PauseScene',
   /** Ekran co-opu (etap C5): dołączanie i wybór bohaterów. */
   CoopSelect = 'CoopSelectScene',

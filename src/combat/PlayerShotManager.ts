@@ -3,6 +3,7 @@ import type { RangedConfig, StatusApplication, WeaponEffects } from '@/core/comb
 import type { Vector2 } from '@/core/types';
 import { Projectile } from '@/entities/Projectile';
 import { normalize } from '@/systems/CombatMath';
+import { withCoopMark } from '@/systems/CoopCombo';
 import { steerVelocity, type HomingConfig } from '@/systems/Homing';
 import type { AimTarget } from '@/systems/touchAim';
 import type { PlayerShot } from '@/systems/ShotResolver';
@@ -36,6 +37,8 @@ export interface ShotLook {
 /** Dodatkowe zachowanie lotu (krok 146). */
 export interface ShotFlight {
   readonly homing?: HomingConfig;
+  /** Krok 248 (co-op): spowolnienie, które dokłada drugi atak — znak dla partnera. */
+  readonly mark?: StatusApplication;
   /** Krok 150, fala ostrza: przebija tylu wrogów niezależnie od Szurikena. */
   readonly pierce?: number;
   /**
@@ -99,7 +102,7 @@ export class PlayerShotManager {
     shot.damage = config.damage;
     shot.knockback = config.knockback;
     shot.expiresAt = this.scene.time.now + config.projectileLifetimeMs;
-    shot.status = look?.status ?? effects.shotStatus;
+    shot.status = withCoopMark(look?.status ?? effects.shotStatus, flight?.mark);
     shot.pierceLeft = flight?.pierce ?? effects.shotPierce + (look?.extraPierce ?? 0);
     shot.bouncesLeft = effects.evolved.ricochet;
     shot.bounceLifetimeMs = effects.evolved.ricochetExtraLifetimeMs;

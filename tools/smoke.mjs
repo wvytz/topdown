@@ -231,6 +231,13 @@ async function climb(browser, hero, report) {
     await page.evaluate(`(() => { const g = ${G}; if (g && g.bossFight) g.bossFight.debugDefeat(); })()`).catch(() => {});
     for (let i = 0; i < 60; i++) {
       await sleep(500);
+      // Co-op (krok 248): przed kartami ekran „kto więcej” — zamyka go Enter po chwili.
+      const race = await page.evaluate(() => window.__game.scene.getScenes(true).some((s) => s.scene.key === 'CoopRaceScene'));
+      if (race) {
+        await sleep(1500);
+        await page.keyboard.press('Enter');
+        continue;
+      }
       const reward = await page.evaluate(() => window.__game.scene.getScenes(true).some((s) => s.scene.key === 'RewardScene'));
       if (reward) {
         // Co-op: dwie karty po kolei — wybieramy, dopóki nakładka wraca.

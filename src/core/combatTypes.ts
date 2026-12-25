@@ -221,7 +221,23 @@ export interface StatusResistance {
 }
 
 /** Pojedyncze trafienie: ile obrażeń i jaki odrzut (px/s) otrzymuje cel. */
+/** Co zrobiło jedno trafienie bohatera (co-op, krok 248: licznik „kto więcej”). */
+export interface HitReport {
+  readonly damage: number;
+  readonly killed: boolean;
+  /** Trafienie było combo: cel naznaczony przez partnera dostał pomnożone obrażenia. */
+  readonly combo: boolean;
+}
+
+/** Autor trafienia w co-opie: miejsce w drużynie (0 = P1) i zapis do licznika. W grze solo nie ma go wcale. */
+export interface HitCredit {
+  readonly seat: number;
+  record(report: HitReport): void;
+}
+
 export interface Hit {
+  /** Krok 248: kto trafił (tylko co-op) — do łączonych ataków i licznika. */
+  readonly credit?: HitCredit;
   readonly damage: number;
   readonly knockback: Vector2;
   readonly status?: StatusApplication;
