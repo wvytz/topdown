@@ -6,6 +6,7 @@ import type { SludgeCreepDefinition } from '@/core/bossTypes';
 import { TileType } from '@/core/dungeonTypes';
 import type { DungeonFloor, Room } from '@/core/dungeonTypes';
 import type { Vector2 } from '@/core/types';
+import { GrowingPixels } from '@/systems/growingPixels';
 import type { ArenaRect } from '@/systems/Sludge';
 import { creepReach, creepThreshold } from '@/systems/Sludge';
 
@@ -36,11 +37,15 @@ function valueNoise(x: number, y: number, scale: number, seed: number): number {
   return a * (1 - ty) + b * ty;
 }
 
-function rgba(color: number): [number, number, number] {
-  return [(color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff];
+/** Kryjący piksel `i` w kolorze `color` (bez pośrednich tablic — to pętla po tysiącach pikseli). */
+function setPixel(data: Uint8ClampedArray, i: number, color: number): void {
+  data[i * 4] = (color >> 16) & 0xff;
+  data[i * 4 + 1] = (color >> 8) & 0xff;
+  data[i * 4 + 2] = color & 0xff;
+  data[i * 4 + 3] = 255;
 }
 
-/** Warstwa na płótnie: piksele z progami, przerysowywane po zmianie postępu. */
+/** Warstwa na płótnie: piksele z progami, domalowywane po zmianie postępu. */
 interface CreepLayer {
   readonly texture: Phaser.Textures.CanvasTexture;
   readonly image: Phaser.GameObjects.Image;
@@ -51,7 +56,15 @@ interface CreepLayer {
   /** Grubość warstwy na jednostkę postępu (podłoga: f ściany; mur: 1). */
   readonly factors: Float32Array;
   readonly noise: Float32Array;
+  /** Próg, po którym piksel przestaje się zmieniać (krok 253). */
+  readonly finalAt: Float32Array;
+  /** Pokryte piksele obrazu (do obrysów). */
+  readonly covered: Uint8Array;
   readonly width: number;
+  /** Wiersz areny z murami, od którego zaczyna się płótno (przycięte do pikseli ze szlamem). */
+  readonly row: number;
+  /** Które piksele przemalować przy nowym poziomie; ustawiane po wypełnieniu progów. */
+  growth: GrowingPixels | null;
 }
 
 /**
@@ -66,6 +79,8 @@ export class SludgeCreepView {
   private readonly wallLayers: CreepLayer[] = [];
   private readonly tint: Phaser.GameObjects.Rectangle;
   private drawnDepth = -1;
+  /** Warstwy czekające na przemalowanie do `drawnDepth` — jedna na klatkę, żeby nie gubić klatek (krok 253). */
+  private queue: CreepLayer[] = [];
   private nextBubbleAt = 0;
 
   constructor(
@@ -99,12 +114,12 @@ export class SludgeCreepView {
   /** Przerysowanie po wzroście szlamu (`depth` px od ścian); `bubble` — bąbel w losowym miejscu pasa. */
   update(depth: number, now: number, bubble: (x: number, y: number) => void): void {
     const progress = Math.min(1, depth / Math.max(1, this.creep.maxDepthPx));
-    if (Math.abs(depth - this.drawnDepth) >= SLUDGE_FX.creep.redrawStepPx) {
+    if (this.queue.length === 0 && Math.abs(depth - this.drawnDepth) >= SLUDGE_FX.creep.redrawStepPx) {
       this.drawnDepth = depth;
-      this.paintFloor(this.floorLayer, depth);
-      for (const layer of this.wallLayers) this.paintWall(layer, progress * SLUDGE_FX.creep.wallCover);
+      this.queue = [this.floorLayer, ...this.wallLayers];
       this.tint.setFillStyle(SLUDGE_FX.creep.tint.color, SLUDGE_FX.creep.tint.maxAlpha * progress);
     }
+    this.paintNext();
     if (depth > 6 && now >= this.nextBubbleAt) {
       this.nextBubbleAt = now + SLUDGE_FX.bubbles.creepEveryMs / Math.max(0.25, progress);
       const at = this.randomPointInCreep(depth);
@@ -114,6 +129,7 @@ export class SludgeCreepView {
 
   /** Po walce: szlam zostaje na podłodze i murach (ślad walki), fiolet znad areny powoli schodzi. */
   settle(): void {
+    while (this.queue.length > 0) this.paintNext();
     this.scene.tweens.add({ targets: this.tint, fillAlpha: 0, duration: 2500 });
   }
 
@@ -140,7 +156,7 @@ export class SludgeCreepView {
     return { x: left + d, y: top + s };
   }
 
-  private makeLayer(x: number, y: number, width: number, height: number, depth: number, count: number): CreepLayer {
+  private makeLayer(x: number, y: number, width: number, height: number, depth: number, count: number, row = 0): CreepLayer {
     const key = `sludge-creep-${textureSerial++}`;
     const texture = this.scene.textures.createCanvas(key, width, height);
     if (!texture) throw new Error('SludgeCreepView: nie udało się utworzyć płótna.');
@@ -154,7 +170,11 @@ export class SludgeCreepView {
       thresholds: new Float32Array(count),
       factors: new Float32Array(count),
       noise: new Float32Array(count),
+      finalAt: new Float32Array(count),
+      covered: new Uint8Array(width * height),
       width,
+      row,
+      growth: null,
     };
   }
 
@@ -178,12 +198,16 @@ export class SludgeCreepView {
       }
     }
     const layer = this.makeLayer(left, top, width, height, RENDER_DEPTH.combatDecal + 0.05, picks.length);
+    // Po tej grubości szlam jest już „głęboki”: bez wału i przejścia w brąz, więc wygląd się nie zmienia.
+    const settled = 1 + SLUDGE_FX.creep.rimPx + SLUDGE_FX.creep.ditherPx;
     picks.forEach((p, k) => {
       layer.pixels[k] = p.i;
       layer.thresholds[k] = p.t;
       layer.factors[k] = p.f;
       layer.noise[k] = p.n;
+      layer.finalAt[k] = p.t + settled / p.f;
     });
+    layer.growth = new GrowingPixels(layer.thresholds, layer.finalAt);
     return layer;
   }
 
@@ -235,28 +259,66 @@ export class SludgeCreepView {
       [high, RENDER_DEPTH.overhead + 0.05],
     ] as const) {
       if (list.length === 0) continue;
-      const layer = this.makeLayer(x0 * TILE_SIZE, y0 * TILE_SIZE, width, height, depth, list.length);
+      // Płótno tylko na wiersze ze szlamem (z zapasem na sąsiadów): mniej pikseli do wysłania do karty graficznej.
+      let first = height;
+      let last = 0;
+      for (const p of list) {
+        const py = Math.floor(p.i / width);
+        first = Math.min(first, py);
+        last = Math.max(last, py);
+      }
+      const row = first - 1;
+      const rows = last - first + 4;
+      for (const p of list) p.i -= row * width;
+      const layer = this.makeLayer(x0 * TILE_SIZE, y0 * TILE_SIZE + row, width, rows, depth, list.length, row);
+      // Kolor muru zależy od pokrycia sąsiadów (obrys, kropla): ustala się, gdy pokryją się wszyscy, którzy w ogóle mogą.
+      const at = new Float32Array(width * rows).fill(-Infinity);
+      for (const p of list) at[p.i] = p.t;
       list.forEach((p, k) => {
         layer.pixels[k] = p.i;
         layer.thresholds[k] = p.t;
         layer.factors[k] = 1;
         layer.noise[k] = p.n;
+        let last = p.t;
+        for (const n of [p.i - 1, p.i + 1, p.i - width, p.i + width, p.i + width * 2]) last = Math.max(last, at[n] ?? -Infinity);
+        layer.finalAt[k] = last;
       });
+      layer.growth = new GrowingPixels(layer.thresholds, layer.finalAt);
       this.wallLayers.push(layer);
     }
+  }
+
+  private paintNext(): void {
+    const layer = this.queue.shift();
+    if (!layer) return;
+    if (layer === this.floorLayer) this.paintFloor(layer, this.drawnDepth);
+    else this.paintWall(layer, Math.min(1, this.drawnDepth / Math.max(1, this.creep.maxDepthPx)) * SLUDGE_FX.creep.wallCover);
+  }
+
+  /** Przemalowanie tylko czoła szlamu; głębsze piksele zostają z poprzednich przejść. */
+  private grow(layer: CreepLayer, level: number, paint: (k: number) => void): void {
+    const { covered, pixels } = layer;
+    const data = layer.data.data;
+    layer.growth!.advance(
+      level,
+      () => {
+        data.fill(0);
+        covered.fill(0);
+      },
+      (k) => (covered[pixels[k]!] = 1),
+      paint,
+    );
+    this.flush(layer);
   }
 
   /** Podłoga: grubość = f·(głębokość − próg) px; wał, brąz Bayerem na czole, żyłki i połysk. */
   private paintFloor(layer: CreepLayer, depth: number): void {
     const { purple, brown, glint, creep } = SLUDGE_FX;
     const data = layer.data.data;
-    data.fill(0);
-    const covered = new Uint8Array(layer.data.width * layer.data.height);
-    for (let k = 0; k < layer.pixels.length; k++) if (layer.thresholds[k]! < depth) covered[layer.pixels[k]!] = 1;
+    const covered = layer.covered;
     const w = layer.width;
-    for (let k = 0; k < layer.pixels.length; k++) {
+    this.grow(layer, depth, (k) => {
       const t = layer.thresholds[k]!;
-      if (t >= depth) continue;
       const i = layer.pixels[k]!;
       const x = i % w;
       const y = (i - x) / w;
@@ -275,25 +337,17 @@ export class SludgeCreepView {
         color = (useBrown ? brown : purple)[shade]!;
         if (!useBrown && hash01(x, y, 7) < 0.004) color = glint;
       }
-      const [r, g, b] = rgba(color);
-      data[i * 4] = r;
-      data[i * 4 + 1] = g;
-      data[i * 4 + 2] = b;
-      data[i * 4 + 3] = 255;
-    }
-    this.flush(layer);
+      setPixel(data, i, color);
+    });
   }
 
   /** Mur: piksel w zacieku, gdy próg < postęp; obrys strugi najciemniejszym fioletem, połysk na licu. */
   private paintWall(layer: CreepLayer, level: number): void {
     const { purple, glint } = SLUDGE_FX;
     const data = layer.data.data;
-    data.fill(0);
-    const covered = new Uint8Array(layer.data.width * layer.data.height);
-    for (let k = 0; k < layer.pixels.length; k++) if (layer.thresholds[k]! < level) covered[layer.pixels[k]!] = 1;
+    const covered = layer.covered;
     const w = layer.width;
-    for (let k = 0; k < layer.pixels.length; k++) {
-      if (layer.thresholds[k]! >= level) continue;
+    this.grow(layer, level, (k) => {
       const i = layer.pixels[k]!;
       const x = i % w;
       const y = (i - x) / w;
@@ -302,14 +356,9 @@ export class SludgeCreepView {
       let color: number = edge ? purple[0] : n > 0.62 ? purple[3] : n < 0.3 ? purple[1] : purple[2];
       // Kropla na końcu strugi: jaśniejszy piksel tuż nad obrysem od dołu.
       if (!edge && !covered[i + w * 2] && covered[i + w]) color = purple[3];
-      if (!edge && hash01(x, y, 11) < 0.006) color = glint;
-      const [r, g, b] = rgba(color);
-      data[i * 4] = r;
-      data[i * 4 + 1] = g;
-      data[i * 4 + 2] = b;
-      data[i * 4 + 3] = 255;
-    }
-    this.flush(layer);
+      if (!edge && hash01(x, y + layer.row, 11) < 0.006) color = glint;
+      setPixel(data, i, color);
+    });
   }
 
   private flush(layer: CreepLayer): void {

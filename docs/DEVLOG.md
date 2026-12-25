@@ -8014,3 +8014,14 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Weryfikacja:** `npm run build`, `npm run smoke`; emulacja ekranu 2423×1079 (płótno ×2, zrzut bez przeskalowania). Poprzedni obrazek porównawczy był pomniejszony i przez to nieostry.
 
+## Krok 253 (laboratorium, gałąź `lab`): telefon — mniej gubionych klatek w walkach z bossami `#wydajnosc` `#sterowanie` `#krol-szlamu` `#ocena`
+
+**Skąd (25.12.2026):** właściciel z Pixela 9a (nagranie ekranu, klatki z niego): w walkach z bossami 52–54 FPS, p95 31–33 ms, 2–3% klatek poniżej 30. Sama praca gry mieściła się w 6–14 ms, więc klatki gubiło to, co dzieje się poza nią.
+
+**Sterowanie dotykowe** (`mobile/TouchOverlay.ts`, `systems/layerPlacement.ts`): jedno płótno na cały ekran (ok. 2,6 mln pikseli) telefon wysyłał do karty graficznej od nowa przy każdym ruchu kciuka. Teraz każdy guzik, klawisz, gniazdo gałki i kulka ma własne małe płótno; ruch gałki tylko je przesuwa (CSS), rysujemy wyłącznie to, co się zmieniło. Warstwy liczone w pikselach urządzenia (kontener zmniejszony o `devicePixelRatio`) — wygląd co do piksela taki jak wcześniej.
+
+**Szlam Slimera** (`effects/SludgeCreepView.ts`, `systems/growingPixels.ts`): przy każdym pikselu wzrostu gra przemalowywała całą arenę i mury w trzech dużych płótnach, wszystko w jednej klatce. Teraz domalowuje tylko czoło szlamu, jedną warstwę na klatkę, a płótno górnej krawędzi murów jest przycięte (480×544 → 480×35). Obraz identyczny (porównanie co do piksela).
+
+**Pomiar** (emulacja Pixel 9a, procesor spowolniony 4×, ruch gałką przez 12 s): płótna sterowania ok. 1000 → 8 tys. pikseli na klatkę; wysyłane piksele szlamu ok. 110 → 59 tys. na klatkę; praca gry p95 41 → ok. 30–33 ms (Slimer) i 27–34 → 24 ms (pająki).
+
+**Weryfikacja:** `npm run build`, `npm run smoke`; porównanie zrzutów sterowania i szlamu przed i po. Na prawdziwym telefonie nie sprawdzone — nagrywanie ekranu samo zabiera klatki, więc lepszy pomiar to zwykły zrzut z `?perf=1` po walce.
