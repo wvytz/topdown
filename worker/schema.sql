@@ -9,9 +9,7 @@ CREATE TABLE IF NOT EXISTS scores (
   -- Bohater runu (krok 89, `HeroId` z gry); NULL = wpis sprzed oznaczeń. Starą bazę uzupełnia migrations/0002_scores_hero.sql.
   hero       TEXT,
   ip_hash    TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  -- Czas runu w ms (krok 247); NULL = wpis sprzed pomiaru.
-  time_ms    INTEGER
+  created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS scores_rank ON scores (score DESC, floor DESC, id ASC);
 CREATE INDEX IF NOT EXISTS scores_ip ON scores (ip_hash, created_at);
@@ -26,9 +24,7 @@ CREATE TABLE IF NOT EXISTS arena_scores (
   name       TEXT,
   hero       TEXT,
   ip_hash    TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  -- Czas runu w ms (krok 247); NULL = wpis sprzed pomiaru.
-  time_ms    INTEGER
+  created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS arena_scores_rank ON arena_scores (floor DESC, score DESC, id ASC);
 CREATE INDEX IF NOT EXISTS arena_scores_ip ON arena_scores (ip_hash, created_at);
@@ -43,27 +39,10 @@ CREATE TABLE IF NOT EXISTS coop_scores (
   hero       TEXT,
   partner    TEXT,
   ip_hash    TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  -- Czas runu w ms (krok 247); NULL = wpis sprzed pomiaru.
-  time_ms    INTEGER
+  created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS coop_scores_rank ON coop_scores (score DESC, floor DESC, id ASC);
 CREATE INDEX IF NOT EXISTS coop_scores_ip ON coop_scores (ip_hash, created_at);
-
--- Rekordy czasów walk z bossami (krok 247): tylko kolejne rekordy, `coop` 0/1. Starą bazę uzupełnia migrations/0006_times.sql.
-CREATE TABLE IF NOT EXISTS boss_times (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  boss       TEXT NOT NULL,
-  coop       INTEGER NOT NULL,
-  time_ms    INTEGER NOT NULL,
-  name       TEXT,
-  hero       TEXT,
-  partner    TEXT,
-  ip_hash    TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS boss_times_best ON boss_times (boss, coop, time_ms);
-CREATE INDEX IF NOT EXISTS boss_times_ip ON boss_times (ip_hash, created_at);
 
 -- Zgłoszenia diagnostyczne z gry (krok 57). Koperta: patrz worker/src/reports.js.
 CREATE TABLE IF NOT EXISTS reports (

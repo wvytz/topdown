@@ -150,8 +150,6 @@ export interface HudData {
   readonly minimap: MinimapHudData | null;
   /** null, gdy walka z bossem nie trwa. */
   readonly boss: BossHudData | null;
-  /** Krok 247: stoper walki z bossem i (chwilę po niej) wynik; `highlight` — nowy rekord. */
-  readonly bossTimer?: { readonly text: string; readonly highlight: boolean } | null;
   /** Bossowie poza kadrem (krok 136): strzałki przy krawędzi ekranu. */
   readonly bossPointers: readonly BossPointerData[];
   readonly gold: number;
@@ -226,8 +224,6 @@ export interface DeathSummary {
   readonly nameEntry: string | null;
   /** Krok 169: run skończony zwycięstwem (po bossie ostatniego piętra kręgu), nie śmiercią. */
   readonly victory?: boolean;
-  /** Krok 247: czas runu w ms; brak, gdy run zaczął się przed pomiarem. */
-  readonly time?: number;
   /** Krok U7: podpis runu (bohater, tryb, ziarno) i zebrane przedmioty na ekranie końca. */
   readonly signature?: string;
   readonly items?: readonly HudItem[];

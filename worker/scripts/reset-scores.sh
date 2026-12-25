@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reset wspólnych tablic wyników (D1 `tower-crawler-scores`): scores, arena_scores, coop_scores i rekordów bossów (boss_times).
+# Reset wspólnych tablic wyników (D1 `tower-crawler-scores`): scores, arena_scores, coop_scores.
 # NIE rusza tabel reports (skrzynka testerów) ani contributors.
 #
 # Użycie:
@@ -13,7 +13,7 @@ set -euo pipefail
 : "${CF_ACCOUNT_ID:?ustaw CF_ACCOUNT_ID}"
 DB_ID="${CF_D1_DATABASE_ID:-98c0f8f3-a6e3-4fa6-b67f-5a2981ecfed2}"
 TOKEN="${CF_API_TOKEN:-dummy}"
-TABLES=(scores arena_scores coop_scores boss_times)
+TABLES=(scores arena_scores coop_scores)
 APPLY=0
 BACKUP_DIR="backup-wynikow"
 STAMP="$(date -u +%Y-%m-%d)"

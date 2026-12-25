@@ -170,8 +170,6 @@ export interface RunSnapshot {
   readonly fromSave?: boolean;
   /** Wybór piętra (krok 91): piętro startowe — R po śmierci zaczyna od niego. */
   readonly startFloor?: number;
-  /** Czas gry od początku runu w ms (krok 247); brak = run sprzed pomiaru, czasu nie pokazujemy. */
-  readonly timeMs?: number;
 }
 
 /** Krok 150: opis przemiany przedmiotu na kartach i w HUD. */

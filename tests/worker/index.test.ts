@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import worker, { validate, validateBossTime } from '../../worker/src/index.js';
+import worker, { validate } from '../../worker/src/index.js';
 import { REPORT_LIMITS } from '../../worker/src/reports.js';
 
 /** Minimalna atrapa D1 dla zapytań workera (rozpoznaje je po treści SQL) — sprawdza routing, nagłówki i limity bez Cloudflare. */
@@ -307,7 +307,7 @@ describe('worker: bohater przy wpisie (krok 89)', () => {
   const entry = (over: Record<string, unknown> = {}) => ({ score: 10, floor: 2, timestamp: now, ...over });
 
   it('przyjmuje znanego bohatera i wpis bez bohatera (zgodność ze starą grą)', () => {
-    expect(validate(entry({ hero: 'archer' }), now)).toEqual({ score: 10, floor: 2, timestamp: now, name: null, hero: 'archer', partner: null, time: null });
+    expect(validate(entry({ hero: 'archer' }), now)).toEqual({ score: 10, floor: 2, timestamp: now, name: null, hero: 'archer', partner: null });
     // Co-op (krok 108): bohater P2 w polu `partner`, ten sam wzorzec co bohater.
     expect(validate(entry({ hero: 'barbarian', partner: 'archer' }), now)?.partner).toBe('archer');
     expect(validate(entry({ partner: 'DROP TABLE' }), now)).toBeNull();
@@ -406,26 +406,5 @@ describe('worker: tablica aren bossów (krok 91a)', () => {
     expect((await send('/scores')).status).toBe(201);
     expect(db.inserted.map((i) => i.sql.split(' ')[2])).toEqual(['arena_scores', 'scores']);
     expect(db.queries.filter((q) => q.includes('COUNT(*)') && q.includes('arena_scores'))).toHaveLength(2);
-  });
-});
-
-describe('worker: czasy (krok 247)', () => {
-  const now = Date.now();
-  const entry = { score: 10, floor: 2, timestamp: now };
-
-  it('wpis tablicy przyjmuje opcjonalny czas runu', () => {
-    expect(validate(entry, now)?.time).toBeNull();
-    expect(validate({ ...entry, time: 65_000 }, now)?.time).toBe(65_000);
-    expect(validate({ ...entry, time: -1 }, now)).toBeNull();
-    expect(validate({ ...entry, time: 1.5 }, now)).toBeNull();
-  });
-
-  it('czas walki z bossem: poprawny wpis i odrzucane bzdury', () => {
-    const boss = { boss: 'spider-king', coop: false, time: 42_000, name: 'Leon', hero: 'archer' };
-    expect(validateBossTime(boss)).toEqual({ ...boss, coop: 0, partner: null });
-    expect(validateBossTime({ ...boss, time: 10 })).toBeNull();
-    expect(validateBossTime({ ...boss, boss: 'DROP TABLE' })).toBeNull();
-    expect(validateBossTime({ ...boss, name: '<b>' })).toBeNull();
-    expect(validateBossTime({ ...boss, coop: 'nie' })).toBeNull();
   });
 });
