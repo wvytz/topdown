@@ -7973,3 +7973,22 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Testy i weryfikacja:** `tests/systems/twinShield.test.ts`, `bossMarks.test.ts`, `tests/ai/PartnerBotBrain.test.ts`; `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; Chromium: tarcze (krążą, trzymane, pękają), znaki (cudzy cios nic nie robi, rozbite oba zdejmują osłonę), bot bije swój znak.
 
 **Czeka na ocenę** `#ocena`: czytelność tarcz i znaków, czy 3 s na drugi znak wystarcza, czy jedna taka elita na piętro to nie za mało.
+
+## Krok 250 (laboratorium, gałąź `lab`): telefon — linie na szwach kafli, równe 60 klatek i przyciski po śmierci `#sterowanie` `#wydajnosc` `#ocena`
+
+**Skąd (25.12.2026):** właściciel, Pixel 9a: „widać lekkie rozmazanie pikseli i widać i czuć spadek klatek. Czy to jest za słaby telefon?”. Na drugim zrzucie przyciski ekranu śmierci zachodzą na siebie i na tabelę.
+
+**Co było na zrzutach:** same piksele są ostre (płótno 960×540 powiększone równo ×2). Rozmazanie to cienkie linie (1 piksel płótna) w rzędach na szwach kafli: jasna w ciemnym murze, ciemna na jasnej posadzce. Przy zoomie 1,6 GPU telefonu (Mali) na szwie sięga o teksel poza klatkę arkusza. W emulacji bez GPU tego nie widać.
+
+**Kafle** (`systems/tileExtrude.ts`, `effects/ExtrudedTileset.ts`): po załadowaniu każdy arkusz kafli dostaje 1 px obwódki z powtórzonych skrajnych pikseli (mapa i klatki pochodni czytają już ten arkusz). Generatory i pliki PNG bez zmian. Działa też na PC.
+
+**Klatki** (`systems/FramePacer.ts`, tylko telefon): przy odświeżaniu ≥105 Hz gra rysuje co drugie (120 → 60, 144 → 72), czas pomijanej klatki przechodzi na następną. `?fps=max` wyłącza do porównania. PC bez zmian.
+
+**Licznik `?perf=1`:** u góry pośrodku (w rogu zasłaniał sterowanie), pokazuje też odświeżanie ekranu, układ graficzny, rozmiar obrazu i jakość.
+
+**Ekran śmierci:** przyciski niżej i szersze (`TOUCH_DEATH_BUTTONS`), test pilnuje, że stoją pod tablicą.
+
+**Weryfikacja:** `npm run build`, `npm run smoke`; emulacja ekranu Pixel 9a (2424×1080): piętra 1, 3, 6 rysują się bez zmian w kaflach, ekran śmierci z pełną tablicą bez nakładania, praca gry 2–4 ms w klatce, 9–11 przełączeń bufora. Na prawdziwym telefonie nie sprawdzone: to, czy linie znikły i czy klatki są równe, rozstrzygnie zrzut właściciela z `?perf=1`.
+
+**Zostaje:** przy zoomie 1,6 piksele świata mają na ekranie nierówną szerokość (3 albo 4 piksele telefonu) i przy ruchu lekko „pływają”. Równe byłyby przy zoomie całkowitym (za blisko) albo rysowaniu w pełnej rozdzielczości telefonu (duża przeróbka).
+

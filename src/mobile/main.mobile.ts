@@ -27,6 +27,7 @@ const blocked = showSafariGateIfNeeded();
 if (!blocked) {
   startGame({
     platform: 'mobile',
+    paceFrames: true,
     extraScenes: [TouchScene],
     scaleFor: (viewport) => canvasScale(viewport, true),
     viewport: visibleViewport,

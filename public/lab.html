@@ -52,6 +52,11 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Telefon: czyste kafle i równe klatki (krok 250)', 'Znikają cienkie linie przecinające podłogę i ściany przy ruchu. Na ekranie 120 Hz gra rysuje równe 60 klatek zamiast skakać. Przyciski na ekranie śmierci nie zachodzą już na tabelę. Link z licznikiem pokazuje u góry klatki i ekran telefonu (zrzut ekranu wystarczy, żeby sprawdzić przycinanie).', [
+      ['telefon z licznikiem', './mobile.html?perf=1'],
+      ['telefon z licznikiem, bez limitu klatek', './mobile.html?perf=1&fps=max'],
+      ['piętro luster (test linii)', './mobile.html?hero=archer&floor=6&seed=7&items=auto&perf=1'],
+    ], '2026-12-25'],
     ['Co-op: para tarcz i znaki bossa (krok 249)', 'Na każdym piętrze jedna elita „Para tarcz”: sama trzyma tarcze, a kto ją uderzy, temu jedna świeci jego barwą — partner musi uderzyć z drugiej strony (tam mruga strzałka), wtedy obie pękają na 4 s. Bossowie przy 2/3 i 1/3 życia osłaniają się i stawiają dwa znaki w barwach graczy: każdy bije swój, a drugi trzeba rozbić w 3 s, bo pierwszy odrasta. Gdy partner leży, jeden gracz daje radę sam.', [
       ['co-op na dwa urządzenia', './?hero=barbarian&coop=archer&floor=1&seed=7'],
       ['od razu do bossa (znaki)', './?hero=barbarian&coop=archer&floor=1&seed=7&boss=1&items=auto'],

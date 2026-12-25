@@ -12,6 +12,9 @@ export interface TilesetAsset {
   readonly version: 2;
 }
 
+/** Obwódka każdego kafla dorabiana po załadowaniu (krok 250): bez niej na telefonie widać linie na szwach. */
+export const TILESET_EXTRUDE_PX = 1;
+
 /** Ruiny wieży (krok 16): domyślny biom. */
 export const TILESET_ASSET: TilesetAsset = {
   imageKey: 'tex-tileset',
