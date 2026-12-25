@@ -52,6 +52,12 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Co-op: para tarcz i znaki bossa (krok 249)', 'Na każdym piętrze jedna elita „Para tarcz”: sama trzyma tarcze, a kto ją uderzy, temu jedna świeci jego barwą — partner musi uderzyć z drugiej strony (tam mruga strzałka), wtedy obie pękają na 4 s. Bossowie przy 2/3 i 1/3 życia osłaniają się i stawiają dwa znaki w barwach graczy: każdy bije swój, a drugi trzeba rozbić w 3 s, bo pierwszy odrasta. Gdy partner leży, jeden gracz daje radę sam.', [
+      ['co-op na dwa urządzenia', './?hero=barbarian&coop=archer&floor=1&seed=7'],
+      ['od razu do bossa (znaki)', './?hero=barbarian&coop=archer&floor=1&seed=7&boss=1&items=auto'],
+      ['wszystkie elity z tarczami', './?hero=barbarian&coop=archer&floor=2&seed=7&items=auto&tarcze=1'],
+      ['z botem', './?hero={hero}&bot=1&floor=1&seed=7&tarcze=1'],
+    ], '2026-12-25'],
     ['Co-op: combo, ratunek pod presją i „kto więcej” (krok 248)', 'Gdy jeden bohater spowolni albo podpali wroga, drugi zadaje mu dwa razy więcej (boss: 1,6×) — błyska „COMBO!”. W co-opie drugi atak (rzut, salwa, promień) sam spowalnia, więc działa od 1. piętra. Każde kolejne powalenie tego samego bohatera na piętrze to dłuższe podnoszenie i mniej HP. Po bossie ekran pokazuje, kto zadał więcej, kto kogo podniósł i kto częściej padał.', [
       ['co-op na dwa urządzenia', './?hero=barbarian&coop=archer&floor=1&seed=7'],
       ['od razu do bossa (ekran po walce)', './?hero=barbarian&coop=archer&floor=1&seed=7&boss=1&items=auto'],

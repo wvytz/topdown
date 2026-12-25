@@ -1,6 +1,7 @@
-import type { EnemyAttackDefinition, EnemyDefinition, EnemyType, FirePatchDefinition } from '@/core/combatTypes';
-import { EliteAffix, EnemyAttackKind } from '@/core/combatTypes';
+import type { EnemyAttackDefinition, EnemyDefinition, FirePatchDefinition } from '@/core/combatTypes';
+import { EliteAffix, EnemyAttackKind, EnemyType } from '@/core/combatTypes';
 import type { ShieldChargeConfig } from '@/systems/ShieldCharge';
+import type { TwinShieldConfig } from '@/systems/TwinShield';
 import type { LootTable } from '@/core/lootTypes';
 import type { Rng } from '@/core/random';
 
@@ -21,6 +22,8 @@ export interface EliteAffixDefinition {
   readonly hint: string;
   /** Archetypy, które mogą ją dostać; brak = każdy. */
   readonly types?: readonly EnemyType[];
+  /** Tylko co-op (krok 249): nie losuje się jak inne — dostaje ją jedna elita na piętro (`assignTwinShields`). */
+  readonly coopOnly?: boolean;
 }
 
 export interface EliteConfig {
@@ -49,6 +52,8 @@ export interface EliteConfig {
     /** Mnożnik obrażeń od bomb wrogów (kultysta, wybuch elity) — tarcza nie chroni przed wybuchem z góry. */
     readonly bombDamageMultiplier: number;
   };
+  /** Para tarcz (krok 249, co-op). */
+  readonly twin: TwinShieldConfig;
   readonly fiery: {
     readonly trail: FirePatchDefinition & { readonly spacing: number };
     readonly deathPatch: FirePatchDefinition;
@@ -79,7 +84,7 @@ export function eliteMinPerFloor(config: EliteConfig, floor: number): number {
 export function availableAffixes(config: EliteConfig, type: EnemyType, floor: number): EliteAffix[] {
   return (Object.keys(config.affixes) as EliteAffix[]).filter((affix) => {
     const def = config.affixes[affix];
-    return floor >= def.minFloor && (!def.types || def.types.includes(type));
+    return !def.coopOnly && floor >= def.minFloor && (!def.types || def.types.includes(type));
   });
 }
 
@@ -121,6 +126,30 @@ export function rollElites(
   return result;
 }
 
+/**
+ * Co-op (krok 249): w każdym piętrze `count` elit dostaje parę tarcz — zamiast tarczy Tarczownika albo pierwszej
+ * cechy (liczba cech bez zmian). Czyhacz w kryjówce nie bywa elitą, więc go pomijamy. Własny strumień RNG: reszta
+ * piętra bez zmian. `all` (`?tarcze=1`) — wszystkie elity.
+ */
+export function assignTwinShields(
+  spawns: readonly RoomSpawn[],
+  elites: readonly (readonly EliteAffix[])[],
+  rng: Rng,
+  count: number,
+  all = false,
+): EliteAffix[][] {
+  const result = elites.map((affixes) => [...affixes]);
+  const candidates = result.flatMap((affixes, i) => (affixes.length > 0 && spawns[i]?.type !== EnemyType.Lurker ? [i] : []));
+  const wanted = all ? candidates.length : Math.min(count, candidates.length);
+  for (let n = 0; n < wanted; n++) {
+    const index = candidates.splice(Math.floor(rng.next() * candidates.length), 1)[0]!;
+    const affixes = result[index]!;
+    const kept = affixes.includes(EliteAffix.Shielded) ? affixes.filter((a) => a !== EliteAffix.Shielded) : affixes.slice(1);
+    result[index] = [EliteAffix.TwinShield, ...kept];
+  }
+  return result;
+}
+
 /** Definicja elity: więcej HP i obrażeń, cechy zapisane w definicji; Szybki skraca też rytm ataku. */
 export function applyElite(definition: EnemyDefinition, affixes: readonly EliteAffix[], config: EliteConfig): EnemyDefinition {
   if (affixes.length === 0) return definition;
@@ -130,7 +159,10 @@ export function applyElite(definition: EnemyDefinition, affixes: readonly EliteA
   return {
     ...definition,
     affixes: [...affixes],
-    maxHp: Math.round(definition.maxHp * (shielded ? config.shield.hpMultiplier : config.hpMultiplier)),
+    maxHp: Math.round(
+      definition.maxHp *
+        (affixes.includes(EliteAffix.TwinShield) ? config.twin.hpMultiplier : shielded ? config.shield.hpMultiplier : config.hpMultiplier),
+    ),
     moveSpeed: Math.round(definition.moveSpeed * (swift ? config.swift.moveSpeed : 1)),
     attack: {
       ...attack,

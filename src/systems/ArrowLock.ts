@@ -10,6 +10,8 @@ import type { AimTarget } from '@/systems/touchAim';
 export interface LockCandidate extends AimTarget {
   readonly isDead: boolean;
   readonly active: boolean;
+  /** Chwilowo nie do trafienia (boss za osłoną znaków, krok 249) — blokada puszcza. */
+  readonly untargetable?: boolean;
 }
 
 export interface ArrowLockSettings {
@@ -67,6 +69,6 @@ export class ArrowLock<T extends LockCandidate> {
   }
 
   private dropIfGone(): void {
-    if (this.current && (this.current.isDead || !this.current.active)) this.clear();
+    if (this.current && (this.current.isDead || !this.current.active || this.current.untargetable)) this.clear();
   }
 }

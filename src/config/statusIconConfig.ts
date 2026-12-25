@@ -190,6 +190,7 @@ export const AFFIX_STATUS: Readonly<Record<EliteAffix, StatusId>> = {
   [EliteAffix.Vampiric]: StatusId.Drain,
   [EliteAffix.Volatile]: StatusId.Explosion,
   [EliteAffix.Fiery]: StatusId.Fire,
+  [EliteAffix.TwinShield]: StatusId.Shield,
 };
 
 /** Kategoria potwora (archetyp) → status: jak walczy. */

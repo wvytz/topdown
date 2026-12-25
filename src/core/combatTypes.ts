@@ -30,6 +30,8 @@ export enum EliteAffix {
   Vampiric = 'vampiric',
   /** Po śmierci wybucha (zapowiedziana strefa). */
   Volatile = 'volatile',
+  /** Krok 249 (co-op): dwie tarcze — zdejmuje je dopiero cios drugiego bohatera z przeciwnej strony. */
+  TwinShield = 'twin-shield',
 }
 
 /**

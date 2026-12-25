@@ -28,6 +28,8 @@ export interface StartOverrides {
   readonly flooded?: boolean;
   /** `?trapvault=1` (krok 226): po chwili na piętrze otwiera się klapa i ekipa spada od razu do Komnat Pułapek (test bez próby zgniatacza). */
   readonly trapvault?: boolean;
+  /** `?tarcze=1` (krok 249, co-op): wszystkie elity mają parę tarcz. */
+  readonly twinShields?: boolean;
   /** true, gdy adres zmienił piętro, seed albo zasady (np. `?wagi=`) — wynik runu nie jest zapisywany. */
   readonly practice: boolean;
 }
@@ -58,6 +60,7 @@ export function parseStartOverrides(search: string): StartOverrides {
   const cursedChest = params.get('chest') === '1';
   const trial = parseTrial(params);
   const flooded = params.get('flooded') === '1';
+  const twinShields = params.get('tarcze') === '1';
   const trapvault = params.get('trapvault') === '1';
   // Krok 188: `?wagi=0|1` przełącza system wag (krok U11a) — taki run zmienia zasady walki, więc jest testowy.
   const weightsOverride = params.has('wagi');
@@ -73,7 +76,8 @@ export function parseStartOverrides(search: string): StartOverrides {
     ...(cursedChest ? { cursedChest } : {}),
     ...(trial ? { trial } : {}),
     ...(flooded ? { flooded } : {}),
+    ...(twinShields ? { twinShields } : {}),
     ...(trapvault ? { trapvault } : {}),
-    practice: flooded || trapvault || atBoss || atVault || weightsOverride || spinOff || ambush !== undefined || roomEvent !== undefined || cursedChest || trial !== undefined || runSeed !== undefined || (startFloor !== undefined && startFloor > 1),
+    practice: twinShields || flooded || trapvault || atBoss || atVault || weightsOverride || spinOff || ambush !== undefined || roomEvent !== undefined || cursedChest || trial !== undefined || runSeed !== undefined || (startFloor !== undefined && startFloor > 1),
   };
 }

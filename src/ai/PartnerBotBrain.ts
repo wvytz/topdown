@@ -19,6 +19,8 @@ export interface BotTarget {
   readonly radius: number;
   /** Boss (krok U9a): bot goni go po całej arenie, a nie tylko przy graczu. */
   readonly boss?: boolean;
+  /** Kierunek od celu, z którego trzeba go bić (para tarcz, krok 249). */
+  readonly flankDir?: Vector2;
 }
 
 /**
@@ -177,7 +179,13 @@ export class PartnerBotBrain {
     } else if (target) {
       mode = 'fight';
       const gap = dist(here, target) - target.radius;
-      if (gap > tactics.preferredRangePx) move = this.walk(world, here, target);
+      const stand = target.flankDir && {
+        x: target.x + target.flankDir.x * (target.radius + tactics.preferredRangePx),
+        y: target.y + target.flankDir.y * (target.radius + tactics.preferredRangePx),
+      };
+      if (stand) {
+        if (dist(here, stand) > this.config.flankSlackPx) move = this.walk(world, here, stand);
+      } else if (gap > tactics.preferredRangePx) move = this.walk(world, here, target);
       else if (gap < tactics.retreatBelowPx) move = towards(target, here);
       dash = tactics.panicDashPx > 0 && gap < tactics.panicDashPx && this.dashReady(now);
     } else {

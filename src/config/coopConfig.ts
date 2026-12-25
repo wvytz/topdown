@@ -2,6 +2,7 @@ import { PAD_BUTTON } from '@/config/gamepadConfig';
 import type { ReviveConfig, RevivePenalty } from '@/systems/Revive';
 import type { CoopBalanceConfig } from '@/systems/CoopBalance';
 import type { HeroBubbleConfig } from '@/systems/HeroBubble';
+import type { BossMarksConfig } from '@/systems/BossMarks';
 
 /**
  * Lokalny co-op (krok 101, decyzja właściciela): dwóch graczy na jednym ekranie. Liczby balansu co-opu
@@ -55,6 +56,13 @@ export const COOP_CONFIG = {
    * o `extraMs` (najwyżej do `maxDurationMs`) i zabiera `hpLoss` z HP po wstaniu (nie mniej niż `minHpFraction`).
    */
   revivePenalty: { extraMs: 1500, maxDurationMs: 7500, hpLoss: 0.1, minHpFraction: 0.15 } satisfies RevivePenalty,
+  /**
+   * Bossowie na dwoje (krok 249, `#coop`): przy 2/3 i 1/3 HP boss się osłania, a na arenie stają dwa znaki w barwach
+   * graczy (`hp` na znak to ok. 3 ciosy barbarzyńcy). Drugi trzeba rozbić w `windowMs`, potem boss stoi `staggerMs`.
+   */
+  bossMarks: { thresholds: [0.66, 0.33], hp: 60, windowMs: 3000, staggerMs: 2500, spreadPx: { x: 130, y: 80 } } satisfies BossMarksConfig,
+  /** Ile elit na piętrze dostaje parę tarcz (krok 249, `#coop`). */
+  twinShieldsPerFloor: 1,
   /** Nietykalność po wstaniu (ms). */
   reviveInvulnerabilityMs: 1500,
   /**
@@ -68,6 +76,35 @@ export const COOP_CONFIG = {
 
 /** Błysk łączonego ataku (krok 248): tylko obraz. */
 export const COMBO_VISUAL = { color: 0xffd23a, core: 0xffffff, textColor: '#ffe066', ringPaddingPx: 6, rays: 6, flashMs: 240 } as const;
+
+/**
+ * Para tarcz (krok 249): tylko obraz. Dwie połówki tarczy krążą wokół elity; gdy ktoś je trzyma, jedna świeci
+ * jego barwą, a po przeciwnej stronie mruga znak partnera — „uderz tu”.
+ */
+export const TWIN_SHIELD_VISUAL = {
+  arcDeg: 120,
+  gap: 6,
+  width: 3,
+  spinDegPerSec: 45,
+  idleColor: 0xc9ccd6,
+  blinkMs: 180,
+  hintText: 'DRUGA STRONA!',
+  breakText: 'TARCZE PĘKŁY!',
+  breakColor: 0x7ee0c0,
+  textColor: '#a8f0d8',
+} as const;
+
+/** Znaki bossa (krok 249): tylko obraz i napisy. */
+export const BOSS_MARK_VISUAL = {
+  radius: 11,
+  outline: 0x1b1a22,
+  wardColor: 0xbfd8ff,
+  raiseText: 'ROZBIJCIE ZNAKI RAZEM!',
+  regrowText: 'ZNAK ODRASTA!',
+  breakText: 'BOSS OSZOŁOMIONY!',
+  textColor: '#bfe0ff',
+  wrongText: 'nie twój',
+} as const;
 
 /** Krok 248: ekran „kto więcej” po bossie; `armDelayMs` chroni przed zamknięciem klawiszem trzymanym w walce. */
 export const COOP_RACE_CONFIG = { armDelayMs: 1200 } as const;

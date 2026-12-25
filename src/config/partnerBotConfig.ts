@@ -27,6 +27,8 @@ export const PARTNER_BOT_CONFIG = {
   bodyHalfWidthPx: 9,
   /** Co ile ms bot liczy drogę po kaflach od nowa. */
   repathMs: 250,
+  /** Krok 249: tak blisko miejsca po przeciwnej stronie elity z parą tarcz (px) bot już nie poprawia pozycji. */
+  flankSlackPx: 10,
   /** Bliżej gracza niż tyle (px) bot w spokoju stoi; dalej podchodzi. */
   followIdlePx: 44,
   /** Dalej od gracza niż tyle (px) bot przerywa walkę i wraca. */

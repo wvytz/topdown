@@ -7951,3 +7951,25 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Testy i weryfikacja:** `tests/systems/coopCombo.test.ts`, `coopScore.test.ts`, `revive.test.ts`; `npm run build`, `npm run smoke -- --coop` (piętra 1–4, trzy pary); Chromium: cios 20 → 40 po salwie partnera, podnoszenie 3 → 4,5 s, ekran po bossie i karty po nim.
 
 **Czeka na ocenę** `#ocena`: siła combo (szczególnie na bossach), czy spowolnienie z drugiego ataku nie ułatwia za bardzo, długość podnoszenia, czy ekran po bossie cieszy testerów.
+
+## Krok 249 (laboratorium, gałąź `lab`): para tarcz i znaki bossa w co-opie `#coop` `#elity` `#bossowie` `#decyzja` `#ocena`
+
+**Skąd (25.12.2026):** drugi etap „współpracy” z propozycji, którą właściciel przyjął („rób po kolei tak jak napisałeś”): elity z parą tarcz i bossowie na dwoje. Gra solo bez zmian.
+
+**Para tarcz** (nowa cecha elity tylko w co-opie, `systems/TwinShield.ts`, `ELITE_CONFIG.twin`):
+- Jedna elita na piętro dostaje ją zamiast tarczy Tarczownika albo pierwszej cechy (własny strumień RNG, reszta piętra bez zmian; `?tarcze=1` — wszystkie).
+- Przez tarcze przechodzi 10% obrażeń i żadne statusy. Kto uderzy, tego barwą świeci jedna tarcza (2,5 s), a po przeciwnej stronie mruga strzałka w barwie partnera. Cios partnera z tej strony (≥110°) rozbija obie na 4 s i ogłusza na 0,9 s.
+- Gdy partner leży, tarcz nie ma. HP tej elity ×1,6 (zwykła elita ×2,5).
+
+**Znaki bossa** (`systems/BossMarks.ts`, `combat/BossMarkManager.ts`, `COOP_CONFIG.bossMarks`):
+- Przy 2/3 i 1/3 HP (duet: razem) boss się osłania i nie przyjmuje obrażeń, a na arenie stają dwa znaki w barwach graczy, każdy 60 HP. Swój bije tylko właściciel.
+- Rozbity znak odrasta po 3 s, jeśli drugi stoi. Po obu boss stoi 2,5 s.
+- Gdy partner leży, drugi rozbija oba sam i nic nie odrasta.
+
+**Bot-partner** zachodzi elitę od drugiej strony, bije tylko swój znak i czeka z dobiciem, aż gracz nadgoni.
+
+**Wybór:** z dwóch pomysłów z propozycji (łańcuch między graczami albo dwa znaki) — znaki: działają z każdym bossem i każdą postacią.
+
+**Testy i weryfikacja:** `tests/systems/twinShield.test.ts`, `bossMarks.test.ts`, `tests/ai/PartnerBotBrain.test.ts`; `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; Chromium: tarcze (krążą, trzymane, pękają), znaki (cudzy cios nic nie robi, rozbite oba zdejmują osłonę), bot bije swój znak.
+
+**Czeka na ocenę** `#ocena`: czytelność tarcz i znaków, czy 3 s na drugi znak wystarcza, czy jedna taka elita na piętro to nie za mało.
