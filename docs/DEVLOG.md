@@ -7856,3 +7856,11 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Zostaje:** w obu scenach prób nie ma pauzy z klawisza (Esc / P) ani przycisku na telefonie, tylko z utraty fokusu.
 
 **Testy i weryfikacja:** `tests/systems/pauseClock.test.ts`, `tests/systems/combatFeel.test.ts`; `npm run build`, `npm run smoke`; Chromium (`?trapvault=1&autopause=1` i `?flooded=1&autopause=1`: utrata fokusu w próbie, wznowienie, drabina, ruch; „M” z pauzy w próbie wraca do menu).
+
+## Krok 245: pochodnia z wyzwania znika po walce `#ocena` `#grzybnia`
+
+**Skąd (25.12.2026):** właściciel ze zrzutem z własnego runu: słup po wyzwaniu „zabij, zanim zgaśnie” (w Grzybni z błękitnym płomieniem) „wprowadził mnie w błąd bo myślałem że to kapliczka. nawet cofnąłem się by sprawdzić drugi raz!”.
+
+**Zmiana:** po wygranej płomień buchnął i sypnął złotem jak dotąd, a po chwili płomień, światło i słup gasną i znikają; po przegranej słup też znika (`ROOM_EVENT_CONFIG.torch.vanish`, `RoomEventManager.vanishTorch`).
+
+**Testy i weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; zrzuty przed/po (`?hero=sorceress&floor=2&seed=7&event=torch`).
