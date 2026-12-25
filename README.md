@@ -34,7 +34,7 @@ npm run build        # typy + testy + build produkcyjny do dist/
   - Kiter: trzyma dystans i strzela.
 
   Gracza widzą tylko w linii wzroku.
-- **Boss „Strażnik Piętra”:** w kółko powtarza trzy ataki obszarowe — uderzenie, pierścień pocisków i ostrzał stref. Poniżej 50% HP wpada we wściekłość.
+- **Boss „Szlamgur” (piętro 1):** w kółko powtarza trzy ataki obszarowe — uderzenie, pierścień pocisków i ostrzał stref. Poniżej 50% HP wpada we wściekłość.
   Wejścia do areny zamykają kraty na czas walki. Po zwycięstwie gra staje, a gracz wybiera nagrodę z 3 losowych kart przedmiotów.
 - **Modyfikatory pięter (od piętra 2):** jeden losowy na piętro, nigdy ten sam dwa razy z rzędu — Gorączka, Twarda skóra, Złota żyła, Mrok, Wyczerpanie, Kapliczka łaski.
 - **Łupy:**

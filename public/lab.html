@@ -52,12 +52,15 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Pierwszy boss to Szlamgur (krok 257)', 'Slimer nazywa się teraz Szlamgur, z tytułem „Król Szlamu”. Nazwę widać przy wejściu na arenę, na pasku życia i w rekordach czasu. Dotychczasowe rekordy zostają.', [
+      ['arena Szlamgura', './?hero={hero}&floor=1&boss=1'],
+    ], '2026-12-25'],
     ['Steam Deck i pad (krok 254)', 'Na Steam Decku w trybie pulpitu przytrzymaj ≡ przez kilka sekund, wtedy gra widzi pada (przypomina o tym napis w menu i pauzie). Enter (A w trybie myszy) nie otwiera już czatu, czat jest pod T. Ekran końca runu i pauza pokazują przyciski pada, a pauza działa też w Komnatach Pułapek i cysternie.', [
       ['menu', './'],
       ['piętro 1', './?hero=barbarian&floor=1&seed=7'],
     ], '2026-12-25'],
-    ['Telefon: mniej gubionych klatek u bossów (krok 253)', 'Sterowanie na ekranie i szlam Slimera kosztują teraz dużo mniej, więc walki z bossami powinny być płynniejsze. Wygląd się nie zmienia. Po walce wystarczy zrzut ekranu z licznikiem u góry (lepiej bez nagrywania ekranu, bo ono samo zabiera klatki).', [
-      ['telefon, Slimer z licznikiem', './mobile.html?floor=1&boss=1&perf=1'],
+    ['Telefon: mniej gubionych klatek u bossów (krok 253)', 'Sterowanie na ekranie i szlam Szlamgura kosztują teraz dużo mniej, więc walki z bossami powinny być płynniejsze. Wygląd się nie zmienia. Po walce wystarczy zrzut ekranu z licznikiem u góry (lepiej bez nagrywania ekranu, bo ono samo zabiera klatki).', [
+      ['telefon, Szlamgur z licznikiem', './mobile.html?floor=1&boss=1&perf=1'],
       ['telefon, pająki z licznikiem', './mobile.html?floor=2&boss=1&perf=1'],
     ], '2026-12-25'],
     ['Telefon: nowe klawisze pauzy i AUTO, karta modyfikatora piętra (kroki 251–252)', 'Pauza i AUTO to dwa małe kwadratowe klawisze w prawym górnym rogu (AUTO świeci na zielono, gdy atak leci sam). Modyfikator piętra pokazuje się na chwilę jako mała karta z ikoną u góry (od kroku 252 mniejsza), potem zostaje sama ikona pod przedmiotami, a pełny opis jest w pauzie.', [
@@ -142,11 +145,11 @@
       ['piętro 6, relikwia sprzątaczek (po B)', './?hero={hero}&floor=6&seed=1&boss=1'],
       ['piętro 7, relikwia Wiedźmy (po B)', './?hero={hero}&floor=7&seed=1&boss=1'],
     ], '2026-12-24'],
-    ['Upgrade wizualny bossów — paczki 1–2 (kroki 214–215)', 'Wszyscy bossowie wspinaczki (Król Szlamu, pajęczy duet, Pożeracz, Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma) dostają oprawę: aura z cząstek (bąble szlamu, zarodniki, jedwab), poświata na posadzce, pierścień pyłu przy wejściu i bogatsza śmierć (pierścienie i odłamki). Bez zmian mechaniki. Trzeci link wyłącza oprawę do porównania.', [
-      ['Król Szlamu (piętro 1)', './?hero={hero}&floor=1&seed=7&boss=1'],
+    ['Upgrade wizualny bossów — paczki 1–2 (kroki 214–215)', 'Wszyscy bossowie wspinaczki (Szlamgur, pajęczy duet, Pożeracz, Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma) dostają oprawę: aura z cząstek (bąble szlamu, zarodniki, jedwab), poświata na posadzce, pierścień pyłu przy wejściu i bogatsza śmierć (pierścienie i odłamki). Bez zmian mechaniki. Trzeci link wyłącza oprawę do porównania.', [
+      ['Szlamgur (piętro 1)', './?hero={hero}&floor=1&seed=7&boss=1'],
       ['pajęczy duet (piętro 2)', './?hero={hero}&floor=2&seed=7&boss=1'],
       ['Grzybowy Pożeracz (piętro 3)', './?hero={hero}&floor=3&seed=7&boss=1'],
-      ['Król Szlamu BEZ oprawy (do porównania)', './?hero={hero}&floor=1&seed=7&boss=1&bossFx=0'],
+      ['Szlamgur BEZ oprawy (do porównania)', './?hero={hero}&floor=1&seed=7&boss=1&bossFx=0'],
       ['Palacz (piętro 4)', './?hero={hero}&floor=4&seed=7&boss=1'],
       ['Baron Dymu (piętro 5)', './?hero={hero}&floor=5&seed=7&boss=1'],
       ['sprzątaczki (piętro 6)', './?hero={hero}&floor=6&seed=7&boss=1'],

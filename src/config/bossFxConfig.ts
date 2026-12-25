@@ -52,7 +52,7 @@ export const BOSS_FX_SHAPE = {
 } as const;
 
 export const BOSS_FX_THEMES: Readonly<Partial<Record<BossId, BossFxTheme>>> = {
-  // Król Szlamu (Slimer): fioletowe bąble unoszą się z jego cielska i pękają, kałuża-poświata pod nim.
+  // Król Szlamu (Szlamgur): fioletowe bąble unoszą się z jego cielska i pękają, kałuża-poświata pod nim.
   [BossId.FloorGuardian]: {
     colors: [0x83558a, 0xb07ac0, 0xd8a8e0],
     rageColors: [0xe0508a, 0xff90b0],

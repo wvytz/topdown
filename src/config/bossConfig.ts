@@ -55,13 +55,13 @@ const ENRAGE_FURY = {
 
 /**
  * Pierwszy boss: „Strażnik Piętra”, od kroku 151 Król Szlamu (`#krol-szlamu`, prośba właściciela: „ma zaszlamiać”),
- * od kroku U7g — Slimer (decyzja właściciela 12.11.2026: „to jest Slimer”; bez ogólnego „Strażnika Piętra”).
+ * od kroku 257 — Szlamgur (decyzja właściciela 25.12.2026; wcześniej, od kroku U7g, „Slimer”).
  * Sekwencja: rozbryzg wokół siebie → pierścień kul szlamu → flegma → skok. Wszystko pluje szlamem zamiast ognia:
  * fioletowe telegrafy, rozbryzgi i kałuże, które lekko spowalniają; od ścian pełznie szlam i zwęża arenę.
  */
 export const FLOOR_GUARDIAN = {
   id: BossId.FloorGuardian,
-  name: 'Slimer',
+  name: 'Szlamgur',
   title: 'Król Szlamu',
   radius: 26,
   color: 0xb5452a,

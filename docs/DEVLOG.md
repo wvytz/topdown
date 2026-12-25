@@ -8054,3 +8054,10 @@ Właściciel 25.12 (po wdrożeniu kroku 255): „Zmień jeszcze przypisanie guzi
 
 **Weryfikacja:** testy, `npm run build`. Nie sprawdzone na prawdziwym Decku `#ocena`. Gdyby X dalej nie atakował: wiadomość z pauzy („Napisz do autora”) niesie w dzienniku nazwę pada, po niej widać, co przeglądarka zgłasza.
 
+
+## Krok 257 (laboratorium, gałąź `lab`): pierwszy boss to Szlamgur `#krol-szlamu` `#nazwa` `#decyzja`
+
+- **Decyzja właściciela (25.12):** „Szlamgur jako nazwa dla pierwszego bossa”. Wcześniej „Slimer” (krok U7g).
+- Zmienione: `FLOOR_GUARDIAN.name` (karta wejścia, pasek życia, baner wściekłości, wybór piętra) i etykieta w `BOSS_RECORD_ORDER` (rekordy w menu, czas po walce); opisy na stronach podglądu, README i CLAUDE.md. Tytuł „Król Szlamu” zostaje.
+- Rekordy czasu nie giną: kluczem jest `BossId.FloorGuardian` (`floor-guardian`), a nie nazwa. Zapisy, tablica w przeglądarce i worker bez zmian.
+- Tylko `lab`; do `main` idzie ze scaleniem 26.12.

@@ -15,7 +15,7 @@ export const BOSS_RECORD_CONFIG = {
 
 /** Bossowie wspinaczki w kolejności pięter; klucz rekordu = boss gospodarz areny (duet liczy się raz). */
 export const BOSS_RECORD_ORDER: ReadonlyArray<{ readonly id: BossId; readonly label: string }> = [
-  { id: BossId.FloorGuardian, label: 'Slimer' },
+  { id: BossId.FloorGuardian, label: 'Szlamgur' },
   { id: BossId.SpiderKing, label: 'Pająki' },
   { id: BossId.FungalDevourer, label: 'Pożeracz' },
   { id: BossId.Stoker, label: 'Palacz' },
