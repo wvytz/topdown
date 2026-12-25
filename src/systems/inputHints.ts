@@ -1,4 +1,4 @@
-import type { DeviceText, HintDevice } from '@/config/inputHintConfig';
+import { STEAM_DECK, type DeviceText, type HintDevice } from '@/config/inputHintConfig';
 import { TOUCH_LABELS } from '@/config/touchConfig';
 import type { HeroKit } from '@/core/heroTypes';
 import type { PadSnapshot } from '@/systems/gamepadInput';
@@ -17,6 +17,17 @@ export function padActive(snapshot: PadSnapshot | null, threshold: number): bool
 /** Urządzenie podpowiedzi: telefon — dotyk, PC — ostatnio użyte (klawiatura z myszą albo pad). */
 export function hintDevice(mobile: boolean, lastUsed: Exclude<HintDevice, 'touch'>): HintDevice {
   return mobile ? 'touch' : lastUsed;
+}
+
+/** Czy to wygląda na przeglądarkę w trybie pulpitu Steam Decka (krok 254). Służy tylko do podpowiedzi. */
+export function looksLikeSteamDeck(env: { readonly userAgent: string; readonly screenWidth: number; readonly screenHeight: number }): boolean {
+  const { width, height } = STEAM_DECK.screen;
+  return (
+    /Linux x86_64/.test(env.userAgent) &&
+    !/Android/.test(env.userAgent) &&
+    Math.max(env.screenWidth, env.screenHeight) === width &&
+    Math.min(env.screenWidth, env.screenHeight) === height
+  );
 }
 
 export const hintFor = (text: DeviceText, device: HintDevice): string => text[device];

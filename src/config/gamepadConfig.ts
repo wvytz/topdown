@@ -33,6 +33,8 @@ export const GAMEPAD_CONFIG = {
   aimDeadzone: 0.25,
   /** Od jakiego wciśnięcia (0..1) analogowy przycisk (spust) liczy się jako wciśnięty. */
   pressThreshold: 0.35,
+  /** Solo przy kilku padach (krok 254): od takiego wciśnięcia albo wychylenia gra przechodzi na drugi pad. */
+  activeThreshold: 0.5,
   /** Punkt celowania leży tyle pikseli świata przed bohaterem (liczy się tylko kierunek). */
   aimDistancePx: 64,
   /**

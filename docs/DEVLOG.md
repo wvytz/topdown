@@ -7864,3 +7864,16 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Zmiana:** po wygranej płomień buchnął i sypnął złotem jak dotąd, a po chwili płomień, światło i słup gasną i znikają; po przegranej słup też znika (`ROOM_EVENT_CONFIG.torch.vanish`, `RoomEventManager.vanishTorch`).
 
 **Testy i weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; zrzuty przed/po (`?hero=sorceress&floor=2&seed=7&event=torch`).
+
+## Krok 255: pad na Steam Decku i pad Xbox w grze testerów `#sterowanie` `#blad` `#ocena` `#decyzja`
+
+Właściciel 25.12: „Wdróż na szybko i dam przetestować użytkownikowi Steam Decka”. Do `main` przeniesiony sam krok 254 z laboratorium (bez reszty `lab`; jego wpis w DEVLOG przyjdzie ze scaleniem `lab`).
+
+- **Na Decku w trybie pulpitu trzeba przytrzymać ≡ przez kilka sekund** — inaczej Steam udaje klawiaturę (A = Enter, B i ≡ = Esc) i gra nie widzi pada.
+- Czat „Napisz do autora” w grze pod **T** zamiast Entera; Enter to drugi klawisz E.
+- Ekran końca runu i pauza z podpisami pada; Enter i Esc działają na ekranie końca.
+- Na Decku w menu i pauzie przypomnienie o ≡; solo przy kilku padach gra ten, którego gracz używa.
+- Pauza działa w Komnatach Pułapek i cysternie (wcześniej Esc i Start nic nie robiły).
+
+Nie sprawdzone na prawdziwym Decku ani w Firefoksie.
+
