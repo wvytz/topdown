@@ -119,10 +119,6 @@ import { LightTrialSite } from '@/world/LightTrialSite';
 import { PendulumSite } from '@/world/PendulumSite';
 import { DeadlyTrialKind } from '@/systems/DeadlyTrials';
 import { BossEncounter } from '@/combat/BossEncounter';
-import { BOSS_RECORD_CONFIG, BOSS_RECORD_ORDER, BOSS_RECORD_TEXT } from '@/config/bossRecordConfig';
-import { createBossRecordStore } from '@/persistence/BossRecordStore';
-import { BossTimer, findRecord, judgeBossTime, type BossRecord, type BossTimeVerdict } from '@/systems/BossRecords';
-import { formatBossTime } from '@/systems/timeFormat';
 import { duetForFloor } from '@/systems/BossDuet';
 import { CeilingDropManager } from '@/combat/CeilingDropManager';
 import { CocoonManager } from '@/combat/CocoonManager';
@@ -463,13 +459,6 @@ export class GameScene extends Phaser.Scene implements HudSource {
   /** Co-op (etap C7): osobna tablica drużyn. */
   private readonly coopHighscores = createBoardHighscores('coop');
   private readonly playerName = new PlayerName(HighscoreStorage.browserStorage());
-  /** Rekordy czasów walk z bossami (krok 247). */
-  private readonly bossRecords = createBossRecordStore();
-  private bossTimer = new BossTimer();
-  /** Wynik ostatniej walki pod miejscem paska bossa; `until` w czasie gry. */
-  private bossTimeNote: { text: string; highlight: boolean; until: number } | null = null;
-  /** Rekord do pobicia — czytany raz na walkę (HUD pyta co klatkę). */
-  private bossBest: { record: BossRecord | null } | null = null;
   private runSeed = 0;
   /** Zapis gry (krok 91): autozapis przy wejściu na piętro i ręczne sloty z pauzy. */
   private readonly saves = new SaveStorage(SaveStorage.browserStorage());
@@ -542,9 +531,6 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.isTransitioning = false;
     this.deathHandled = false;
     this.victory = false;
-    this.bossTimer = new BossTimer();
-    this.bossTimeNote = null;
-    this.bossBest = null;
     this.galleryEnemies = new Set();
     this.secretRoom = null;
     this.minimap = null;
@@ -725,7 +711,6 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.cameras.main.fadeIn(250, 0, 0, 0);
     this.setupDiagnostics();
     this.setupAudio();
-    if (!this.replay && this.unrankedReason() === null) void this.bossRecords.sync();
     // `?flooded=1` (krok 222): test Zatopionej cysterny bez próby wody.
     if (parseStartOverrides(window.location.search).flooded && !this.bossRush) this.time.delayedCall(900, () => this.diveUnderwater());
     // `?trapvault=1` (krok 226): od razu klapa i Komnaty Pułapek, bez próby zgniatacza.
@@ -856,13 +841,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     return actions;
   }
 
-  override update(time: number, delta: number): void {
+  override update(time: number): void {
     if (this.isTransitioning) return;
-    // Krok 247: czas runu i walki z bossem liczy tylko klatki gry — pauza i karty nie wywołują tej pętli.
-    if (!this.deathHandled) {
-      this.run.addTime(delta);
-      this.bossTimer.update(delta, { fighting: this.bossFight.isFighting, defeated: false });
-    }
     this.diagnosticsTick(time);
     this.updateMusic();
     this.trackBossProgress();
@@ -958,7 +938,6 @@ export class GameScene extends Phaser.Scene implements HudSource {
       isPlayerDead: ready && this.party.isDown,
       minimap: ready ? this.minimapData() : null,
       boss: ready ? this.bossFight.getStatus() : null,
-      bossTimer: ready ? this.bossTimerHud() : null,
       bossPointers: ready ? this.bossPointers() : [],
       gold: this.run.gold,
       practice: this.run.practice,
@@ -1390,7 +1369,6 @@ export class GameScene extends Phaser.Scene implements HudSource {
       onDefeated: (position) => {
         this.dropLoot(position, BOSS_LOOT);
         this.dropStolenReward(position);
-        this.finishBossTime();
         // Areny bossów: nagrodę i teleport prowadzi `updateBossRush` (najpierw arena musi być pusta).
         if (this.bossRush) return;
         this.unlockStairs();
@@ -1963,50 +1941,6 @@ export class GameScene extends Phaser.Scene implements HudSource {
     });
   }
 
-  /** Run nie trafia na tablice (wyników ani czasów): testowy z adresu, ze slotu albo od wybranego piętra. */
-  private unrankedReason(): 'practice' | 'fromSave' | 'floorSelect' | null {
-    if (this.run.practice) return 'practice';
-    if (this.run.fromSave) return 'fromSave';
-    return this.run.mode === RunMode.FloorSelect && !FLOOR_SELECT_CONFIG.ranked ? 'floorSelect' : null;
-  }
-
-  /** Krok 247: boss padł — czas walki trafia do rekordów (poza runami spoza tablic i śmiercią drużyny). */
-  private finishBossTime(): void {
-    const time = this.bossTimer.update(0, { fighting: false, defeated: true });
-    if (time === null || this.party.isDown) return;
-    const boss = bossForFloor(this.floorNumber).id;
-    const coop = this.coop !== null;
-    const label = BOSS_RECORD_ORDER.find((entry) => entry.id === boss)?.label ?? this.bossFight.name;
-    let verdict: BossTimeVerdict = 'none';
-    if (!this.replay && this.unrankedReason() === null) {
-      verdict = judgeBossTime(time, findRecord(this.bossRecords.own(), boss, coop), this.bossRecords.best(boss, coop));
-      const loaded = this.playerName.load();
-      const name = loaded && isNameAllowed(loaded, NAME_FILTER_CONFIG) ? loaded : undefined;
-      this.bossRecords.record({ boss, coop, time, hero: this.run.hero, ...(this.coop && { partner: this.coop.partner.hero }), ...(name && { name }) });
-      void this.bossRecords.sync();
-    }
-    diag.note('boss-time', { floor: this.floorNumber, boss, time, verdict });
-    this.bossTimeNote = { text: BOSS_RECORD_TEXT.defeated(label, formatBossTime(time), verdict), highlight: verdict !== 'none', until: this.time.now + BOSS_RECORD_CONFIG.toastMs };
-  }
-
-  private bossTimerHud(): { text: string; highlight: boolean } | null {
-    const elapsed = this.bossTimer.elapsed;
-    if (elapsed !== null && this.bossFight.isFighting) {
-      this.bossBest ??= { record: this.bossRecords.best(bossForFloor(this.floorNumber).id, this.coop !== null) };
-      const best = this.bossBest.record;
-      const record = best && formatBossTime(best.time);
-      return { text: BOSS_RECORD_TEXT.timer(formatBossTime(elapsed), record, best?.name ?? null), highlight: false };
-    }
-    return this.bossTimeNote && this.time.now < this.bossTimeNote.until ? this.bossTimeNote : null;
-  }
-
-  /** Czas spędzony pod piętrem (scena piętra śpi) też należy do runu. */
-  private countDiveTime(): void {
-    const clock = this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined;
-    if (clock) this.run.addTime(clock.mark() - this.diveMark);
-    clock?.skipSince(this.diveMark);
-  }
-
   /** Pokonany boss odblokowuje start od tego piętra w trybie wyboru piętra (krok 91). Nie przy nagraniu i runie testowym. */
   private trackBossProgress(): void {
     if (this.bossProgressSaved || !this.bossFight.isDefeated) return;
@@ -2128,7 +2062,6 @@ export class GameScene extends Phaser.Scene implements HudSource {
       development,
       ...(tag && { picker: `${tag} — ${HERO_DEFINITIONS[this.heroIdOf(hero)].name} wybiera` }),
       ...(this.bossFight.escaped && { headline: ESCAPED_HEADLINE }),
-      ...(this.bossTimeNote && { bossTime: this.bossTimeNote }),
       onPick: (itemId) => {
         this.scene.resume(SceneKey.Game);
         this.grantItem(itemId, hero);
@@ -2245,13 +2178,18 @@ export class GameScene extends Phaser.Scene implements HudSource {
       timestamp: Date.now(),
       hero: this.run.hero,
       ...(this.coop && { partner: this.coop.partner.hero }),
-      ...(this.run.timeMs !== null && { time: this.run.timeMs }),
     };
     // Bez zapisu i bez pytania o imię: run testowy z adresu (krok 41g), run ze slotu i od wybranego piętra (krok 91).
     // Areny bossów (krok 91a) mają własną tablicę — wynik idzie na nią, a nie na tablicę wspinaczki.
-    const unranked = this.unrankedReason();
+    const unranked = this.run.practice
+      ? 'practice'
+      : this.run.fromSave
+        ? 'fromSave'
+        : this.run.mode === RunMode.FloorSelect && !FLOOR_SELECT_CONFIG.ranked
+          ? 'floorSelect'
+          : null;
     if (unranked) {
-      this.death = { score: base.score, floor: base.floor, rank: 0, board: { top: [], current: null }, source: unranked, nameEntry: null, ...this.arenaFlag(), ...this.victoryFlag(), ...this.timeField(base), ...this.runEndExtras() };
+      this.death = { score: base.score, floor: base.floor, rank: 0, board: { top: [], current: null }, source: unranked, nameEntry: null, ...this.arenaFlag(), ...this.victoryFlag(), ...this.runEndExtras() };
       this.awaitNewRun();
       return;
     }
@@ -2266,7 +2204,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     // Pierwsza śmierć bez imienia: panel czeka na wpisanie imienia (Enter zapisuje, Esc pomija).
     const maxLength = HIGHSCORE_CONFIG.nameMaxLength;
     let typed = '';
-    this.death = { score: base.score, floor: base.floor, rank: 0, board: { top: [], current: null }, source: 'local', nameEntry: '', ...this.arenaFlag(), ...this.victoryFlag(), ...this.timeField(base), ...this.runEndExtras() };
+    this.death = { score: base.score, floor: base.floor, rank: 0, board: { top: [], current: null }, source: 'local', nameEntry: '', ...this.arenaFlag(), ...this.victoryFlag(), ...this.runEndExtras() };
     const finish = (raw: string | null): void => {
       this.input.keyboard?.off('keydown', onKey);
       this.deathPad = null;
@@ -2313,10 +2251,6 @@ export class GameScene extends Phaser.Scene implements HudSource {
     return { signature, items };
   }
 
-  private timeField(entry: ScoreEntry): { time?: number } {
-    return entry.time === undefined ? {} : { time: entry.time };
-  }
-
   private victoryFlag(): { victory?: true } {
     return this.victory ? { victory: true } : {};
   }
@@ -2330,7 +2264,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private recordDeath(entry: ScoreEntry): void {
     const highscores = this.bossRush ? this.arenaHighscores : this.coop ? this.coopHighscores : this.highscores;
     const { rank, board } = highscores.record(entry);
-    const death: DeathSummary = { score: entry.score, floor: entry.floor, rank, board, source: 'local', nameEntry: null, ...this.arenaFlag(), ...this.victoryFlag(), ...this.timeField(entry), ...this.runEndExtras() };
+    const death: DeathSummary = { score: entry.score, floor: entry.floor, rank, board, source: 'local', nameEntry: null, ...this.arenaFlag(), ...this.victoryFlag(), ...this.runEndExtras() };
     this.death = death;
     if (highscores.hasRemote) {
       this.death = { ...death, source: 'pending' };
@@ -2499,7 +2433,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     // Porażka: scena podwodna zostaje na ekranie jako tło POLEGŁEŚ (krok 224) — piętro budzi się pod nią tylko po to,
     // by przeprowadzić zwykły koniec runu (wynik, tablica, R/C/M). Ekran śmierci HUD czyta przez scenę podwodną.
     if (!defeat) this.scene.stop(SceneKey.Underwater);
-    this.countDiveTime();
+    (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
     this.scene.wake();
     this.diveScene = null;
     screenFx.cancelHitstop();
@@ -2594,7 +2528,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     // scena komnat zostaje zamrożona i widoczna, piętro budzi się ukryte tylko po to, by poprowadzić ekran śmierci.
     const lost = result.outcome === 'defeat';
     if (!lost) this.scene.stop(SceneKey.TrapVault);
-    this.countDiveTime();
+    (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
     this.scene.wake();
     this.diveScene = null;
     screenFx.cancelHitstop();

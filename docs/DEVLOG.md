@@ -7864,23 +7864,3 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Zmiana:** po wygranej płomień buchnął i sypnął złotem jak dotąd, a po chwili płomień, światło i słup gasną i znikają; po przegranej słup też znika (`ROOM_EVENT_CONFIG.torch.vanish`, `RoomEventManager.vanishTorch`).
 
 **Testy i weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; zrzuty przed/po (`?hero=sorceress&floor=2&seed=7&event=torch`).
-
-## Krok 247: czasy walk z bossami i czas runu przy wyniku `#wyniki` `#bossowie` `#hud` `#decyzja`
-
-**Skąd (25.12.2026):** tester Leon (8 lat) biega od bossa do bossa; na propozycję licznika czasu i tabeli rekordów właściciel: „tak chcę jeszcze prosty zapisas h:min:sec obok wyniku”.
-
-**Co powstało:**
-- Stoper każdej walki z bossem pod jego paskiem, obok rekord do pobicia („CZAS 0:12.3 · REKORD 0:21.4 MISIEK”). Po walce czas nad kartami nagrody i pod miejscem paska; złoty przy nowym rekordzie.
-- Rekordy na ekranie głównym: środek przełącza co 7 s (albo po kliknięciu) tablice wyników ↔ „REKORDY BOSSÓW” ↔ „TWOJE CZASY” (gdy ktoś ma lepsze) ↔ co-op (gdy ktoś w nim grał). Bez nowej pozycji w menu.
-- Czas runu h:mm:ss przy wyniku: linia wyniku i wiersze tablic na ekranie końca oraz wiersze w menu.
-- Worker: kolumna `time_ms` w tablicach, nowa tabela `boss_times`, trasy `GET`/`POST /boss-times` (zapis tylko lepszych czasów), migracja `0006_times.sql`.
-
-**Decyzje:**
-- Liczy się czas gry: bez pauzy i wyboru kart, z czasem w komnatach pod piętrem. Czas runu jedzie w punkcie kontrolnym piętra; run zaczęty przed tym krokiem czasu nie pokazuje.
-- Czas nie wpływa na miejsce w rankingu — dalej decyduje złoto (areny: arena).
-- Rekord na bossa to najkrótszy czas bez podziału na bohaterów; co-op osobno. Runy spoza tablic (testowe, ze slotu) rekordów nie ustawiają.
-- Na wspólną listę trafiają czasy z imieniem; telefon ma rekordy tylko lokalne (jak tablice wyników).
-- W menu, gdy wpis ma czas, piętro zostaje tylko na ekranie końca (wiersz nie mieścił się w środku ekranu), a długie imię skraca się do 10 znaków.
-
-**Testy i weryfikacja:** `tests/systems/bossRecords.test.ts`, `tests/persistence/bossRecordStore.test.ts`, `tests/worker/index.test.ts`; `npm run build`, `npm run smoke`, `npm run smoke -- --coop` (po jednym potknięciu bota na schodach w każdym; powtórzone przejścia czyste); Chromium: walka, karty, ekran śmierci, menu, telefon.
-

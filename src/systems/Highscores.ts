@@ -15,8 +15,6 @@ export interface ScoreEntry {
   readonly hero?: string;
   /** Co-op (etap C7): bohater P2 na tablicy co-op; brak w grze solo. */
   readonly partner?: string;
-  /** Czas runu w ms (krok 247), tylko informacyjnie — nie wpływa na miejsce; brak we wpisach sprzed pomiaru. */
-  readonly time?: number;
 }
 
 export interface RankedEntry {

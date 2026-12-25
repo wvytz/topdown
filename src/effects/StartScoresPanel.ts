@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { MENU_LAYOUT, MENU_PALETTE as P } from '@/config/menuConfig';
 import { heroIconTexture } from '@/effects/heroIcon';
-import { BOSS_RECORD_CONFIG } from '@/config/bossRecordConfig';
 import type { StartBoardLine, StartBoardTone } from '@/systems/startScoreboard';
 import { uiText } from '@/ui/UiText';
 
@@ -13,48 +12,20 @@ const TONE_COLOR: Readonly<Record<StartBoardTone, string>> = {
   warn: P.warn,
 };
 
-type Section = readonly StartBoardLine[];
-
 /**
  * Środek menu (krok 94): sekcje tablic wyników, każdy wiersz w kolorze swojego tonu.
- * Od kroku 247 ma strony: tablice wyników i rekordy bossów przełączają się same (albo po kliknięciu).
  * Bez tła i ramki (krok 94a); czytelność na tle wieży daje cień tekstu.
  * Tytuł i wiersze bez wyniku stoją na środku; wiersze wyników to wyśrodkowany blok z miniaturkami bohaterów (krok 94b).
  */
 export class StartScoresPanel {
   private objects: Phaser.GameObjects.GameObject[] = [];
 
-  private pages: ReadonlyArray<readonly Section[]> = [];
-  private page = 0;
-  private readonly timer: Phaser.Time.TimerEvent;
+  constructor(private readonly scene: Phaser.Scene) {}
 
-  constructor(private readonly scene: Phaser.Scene) {
-    const { x, y, width, height } = MENU_LAYOUT.scores;
-    this.timer = scene.time.addEvent({ delay: BOSS_RECORD_CONFIG.rotateMs, loop: true, callback: () => this.turn() });
-    scene.add.zone(x, y, width, height).setOrigin(0).setInteractive().on('pointerdown', () => {
-      this.timer.reset({ delay: BOSS_RECORD_CONFIG.rotateMs, loop: true, callback: () => this.turn() });
-      this.turn();
-    });
-  }
-
-  /** Pierwsza strona to sekcje tablic; `extra` — kolejne strony po jednej sekcji (rekordy bossów). */
-  show(sections: readonly Section[], extra: readonly Section[] = []): void {
-    this.pages = [sections, ...extra.map((section) => [section])];
-    this.page %= this.pages.length;
-    this.render();
-  }
-
-  private turn(): void {
-    if (this.pages.length < 2) return;
-    this.page = (this.page + 1) % this.pages.length;
-    this.render();
-  }
-
-  /** Rysuje sekcje bieżącej strony od góry; poprzednie wiersze znikają. */
-  private render(): void {
+  /** Rysuje sekcje od góry; poprzednie wiersze znikają. */
+  show(sections: readonly (readonly StartBoardLine[])[]): void {
     for (const object of this.objects) object.destroy();
     this.objects = [];
-    const sections = this.pages[this.page] ?? [];
     const L = MENU_LAYOUT.scores;
     const centerX = L.x + L.width / 2;
     const iconSpace = L.icon.sizePx + L.icon.gapPx;
@@ -85,17 +56,5 @@ export class StartScoresPanel {
       });
       y += section.length * L.lineStep + L.sectionGap;
     }
-    this.drawPageDots(centerX, y);
-  }
-
-  /** Kropki stron pod ostatnim wierszem — znak, że są kolejne. */
-  private drawPageDots(centerX: number, y: number): void {
-    if (this.pages.length < 2) return;
-    const { size, gap } = MENU_LAYOUT.scores.dots;
-    const left = Math.round(centerX - ((this.pages.length - 1) * gap) / 2);
-    this.pages.forEach((_, i) => {
-      const color = i === this.page ? P.own : P.textDim;
-      this.objects.push(this.scene.add.rectangle(left + i * gap, y, size, size, Phaser.Display.Color.HexStringToColor(color).color));
-    });
   }
 }

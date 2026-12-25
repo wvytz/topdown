@@ -2,7 +2,7 @@ import type { ItemId, RunSnapshot } from '@/core/lootTypes';
 import { HeroId } from '@/core/heroTypes';
 import { RunMode } from '@/core/runMode';
 
-export const NEW_RUN: RunSnapshot = { hero: HeroId.Barbarian, gold: 0, items: [], hp: null, practice: false, timeMs: 0 };
+export const NEW_RUN: RunSnapshot = { hero: HeroId.Barbarian, gold: 0, items: [], hp: null, practice: false };
 
 /**
  * Nowy run wybranym bohaterem; `practice` = run testowy z adresu (wynik nie trafia na tablicę); `mode` — tryb gry (krok 90);
@@ -25,7 +25,6 @@ export class RunState {
   readonly startFloor: number | null;
   private goldAmount: number;
   private readonly itemIds: ItemId[];
-  private elapsed: number | null;
 
   constructor(snapshot: RunSnapshot) {
     this.hero = snapshot.hero;
@@ -35,16 +34,6 @@ export class RunState {
     this.startFloor = snapshot.startFloor ?? null;
     this.goldAmount = snapshot.gold;
     this.itemIds = [...snapshot.items];
-    this.elapsed = snapshot.timeMs ?? null;
-  }
-
-  /** Czas gry runu w ms (krok 247); null = run zaczęty przed pomiarem. */
-  get timeMs(): number | null {
-    return this.elapsed === null ? null : Math.round(this.elapsed);
-  }
-
-  addTime(ms: number): void {
-    if (this.elapsed !== null) this.elapsed += Math.max(0, ms);
   }
 
   get gold(): number {
@@ -82,7 +71,6 @@ export class RunState {
     const base: RunSnapshot = { hero: this.hero, gold: this.goldAmount, items: [...this.itemIds], hp, practice: this.practice };
     const withMode = this.mode === RunMode.Tower ? base : { ...base, mode: this.mode };
     const withStart = this.startFloor === null ? withMode : { ...withMode, startFloor: this.startFloor };
-    const withSave = this.fromSave ? { ...withStart, fromSave: true } : withStart;
-    return this.timeMs === null ? withSave : { ...withSave, timeMs: this.timeMs };
+    return this.fromSave ? { ...withStart, fromSave: true } : withStart;
   }
 }

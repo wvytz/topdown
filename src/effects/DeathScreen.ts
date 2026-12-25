@@ -14,7 +14,6 @@ import { FLOOR_SELECT_TEXT } from '@/config/floorSelectConfig';
 import { GLYPH_WIDTH, pixelText } from '@/core/pixelArt';
 import type { PixelText } from '@/core/pixelArt';
 import { deathFrame, flowGroupOf, formatScoreRow, knownHero, titleFlowIndex } from '@/systems/deathScreen';
-import { formatRunTime } from '@/systems/timeFormat';
 import type { RankedEntry } from '@/systems/Highscores';
 import { currentPlatform } from '@/core/platform';
 
@@ -194,8 +193,7 @@ export class DeathScreen {
       : death.victory
         ? VICTORY_SCREEN.result(death.score)
         : `${death.score} ZŁOTA · PIĘTRO ${death.floor}`;
-    const time = death.time === undefined ? '' : ` · CZAS ${formatRunTime(death.time)}`;
-    this.score.setText(`${result}${time}${place}`);
+    this.score.setText(`${result}${place}`);
     this.fillRunEnd(death);
     const prompt = death.arenas ? BOSS_RUSH_TEXT.deathPrompt : death.source === 'floorSelect' ? FLOOR_SELECT_TEXT.deathPrompt : TOWER_PROMPT;
     // Wersja mobilna (krok 96): zamiast klawiszy są przyciski dotykowe w tym samym miejscu.

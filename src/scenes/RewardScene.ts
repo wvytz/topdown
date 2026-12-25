@@ -59,8 +59,6 @@ export interface RewardSceneData {
   readonly headline?: string;
   /** Krok 150: karta rozwoju — przedmiot, który bohater już zbiera (wstążka na karcie). */
   readonly development?: ItemId | null;
-  /** Krok 247: czas walki z bossem pod nagłówkiem; `highlight` — nowy rekord. */
-  readonly bossTime?: { readonly text: string; readonly highlight: boolean };
 }
 
 const CARD_WIDTH = REWARD_CARD.width;
@@ -140,10 +138,6 @@ export class RewardScene extends Phaser.Scene {
     this.buildHeading(width, data.headline ?? 'BOSS POKONANY', style);
     this.hintText = uiTextFromStyle(this, width / 2, LAYOUT.hintY, '…', { ...style, fontSize: '14px', color: '#8080a0' }).setOrigin(0.5);
     if (data.picker) uiTextFromStyle(this, width / 2, LAYOUT.pickerY, data.picker, { ...style, fontSize: '16px', color: '#8affa0' }).setOrigin(0.5);
-    if (data.bossTime) {
-      const y = data.picker ? LAYOUT.pickerY + LAYOUT.bossTimeGap : LAYOUT.pickerY;
-      uiTextFromStyle(this, width / 2, y, data.bossTime.text, { ...style, fontSize: '14px', color: data.bossTime.highlight ? '#e7b140' : '#b8ab90' }).setOrigin(0.5);
-    }
     const used = Object.keys(data.owned).filter((id) => ITEM_DEFINITIONS[id as ItemId].kind !== ItemKind.Relic).length;
     this.buildLegend(width, cardCenterY + CARD_HEIGHT / 2 + LAYOUT.legendGap, style, used);
 
