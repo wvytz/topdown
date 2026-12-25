@@ -1,5 +1,6 @@
 import { TOUCH_ARCADE_STYLE, TOUCH_ICON_SHEET, type ArcadeToneId, type TouchIconId } from '@/config/touchConfig';
 import { ballSprite, baseSprite, buttonSprite, keySprite, PROGRESS_STEPS, type KeyLook } from '@/mobile/arcadeSprites';
+import { placeLayer } from '@/systems/layerPlacement';
 import { samePaint, type PaintOp } from '@/systems/paintOps';
 import type { ScreenButton, ScreenSize } from '@/systems/touchLayout';
 
@@ -36,20 +37,32 @@ export interface OverlayFrame {
   readonly scale?: number;
 }
 
+/** Płótno jednego elementu sterowania (guzik, klawisz, gniazdo gałki, kulka) i to, co na nim leży. */
+interface Layer {
+  readonly canvas: HTMLCanvasElement;
+  readonly ctx: CanvasRenderingContext2D;
+  ops: readonly PaintOp<CanvasImageSource>[];
+  x: number;
+  y: number;
+  z: number;
+  shown: boolean;
+}
+
 /**
- * Warstwa rysunku sterowania dotykowego (krok 141): przezroczyste płótno 2D na całym ekranie, nad grą.
- * Phaser rysuje tylko na swoim płótnie 16:9, a przyciski leżą przy krawędziach ekranu — często w czarnych
- * pasach obok płótna gry. Warstwa nie łapie dotyku (`pointer-events: none`) — dotyk czyta TouchScene.
+ * Warstwa rysunku sterowania dotykowego (krok 141): przezroczyste płótna 2D nad grą. Phaser rysuje tylko na swoim
+ * płótnie 16:9, a przyciski leżą przy krawędziach ekranu — często w czarnych pasach obok płótna gry. Warstwa nie
+ * łapie dotyku (`pointer-events: none`) — dotyk czyta TouchScene. Od kroku 252 każdy element ma własne małe płótno,
+ * przesuwane przez CSS: jedno płótno na cały ekran telefon wysyłał do karty graficznej od nowa przy każdym ruchu gałki.
  */
 export class TouchOverlay {
-  private readonly canvas: HTMLCanvasElement;
-  private readonly ctx: CanvasRenderingContext2D;
+  private readonly root: HTMLDivElement;
+  private readonly layers = new Map<string, Layer>();
   private size: ScreenSize = { width: 0, height: 0 };
   private dpr = 1;
   private scale = 1;
-  /** Krok 233: co leży na płótnie i co ma leżeć — przerysowujemy tylko różnicę między klatkami. */
-  private painted: PaintOp<CanvasImageSource>[] = [];
-  private next: PaintOp<CanvasImageSource>[] = [];
+  /** Stemple bieżącej klatki według elementu, w kolejności rysowania (w px urządzenia). */
+  private next = new Map<string, PaintOp<CanvasImageSource>[]>();
+  private current: PaintOp<CanvasImageSource>[] = [];
   /** Arkusz ikon (krok 228); do czasu wczytania guziki są bez ikon. */
   private readonly icons = new Image();
   /** Próbnik bezpiecznego obszaru (wcięcie, pasek „home” na iPhonie) — padding z `env(safe-area-inset-*)`. */
@@ -57,12 +70,10 @@ export class TouchOverlay {
   private insets = { left: 0, right: 0, bottom: 0 };
 
   constructor(parent: HTMLElement) {
-    this.canvas = document.createElement('canvas');
-    Object.assign(this.canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '5' });
-    parent.appendChild(this.canvas);
-    const ctx = this.canvas.getContext('2d');
-    if (!ctx) throw new Error('TouchOverlay: brak kontekstu 2D.');
-    this.ctx = ctx;
+    this.root = document.createElement('div');
+    // Wnętrze liczone w pikselach urządzenia i zmniejszone o dpr: każdy piksel płótna trafia w jeden piksel ekranu.
+    Object.assign(this.root.style, { position: 'fixed', left: '0', top: '0', overflow: 'hidden', transformOrigin: '0 0', pointerEvents: 'none', zIndex: '5' });
+    parent.appendChild(this.root);
     this.icons.src = TOUCH_ICON_SHEET.url;
     this.safeProbe = document.createElement('div');
     Object.assign(this.safeProbe.style, {
@@ -94,41 +105,92 @@ export class TouchOverlay {
     this.insets = { left: parseFloat(style.paddingLeft) || 0, right: parseFloat(style.paddingRight) || 0, bottom: parseFloat(style.paddingBottom) || 0 };
     this.size = { width, height };
     this.dpr = dpr;
-    this.canvas.width = Math.round(width * dpr);
-    this.canvas.height = Math.round(height * dpr);
-    // Zmiana rozmiaru czyści płótno.
-    this.painted = [];
+    // Inny ekran to inne rozmiary w CSS — płótna powstaną od nowa.
+    this.root.replaceChildren();
+    this.layers.clear();
+    this.root.style.width = `${Math.round(width * dpr)}px`;
+    this.root.style.height = `${Math.round(height * dpr)}px`;
+    this.root.style.transform = `scale(${1 / dpr})`;
   }
 
   draw(frame: OverlayFrame | null): void {
-    this.next = [];
+    this.next = new Map();
     if (frame) {
       this.scale = frame.scale ?? 1;
-      if (frame.restHint) this.drawStick(frame.restHint, 0.35);
-      for (const button of frame.buttons) this.drawButton(button);
-      for (const key of frame.keys ?? []) this.stamp(keySprite(key), key.x, key.y, this.unit());
-      for (const stick of frame.sticks) this.drawStick(stick, 1);
+      if (frame.restHint) this.drawStick('hint', frame.restHint, 0.35);
+      frame.buttons.forEach((button, i) => this.drawButton(`button-${i}`, button));
+      (frame.keys ?? []).forEach((key, i) => {
+        this.element(`key-${i}`);
+        this.stamp(keySprite(key), key.x, key.y, this.unit());
+      });
+      frame.sticks.forEach((stick, i) => this.drawStick(`stick-${i}`, stick, 1));
     }
     this.present();
   }
 
-  /**
-   * Płótno na cały ekran telefonu to kilka milionów pikseli — czyszczone i rysowane co klatkę przycinało grę (krok 233).
-   * Teraz bez zmian nie dzieje się nic, a po zmianie czyścimy tylko miejsca zajęte poprzednio.
-   */
+  /** Kolejne stemple należą do elementu `id`. */
+  private element(id: string): void {
+    this.current = [];
+    this.next.set(id, this.current);
+  }
+
+  /** Przesunięcie płótna nic nie kosztuje; rysujemy tylko te, których rysunek się zmienił (krok 233). */
   private present(): void {
-    const { ctx } = this;
-    if (samePaint(this.painted, this.next)) return;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    for (const op of this.painted) ctx.clearRect(op.x, op.y, op.width, op.height);
-    ctx.imageSmoothingEnabled = false;
-    for (const op of this.next) {
-      ctx.globalAlpha = op.alpha;
-      if (op.source) ctx.drawImage(op.image, op.source.x, op.source.y, op.source.width, op.source.height, op.x, op.y, op.width, op.height);
-      else ctx.drawImage(op.image, op.x, op.y, op.width, op.height);
+    let z = 0;
+    for (const [id, ops] of this.next) {
+      const placement = placeLayer(ops);
+      const layer = this.layers.get(id) ?? this.createLayer(id);
+      const { canvas, ctx } = layer;
+      const resized = canvas.width !== placement.width || canvas.height !== placement.height;
+      if (resized) {
+        // Zmiana rozmiaru czyści płótno.
+        canvas.width = placement.width;
+        canvas.height = placement.height;
+      }
+      if (resized || !samePaint(layer.ops, placement.ops)) {
+        if (!resized) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = false;
+        for (const op of placement.ops) {
+          ctx.globalAlpha = op.alpha;
+          if (op.source) ctx.drawImage(op.image, op.source.x, op.source.y, op.source.width, op.source.height, op.x, op.y, op.width, op.height);
+          else ctx.drawImage(op.image, op.x, op.y, op.width, op.height);
+        }
+        layer.ops = placement.ops;
+      }
+      if (placement.x !== layer.x || placement.y !== layer.y) {
+        layer.x = placement.x;
+        layer.y = placement.y;
+        canvas.style.transform = `translate3d(${placement.x}px, ${placement.y}px, 0)`;
+      }
+      if (layer.z !== z) {
+        layer.z = z;
+        canvas.style.zIndex = String(z);
+      }
+      if (!layer.shown) {
+        layer.shown = true;
+        canvas.style.display = '';
+      }
+      z++;
     }
-    ctx.globalAlpha = 1;
-    this.painted = this.next;
+    for (const [id, layer] of this.layers) {
+      if (!layer.shown || this.next.has(id)) continue;
+      layer.shown = false;
+      layer.canvas.style.display = 'none';
+    }
+  }
+
+  private createLayer(id: string): Layer {
+    const canvas = document.createElement('canvas');
+    canvas.width = 0;
+    canvas.height = 0;
+    canvas.dataset.touch = id;
+    Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', willChange: 'transform', imageRendering: 'pixelated' });
+    this.root.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('TouchOverlay: brak kontekstu 2D.');
+    const layer: Layer = { canvas, ctx, ops: [], x: NaN, y: NaN, z: -1, shown: true };
+    this.layers.set(id, layer);
+    return layer;
   }
 
   /** Bok jednego piksela guzika w pikselach urządzenia. */
@@ -144,7 +206,7 @@ export class TouchOverlay {
   /** Płótno z guzikiem powiększone tak, żeby środek trafił w (x, y) podane w px CSS. */
   private stamp(sprite: HTMLCanvasElement, x: number, y: number, unit: number, alpha = 1): void {
     const side = sprite.width * unit;
-    this.next.push({ image: sprite, source: null, x: Math.round(x * this.dpr - side / 2), y: Math.round(y * this.dpr - side / 2), width: side, height: side, alpha });
+    this.current.push({ image: sprite, source: null, x: Math.round(x * this.dpr - side / 2), y: Math.round(y * this.dpr - side / 2), width: side, height: side, alpha });
   }
 
   /** Promień w pikselach guzika dla promienia w px CSS. */
@@ -152,7 +214,8 @@ export class TouchOverlay {
     return Math.max(6, Math.round((radius * this.dpr) / unit));
   }
 
-  private drawButton(button: OverlayButton): void {
+  private drawButton(id: string, button: OverlayButton): void {
+    this.element(id);
     const unit = this.unit();
     const radius = this.artRadius(button.radius, unit);
     const charging = button.progress !== undefined && button.progress < 1;
@@ -170,7 +233,7 @@ export class TouchOverlay {
     const { cell, order } = TOUCH_ICON_SHEET;
     const side = cell * unit;
     const drop = pressed ? unit : 0;
-    this.next.push({
+    this.current.push({
       image: this.icons,
       source: { x: order.indexOf(button.icon) * cell, y: 0, width: cell, height: cell },
       x: Math.round(button.x * this.dpr - side / 2),
@@ -182,9 +245,11 @@ export class TouchOverlay {
   }
 
   /** Joystick: gniazdo i czerwona kulka pod kciukiem; `alpha` < 1 — blada podpowiedź. */
-  private drawStick(stick: OverlayStick, alpha: number): void {
+  private drawStick(id: string, stick: OverlayStick, alpha: number): void {
     const unit = this.unit();
+    this.element(`${id}-base`);
     this.stamp(baseSprite(this.artRadius(stick.radius, unit)), stick.originX, stick.originY, unit, alpha);
+    this.element(`${id}-knob`);
     this.stamp(ballSprite(this.artRadius(stick.radius * 0.42, unit)), stick.knobX, stick.knobY, unit, alpha);
   }
 }
