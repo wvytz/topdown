@@ -7914,7 +7914,7 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Czeka na ocenę** `#ocena`: siła i liczba galaret, czy piętro 2 i co-op są dość wymagające, płynność co-opu przy większym tłumie.
 
-## Krok 247: czasy walk z bossami i czas runu przy wyniku `#wyniki` `#bossowie` `#hud` `#decyzja`
+## Krok 247 (laboratorium, gałąź `lab`): czasy walk z bossami i czas runu przy wyniku `#wyniki` `#bossowie` `#hud` `#decyzja`
 
 **Skąd (25.12.2026):** tester Leon (8 lat) biega od bossa do bossa; na propozycję licznika czasu i tabeli rekordów właściciel: „tak chcę jeszcze prosty zapisas h:min:sec obok wyniku”.
 
@@ -7932,6 +7932,8 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 - W menu, gdy wpis ma czas, piętro zostaje tylko na ekranie końca (wiersz nie mieścił się w środku ekranu), a długie imię skraca się do 10 znaków.
 
 **Testy i weryfikacja:** `tests/systems/bossRecords.test.ts`, `tests/persistence/bossRecordStore.test.ts`, `tests/worker/index.test.ts`; `npm run build`, `npm run smoke`, `npm run smoke -- --coop` (po jednym potknięciu bota na schodach w każdym; powtórzone przejścia czyste); Chromium: walka, karty, ekran śmierci, menu, telefon.
+
+**Stan (25.12):** najpierw scalone do `main` i wdrożone, po słowach właściciela „wstrzymajmy się i działajmy na boku, jutro to scalimy, jak sobie dzisiaj pograją” cofnięte: `gh-pages` i worker wróciły do poprzednich wersji, `main` ma rewert (PR #191). W bazie D1 zostały puste kolumny `time_ms` i pusta tabela `boss_times` (stary worker ich nie używa). **Przy scalaniu do `main`:** wdrożyć worker (`npx wrangler deploy`; migracja już wykonana), potem grę.
 
 ## Krok 248 (laboratorium, gałąź `lab`): łączone ataki, ratunek pod presją i „kto więcej” `#coop` `#decyzja` `#ocena`
 
