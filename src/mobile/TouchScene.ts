@@ -226,7 +226,8 @@ export class TouchScene extends Phaser.Scene {
     let playing = this.playingScene();
     if (this.portrait.matches) playing = this.holdForRotate(playing);
     else if (this.rotatePaused !== null) {
-      this.scene.resume(this.rotatePaused);
+      // Gdy w międzyczasie otwarto pauzę (np. przełączenie aplikacji), to ona wznowi scenę.
+      if (!this.scene.isActive(SceneKey.Pause)) this.scene.resume(this.rotatePaused);
       this.rotatePaused = null;
     }
     if (!playing) {
