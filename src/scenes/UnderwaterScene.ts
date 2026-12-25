@@ -29,6 +29,7 @@ import { DungeonView } from '@/dungeon/DungeonView';
 import { Player } from '@/entities/Player';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
 import { createPlayerInput } from '@/input/playerInput';
+import { bindPause } from '@/input/pauseBinding';
 import type { PlayerInput } from '@/input/playerInput';
 import { BiomePropsView } from '@/effects/BiomePropsView';
 import { screenFx } from '@/effects/ScreenFx';
@@ -265,6 +266,7 @@ export class UnderwaterScene extends Phaser.Scene implements HudSource {
     this.say(V.text.arrive, 4200);
     sound.play(SoundCue.Splash, this.plan.spawn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.resetKeys());
+    bindPause(this, this.dive.onPause);
     diag.note('dive-start', { floor: floorNumber, route: this.plan.route.length, pockets: this.plan.pockets.length, jellies: this.plan.jellies.length });
   }
 

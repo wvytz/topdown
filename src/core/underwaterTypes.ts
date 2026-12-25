@@ -24,6 +24,8 @@ export interface DiveSceneData {
   readonly baseHud: () => HudData;
   /** Koniec nurkowania; scena piętra się budzi i dostaje wynik. */
   readonly onSurface: (result: DiveResult) => void;
+  /** Esc, P albo Start pod wodą (krok 254) — pauzę prowadzi piętro. */
+  readonly onPause: () => void;
 }
 
 export interface DiveResult {

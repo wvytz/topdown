@@ -53,6 +53,8 @@ export const MENU_LAYOUT = {
   /** Za długi tytuł łamie się na dwa wiersze (krok 238); opis stoi `titleGap` px pod nim, nie wyżej niż `bodyTop` pod tytułem. */
   info: { x: 612, y: 184, width: 316, height: 200, padX: 18, padY: 18, titleFontSize: 15, fontSize: 12, lineSpacing: 5, titleGap: 12, bodyTop: 30 },
   hint: { y: 524, fontSize: 12, letterSpacing: 2 },
+  /** Krok 254: przypomnienie dla Steam Decka, nad podpowiedzią. */
+  deckHint: { y: 506 },
   /** Wejście menu i wyjście do gry (ms). */
   fadeInMs: 300,
   fadeOutMs: 260,
@@ -104,6 +106,13 @@ export const MENU_TEXT = {
     'E — kapliczka, schody',
     'Esc / P — pauza',
     'F9 — raport błędów',
+  ],
+  /** Pad (krok 254) — zębatka, gdy gracz gra padem albo siedzi na Steam Decku. */
+  controlsPad: [
+    'Lewa gałka — ruch · prawa — cel',
+    'X / RT — atak · B / LT — drugi',
+    'A — dash · Y — kapliczka, schody',
+    'RB — ultimate · Start — pauza',
   ],
   /** Telefon (krok 227); pełny opis przycisków w pauzie → Sterowanie. */
   controlsTouch: [

@@ -1,4 +1,4 @@
-import type { PadSnapshot } from '@/systems/gamepadInput';
+import { pickActivePad, type PadSnapshot } from '@/systems/gamepadInput';
 
 const snapshotOf = (pad: Gamepad): PadSnapshot => ({ buttons: pad.buttons.map((button) => button.value), axes: pad.axes });
 
@@ -7,13 +7,18 @@ function connectedPads(): Gamepad[] {
   return navigator.getGamepads().filter((pad): pad is Gamepad => pad !== null && pad.connected);
 }
 
+/** Pad, którym gracz grał ostatnio (indeks Gamepad API). */
+let activeIndex: number | null = null;
+
 /**
- * Migawka pierwszego podłączonego pada (krok 95) prosto z Gamepad API przeglądarki — bez wtyczki pada Phasera,
- * której stan żyje osobno w każdej scenie. Przeglądarka pokazuje pad dopiero po pierwszym wciśnięciu przycisku.
+ * Migawka pada gry solo (krok 95) prosto z Gamepad API przeglądarki — bez wtyczki pada Phasera, której stan żyje
+ * osobno w każdej scenie. Przeglądarka pokazuje pad dopiero po pierwszym wciśnięciu przycisku.
+ * Przy kilku padach (krok 254) bierzemy ten, którego gracz używa (`pickActivePad`).
  */
 export function readPadSnapshot(): PadSnapshot | null {
-  const pad = connectedPads()[0];
-  return pad ? snapshotOf(pad) : null;
+  const pads = readAllPadSnapshots();
+  activeIndex = pickActivePad(activeIndex, pads);
+  return pads.find((pad) => pad.index === activeIndex)?.snapshot ?? null;
 }
 
 /** Migawka pada o danym indeksie Gamepad API (co-op, etap C1: każdy gracz ma swój pad); odłączony — null. */

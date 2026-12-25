@@ -1875,9 +1875,12 @@ export class GameScene extends Phaser.Scene implements HudSource {
         if (!event.repeat) this.pauseGame('manual');
       });
     }
-    // Krok 133: Enter w grze — pauza z okienkiem „Napisz do autora” (gdy gra zna adres workera).
+    // Krok 133: T w grze — pauza z okienkiem „Napisz do autora” (gdy gra zna adres workera).
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-      if (event.key === FEEDBACK_CONFIG.key && !event.repeat && feedbackUi.available) this.pauseGame('manual', true);
+      if (event.key.toLowerCase() !== FEEDBACK_CONFIG.key || event.repeat || !feedbackUi.available) return;
+      // Bez tego litera „t” wpadłaby od razu do otwieranego pola.
+      event.preventDefault();
+      this.pauseGame('manual', true);
     });
     // Pad (krok 95): Start — pauza; na ekranie śmierci A / Y / B jak R / C / M.
     bindPadMenu(this, (command) => {
@@ -2323,12 +2326,19 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.input.keyboard?.once('keydown-R', restart);
     this.input.keyboard?.once('keydown-C', changeHero);
     this.input.keyboard?.once('keydown-M', toMenu);
+    // Krok 254: Enter i Esc jak A i B na padzie (Steam Deck w trybie pulpitu nie ma R ani M), z tym samym opóźnieniem.
+    const readyAt = this.time.now + GAMEPAD_CONFIG.deathInputDelayMs;
+    const afterDelay = (action: () => void) => (event: KeyboardEvent): void => {
+      if (!event.repeat && this.time.now >= readyAt) action();
+    };
+    this.input.keyboard?.on('keydown-ENTER', afterDelay(restart));
+    this.input.keyboard?.on('keydown-ESC', afterDelay(toMenu));
     const padActions: Partial<Record<MenuCommand, () => void>> = {
       [MenuCommand.Confirm]: restart,
       [MenuCommand.Alt]: changeHero,
       [MenuCommand.Back]: toMenu,
     };
-    this.deathPad = { readyAt: this.time.now + GAMEPAD_CONFIG.deathInputDelayMs, kind: 'restart', on: (command) => padActions[command]?.() };
+    this.deathPad = { readyAt, kind: 'restart', on: (command) => padActions[command]?.() };
   }
 
   /** Na co czeka ekran śmierci (krok 96 — przyciski dotykowe); null, gdy bohater żyje albo wybór już padł. */
@@ -2418,6 +2428,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         botPartner: this.botPartner,
         baseHud: () => this.getHudData(),
         onSurface: (result) => this.surfaceFromDive(result),
+        onPause: () => this.pauseGame('manual'),
       };
       diag.note('dive-from-floor', { floor: this.floorNumber, heroes: living.length });
       this.diveScene = SceneKey.Underwater;
@@ -2513,6 +2524,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         botPartner: this.botPartner,
         baseHud: () => this.getHudData(),
         onClimb: (result) => this.climbFromVault(result),
+        onPause: () => this.pauseGame('manual'),
       };
       diag.note('vault-from-floor', { floor: this.floorNumber, heroes: living.length });
       this.diveScene = SceneKey.TrapVault;

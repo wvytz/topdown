@@ -13,5 +13,4 @@ export const FLOOR_SELECT_TEXT = {
   selectHint: (floorLabel: string): string => `start: ${floorLabel} · wynik nie trafia na tablicę`,
   startToast: (floorLabel: string): string => `Wybór piętra: ${floorLabel} — wynik nie trafi na tablicę`,
   deathHeader: 'WYBÓR PIĘTRA — WYNIK NIE TRAFIA NA TABLICĘ',
-  deathPrompt: 'R — OD TEGO PIĘTRA · C — ZMIANA BOHATERA · M — MENU',
 } as const;
