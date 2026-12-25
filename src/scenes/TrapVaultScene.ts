@@ -37,6 +37,7 @@ import { CREATURE_FRAMES, ensureCreatureTextures } from '@/effects/VaultCreature
 import { Player } from '@/entities/Player';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
 import { createPlayerInput } from '@/input/playerInput';
+import { bindPause } from '@/input/pauseBinding';
 import type { PlayerInput } from '@/input/playerInput';
 import { floorEffectsOf } from '@/systems/FloorModifiers';
 import { MinimapExplorer } from '@/systems/Minimap';
@@ -280,6 +281,7 @@ export class TrapVaultScene extends Phaser.Scene implements HudSource {
     this.say(V.text.arrive, 4200);
     sound.play(SoundCue.Stomp, this.plan.spawn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.resetKeys());
+    bindPause(this, this.vault.onPause);
     diag.note('vault-start', { floor: floorNumber, route: this.plan.route.length, pistons: this.plan.pistons.length, crumbles: this.plan.crumbles.length, sands: this.plan.sands.length, trapdoors: this.plan.trapdoors.length, darts: this.plan.darts.length });
   }
 

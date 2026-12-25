@@ -16,12 +16,12 @@ import type { PixelText } from '@/core/pixelArt';
 import { deathFrame, flowGroupOf, formatScoreRow, knownHero, titleFlowIndex } from '@/systems/deathScreen';
 import { formatRunTime } from '@/systems/timeFormat';
 import type { RankedEntry } from '@/systems/Highscores';
-import { currentPlatform } from '@/core/platform';
+import { lastDevice } from '@/input/lastDevice';
+import { INPUT_HINTS, type DeviceText, type HintDevice } from '@/config/inputHintConfig';
 
 const VIGNETTE_TEXTURE = 'death-vignette';
 const BAND_TEXTURE = 'death-band';
 const GLOW_TEXTURE = 'death-glow';
-const TOWER_PROMPT = 'R — NOWA WSPINACZKA · C — ZMIANA BOHATERA · M — MENU';
 /** Wiersze tablicy: podium + separator + wiersz bieżącego runu. */
 const ROWS = HIGHSCORE_CONFIG.podiumSize + 2;
 
@@ -34,6 +34,10 @@ const HEADERS: Record<DeathSummary['source'], string> = {
   fromSave: SAVE_TEXT.deathHeader,
   floorSelect: FLOOR_SELECT_TEXT.deathHeader,
 };
+
+/** Podpis „co dalej” dla trybu runu (klawiatura albo pad; na telefonie są przyciski). */
+const promptFor = (death: DeathSummary): DeviceText =>
+  death.arenas ? INPUT_HINTS.deathPromptArenas : death.source === 'floorSelect' ? INPUT_HINTS.deathPromptFloor : INPUT_HINTS.deathPrompt;
 
 /**
  * Ekran śmierci (krok 35; od kroku 63 w stylu Dark Souls / Castlevanii) w scenie HUD:
@@ -68,6 +72,8 @@ export class DeathScreen {
   private readonly items: ItemSlotView;
   private startedAt: number | null = null;
   private shownFor: DeathSummary | null = null;
+  /** Urządzenie, dla którego są teraz podpisy (krok 254). */
+  private shownDevice: HintDevice = 'keyboard';
 
   constructor(private readonly scene: Phaser.Scene) {
     const { width, height } = scene.scale;
@@ -100,7 +106,7 @@ export class DeathScreen {
       uiTextFromStyle(scene, L.centerX, L.rows.y + i * L.rows.step, '', { ...style, fontSize: `${L.rows.fontSize}px` }).setOrigin(0.5, 0),
     );
     this.icons = this.rows.map((row) => scene.add.image(row.x, row.y, '__DEFAULT').setVisible(false));
-    this.prompt = uiTextFromStyle(scene, L.centerX, L.prompt.y, TOWER_PROMPT, { ...style, fontSize: `${L.prompt.fontSize}px`, color: '#9c8f74' })
+    this.prompt = uiTextFromStyle(scene, L.centerX, L.prompt.y, INPUT_HINTS.deathPrompt.keyboard, { ...style, fontSize: `${L.prompt.fontSize}px`, color: '#9c8f74' })
       .setOrigin(0.5, 0)
       .setLetterSpacing(2);
 
@@ -139,7 +145,8 @@ export class DeathScreen {
       return;
     }
     if (!this.shownFor) this.start(death, now);
-    else if (this.shownFor !== death) this.fill(death);
+    // Krok 254: gracz sięgnął po pada (albo klawiaturę) już na tym ekranie — podpisy idą za nim.
+    else if (this.shownFor !== death || this.shownDevice !== lastDevice.current) this.fill(death);
     const f = deathFrame(now - (this.startedAt ?? now), ROWS);
 
     this.dim.setAlpha(f.dimAlpha);
@@ -186,6 +193,7 @@ export class DeathScreen {
   /** Wynik i tablica albo pole na imię (pierwsza śmierć bez zapamiętanego imienia). */
   private fill(death: DeathSummary): void {
     this.shownFor = death;
+    this.shownDevice = lastDevice.current;
     const unranked = death.source === 'practice' || death.source === 'fromSave' || death.source === 'floorSelect';
     const place = death.nameEntry === null && !unranked ? ` · MIEJSCE ${death.rank}` : '';
     // Na tablicy aren (krok 91a) o miejscu decyduje arena, więc idzie pierwsza.
@@ -197,14 +205,13 @@ export class DeathScreen {
     const time = death.time === undefined ? '' : ` · CZAS ${formatRunTime(death.time)}`;
     this.score.setText(`${result}${time}${place}`);
     this.fillRunEnd(death);
-    const prompt = death.arenas ? BOSS_RUSH_TEXT.deathPrompt : death.source === 'floorSelect' ? FLOOR_SELECT_TEXT.deathPrompt : TOWER_PROMPT;
-    // Wersja mobilna (krok 96): zamiast klawiszy są przyciski dotykowe w tym samym miejscu.
-    this.prompt.setText(currentPlatform() === 'mobile' ? '' : prompt);
+    // Wersja mobilna (krok 96): zamiast klawiszy są przyciski dotykowe w tym samym miejscu (pusty napis).
+    this.prompt.setText(promptFor(death)[lastDevice.current]);
     if (death.nameEntry !== null) {
       this.header.setText('TWOJE IMIĘ NA TABLICY WYNIKÓW');
       const entry = [
         { text: `${death.nameEntry}_`, color: '#d8ccb0' },
-        { text: currentPlatform() === 'mobile' ? 'PODAJ IMIĘ PRZYCISKIEM PONIŻEJ' : 'ENTER — ZAPISZ · ESC — BEZ IMIENIA', color: '#9c8f74' },
+        { text: INPUT_HINTS.deathName[lastDevice.current], color: '#9c8f74' },
       ];
       this.rows.forEach((row, i) => row.setText(entry[i]?.text ?? '').setColor(entry[i]?.color ?? '#9c8f74'));
       this.icons.forEach((icon) => icon.setVisible(false));

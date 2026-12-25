@@ -27,6 +27,8 @@ interface KeyBindings {
   readonly arrows: MovementKeys;
   readonly dash: Phaser.Input.Keyboard.Key;
   readonly interact: Phaser.Input.Keyboard.Key;
+  /** Drugi klawisz interakcji (krok 254): Steam Deck w trybie pulpitu wysyła Enter z przycisku A. */
+  readonly interactAlt: Phaser.Input.Keyboard.Key;
   readonly ultimate: Phaser.Input.Keyboard.Key;
 }
 
@@ -92,6 +94,8 @@ export class InputController implements PlayerInput {
       arrows: { up: keyboard.addKey(K.UP), down: keyboard.addKey(K.DOWN), left: keyboard.addKey(K.LEFT), right: keyboard.addKey(K.RIGHT) },
       dash: keyboard.addKey(K.SPACE),
       interact: keyboard.addKey(K.E),
+      // Bez przechwytywania: Enter musi dalej działać na przyciskach stron DOM.
+      interactAlt: keyboard.addKey(K.ENTER, false),
       ultimate: keyboard.addKey(K.R),
     };
   }
@@ -145,7 +149,8 @@ export class InputController implements PlayerInput {
       attack: mouseAttack || (pad?.attack ?? false),
       dash,
       shoot: mouseShoot || (pad?.shoot ?? false),
-      interact: this.justDown('interact') || (pad?.interact ?? false),
+      // Enter tylko ze zdarzeń sceny (bez `rawKeys`): wciśnięty w pauzie, np. by pominąć 3-2-1, nie złoży ofiary.
+      interact: this.justDown('interact') || this.justDownAlt() || (pad?.interact ?? false),
       ultimate: this.justDown('ultimate') || (pad?.ultimate ?? false),
     };
   }
@@ -157,6 +162,10 @@ export class InputController implements PlayerInput {
     const phaser = Phaser.Input.Keyboard.JustDown(this.keys[key]);
     const raw = rawKeys.consumePress(this.keys[key].keyCode);
     return phaser || raw;
+  }
+
+  private justDownAlt(): boolean {
+    return this.keys !== null && Phaser.Input.Keyboard.JustDown(this.keys.interactAlt);
   }
 
   /**
