@@ -7914,3 +7914,23 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Czeka na ocenę** `#ocena`: siła i liczba galaret, czy piętro 2 i co-op są dość wymagające, płynność co-opu przy większym tłumie.
 
+## Krok 247 (laboratorium, gałąź `lab`): czasy walk z bossami i czas runu przy wyniku `#wyniki` `#bossowie` `#hud` `#decyzja`
+
+**Skąd (25.12.2026):** tester Leon (8 lat) biega od bossa do bossa; na propozycję licznika czasu i tabeli rekordów właściciel: „tak chcę jeszcze prosty zapisas h:min:sec obok wyniku”.
+
+**Co powstało:**
+- Stoper każdej walki z bossem pod jego paskiem, obok rekord do pobicia („CZAS 0:12.3 · REKORD 0:21.4 MISIEK”). Po walce czas nad kartami nagrody i pod miejscem paska; złoty przy nowym rekordzie.
+- Rekordy na ekranie głównym: środek przełącza co 7 s (albo po kliknięciu) tablice wyników ↔ „REKORDY BOSSÓW” ↔ „TWOJE CZASY” (gdy ktoś ma lepsze) ↔ co-op (gdy ktoś w nim grał). Bez nowej pozycji w menu.
+- Czas runu h:mm:ss przy wyniku: linia wyniku i wiersze tablic na ekranie końca oraz wiersze w menu.
+- Worker: kolumna `time_ms` w tablicach, nowa tabela `boss_times`, trasy `GET`/`POST /boss-times` (zapis tylko lepszych czasów), migracja `0006_times.sql`.
+
+**Decyzje:**
+- Liczy się czas gry: bez pauzy i wyboru kart, z czasem w komnatach pod piętrem. Czas runu jedzie w punkcie kontrolnym piętra; run zaczęty przed tym krokiem czasu nie pokazuje.
+- Czas nie wpływa na miejsce w rankingu — dalej decyduje złoto (areny: arena).
+- Rekord na bossa to najkrótszy czas bez podziału na bohaterów; co-op osobno. Runy spoza tablic (testowe, ze slotu) rekordów nie ustawiają.
+- Na wspólną listę trafiają czasy z imieniem; telefon ma rekordy tylko lokalne (jak tablice wyników).
+- W menu, gdy wpis ma czas, piętro zostaje tylko na ekranie końca (wiersz nie mieścił się w środku ekranu), a długie imię skraca się do 10 znaków.
+
+**Testy i weryfikacja:** `tests/systems/bossRecords.test.ts`, `tests/persistence/bossRecordStore.test.ts`, `tests/worker/index.test.ts`; `npm run build`, `npm run smoke`, `npm run smoke -- --coop` (po jednym potknięciu bota na schodach w każdym; powtórzone przejścia czyste); Chromium: walka, karty, ekran śmierci, menu, telefon.
+
+**Stan (25.12):** najpierw scalone do `main` i wdrożone, po słowach właściciela „wstrzymajmy się i działajmy na boku, jutro to scalimy, jak sobie dzisiaj pograją” cofnięte: `gh-pages` i worker wróciły do poprzednich wersji, `main` ma rewert (PR #191). W bazie D1 zostały puste kolumny `time_ms` i pusta tabela `boss_times` (stary worker ich nie używa). **Przy scalaniu do `main`:** wdrożyć worker (`npx wrangler deploy`; migracja już wykonana), potem grę.

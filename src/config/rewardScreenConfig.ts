@@ -100,6 +100,8 @@ export const REWARD_SCREEN = {
     headingY: 56,
     hintY: 112,
     pickerY: 136,
+    /** Krok 247: czas walki pod „kto wybiera” (co-op); w grze solo stoi na jego miejscu. */
+    bossTimeGap: 15,
     /** Odległość legendy od dołu kart. */
     legendGap: 22,
   },

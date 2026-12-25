@@ -52,6 +52,11 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Czasy walk z bossami i czas przy wyniku (krok 247)', 'Pod paskiem bossa leci stoper, po walce widać czas nad kartami, na ekranie końca i w menu stoi czas runu h:mm:ss. Środek menu przełącza się na rekordy bossów (samo albo po kliknięciu). Rekordy zapisują się tylko w zwykłym runie z menu; linki prosto na bossa pokazują sam stoper. W laboratorium rekordy są lokalne.', [
+      ['zwykła gra (zapisuje rekordy)', './'],
+      ['prosto na pierwszego bossa (sam stoper)', './?hero={hero}&floor=1&seed=7&boss=1'],
+      ['na telefonie', './mobile.html'],
+    ], '2026-12-25'],
     ['Galarety, trudniejsze 2. piętro i gęstszy co-op (krok 246)', 'Na każdym piętrze leżą galarety w innym kolorze. Śpią płasko, aż w nie wejdziesz albo uderzysz; potem pełzną, biją wręcz i spowalniają każdego, kto stoi w środku (dash przez nie przelatuje). Piętro 2 ma więcej wrogów i większe fale, a co-op dużo gęstszy tłum.', [
       ['piętro 2', './?hero={hero}&floor=2&seed=7&items=auto'],
       ['piętro 2 w co-opie z botem', './?hero={hero}&bot=1&floor=2&seed=7&items=auto'],
