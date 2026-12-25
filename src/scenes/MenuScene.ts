@@ -27,7 +27,7 @@ import { BOARD_ORDER, createBoardHighscores } from '@/persistence/highscoreBoard
 import { SeenRankStorage } from '@/persistence/SeenRankStorage';
 import { buildStartBoard, startBoardLines } from '@/systems/startScoreboard';
 import { createBossRecordStore } from '@/persistence/BossRecordStore';
-import { bossRecordPages } from '@/systems/BossRecords';
+import { bossRecordSections } from '@/systems/BossRecords';
 import type { StartBoardLine } from '@/systems/startScoreboard';
 import type { ScoreEntry } from '@/systems/Highscores';
 import { StartScoresPanel } from '@/effects/StartScoresPanel';
@@ -229,7 +229,7 @@ export class MenuScene extends Phaser.Scene {
     const records = createBossRecordStore();
     this.scoresPanel.show(
       boards.map(({ id, scores }) => lines(id, scores.localEntries(), [], scores.hasRemote ? titles[id].pending : titles[id].local)),
-      bossRecordPages(records.shared(), records.own()),
+      bossRecordSections(records.shared(), records.own()),
     );
     if (!boards.some(({ scores }) => scores.hasRemote)) return;
     const [shared] = await Promise.all([Promise.all(boards.map(({ scores }) => scores.fetchShared())), records.sync()]);
@@ -241,7 +241,7 @@ export class MenuScene extends Phaser.Scene {
         const local = scores.localEntries();
         return remote ? lines(id, remote, local, titles[id].shared) : lines(id, local, [], titles[id].local);
       }),
-      bossRecordPages(records.shared(), records.own()),
+      bossRecordSections(records.shared(), records.own()),
     );
   }
 

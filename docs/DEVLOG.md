@@ -8061,3 +8061,19 @@ Właściciel 25.12 (po wdrożeniu kroku 255): „Zmień jeszcze przypisanie guzi
 - Zmienione: `FLOOR_GUARDIAN.name` (karta wejścia, pasek życia, baner wściekłości, wybór piętra) i etykieta w `BOSS_RECORD_ORDER` (rekordy w menu, czas po walce); opisy na stronach podglądu, README i CLAUDE.md. Tytuł „Król Szlamu” zostaje.
 - Rekordy czasu nie giną: kluczem jest `BossId.FloorGuardian` (`floor-guardian`), a nie nazwa. Zapisy, tablica w przeglądarce i worker bez zmian.
 - Tylko `lab`; do `main` idzie ze scaleniem 26.12.
+
+## Krok 258 (laboratorium, gałąź `lab`): menu przełącza wyniki i czasy `#decyzja`
+
+**Prośba właściciela (25.12):** „Może dodajmy jakiś przełącznik albo raz na 10 sekund niech przełącza się widok wyników ze wspinaczki na widok z wynikiem czasowym. Na górze solo, na dole co-op.”
+
+**Co powstało:**
+- Środek menu ma dwa widoki i przełącznik **WYNIKI · CZASY** nad nimi; zmieniają się same co 10 s, klik (stuknięcie) w środek zmienia od razu.
+- **WYNIKI** — bez zmian w treści: wspinaczka i areny (solo) na górze, co-op na dole.
+- **CZASY** — „CZASY SOLO” na górze, „CZASY CO-OP” na dole; czasy walk z bossami z kroku 247.
+
+**Decyzje (do oceny):**
+- „Wynik czasowy” = czasy bossów (czas całego runu stoi już przy wyniku).
+- W widoku czasów są tylko pokonani bossowie: pełna lista z kreskami w obu trybach nachodziła na logo.
+- Osobna strona „Twoje czasy” wypadła; własny rekord dalej ma inny kolor, a najlepszy własny czas widać po walce.
+
+**Testy i weryfikacja:** `npm run build`; zrzuty obu widoków w przeglądarce (przykładowe dane).

@@ -7,8 +7,8 @@ export const BOSS_RECORD_CONFIG = {
   /** Ostatnio pobrane wspólne rekordy — walka porównuje się z nimi bez czekania na sieć. */
   sharedKey: 'tower-crawler.boss-records.shared.v1',
   path: '/boss-times',
-  /** Ekran główny: co tyle środek przełącza tablice wyników ↔ rekordy bossów. */
-  rotateMs: 7000,
+  /** Ekran główny: co tyle środek przełącza widok wyników ↔ widok czasów (krok 258). */
+  rotateMs: 10_000,
   /** Komunikat z czasem po walce. */
   toastMs: 4500,
 } as const;
@@ -25,9 +25,10 @@ export const BOSS_RECORD_ORDER: ReadonlyArray<{ readonly id: BossId; readonly la
 ];
 
 export const BOSS_RECORD_TEXT = {
-  records: 'REKORDY BOSSÓW',
-  own: 'TWOJE CZASY',
-  coop: 'BOSSOWIE W CO-OPIE',
+  /** Przełącznik nad tablicami (krok 258): widok wyników i widok czasów. */
+  tabs: ['WYNIKI', 'CZASY'],
+  solo: 'CZASY SOLO',
+  coop: 'CZASY CO-OP',
   empty: 'pokonaj bossa, żeby wpisać czas',
   /** Pod paskiem bossa w trakcie walki. */
   timer: (time: string, record: string | null, holder: string | null): string =>

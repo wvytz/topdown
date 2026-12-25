@@ -86,34 +86,29 @@ export class BossTimer {
   }
 }
 
-/** Sekcja tablicy na ekranie głównym: każdy boss wspinaczki w kolejności pięter, „—” gdy bez czasu. */
+/**
+ * Sekcja tablicy na ekranie głównym: pokonani bossowie w kolejności pięter (bossowie bez czasu nie zajmują wierszy,
+ * inaczej solo i co-op razem nie mieszczą się nad logo); bez żadnego czasu — jedna linijka zachęty.
+ */
 export function bossRecordLines(records: readonly BossRecord[], own: readonly BossRecord[], coop: boolean, title: string): StartBoardLine[] {
   const lines: StartBoardLine[] = [{ text: title, tone: 'title' }];
   for (const { id, label } of BOSS_RECORD_ORDER) {
     const record = findRecord(records, id, coop);
-    if (!record) {
-      lines.push({ text: `${label}  —`, tone: 'dim', hero: null });
-      continue;
-    }
+    if (!record) continue;
     const mine = findRecord(own, id, coop);
     const isOwn = mine !== null && mine.time <= record.time;
     const holder = record.name ? `  ${record.name}` : '';
     lines.push({ text: `${label}  ${formatBossTime(record.time)}${holder}`, tone: isOwn ? 'own' : 'item', hero: knownHero(record.hero) });
   }
+  if (lines.length === 1) lines.push({ text: BOSS_RECORD_TEXT.empty, tone: 'dim' });
   return lines;
 }
 
 /**
- * Strony środka ekranu głównego z rekordami: rekordy (wszyscy), „twoje czasy”, gdy różnią się od rekordów,
- * i co-op, gdy ktoś w nim grał. Bez żadnego czasu — brak stron (tablice wyników stoją same).
+ * Widok czasów na ekranie głównym (krok 258): solo na górze, co-op na dole — najlepsze czasy wspólne i własne.
+ * Widok jest zawsze (także bez czasów), żeby przełącznik miał dokąd przejść.
  */
-export function bossRecordPages(shared: readonly BossRecord[], own: readonly BossRecord[]): StartBoardLine[][] {
+export function bossRecordSections(shared: readonly BossRecord[], own: readonly BossRecord[]): StartBoardLine[][] {
   const best = mergeRecords(shared, own);
-  const pages: StartBoardLine[][] = [];
-  const solo = (list: readonly BossRecord[]) => list.filter((r) => !r.coop);
-  if (solo(best).length > 0) pages.push(bossRecordLines(best, own, false, BOSS_RECORD_TEXT.records));
-  const beaten = solo(own).some((mine) => (findRecord(best, mine.boss, false)?.time ?? mine.time) < mine.time);
-  if (beaten) pages.push(bossRecordLines(own, own, false, BOSS_RECORD_TEXT.own));
-  if (best.some((r) => r.coop)) pages.push(bossRecordLines(best, own, true, BOSS_RECORD_TEXT.coop));
-  return pages;
+  return [bossRecordLines(best, own, false, BOSS_RECORD_TEXT.solo), bossRecordLines(best, own, true, BOSS_RECORD_TEXT.coop)];
 }
