@@ -27,7 +27,7 @@ export const ROOM_EVENT_CONFIG: RoomEventConfig = {
     warnFraction: 0.25,
     /** Promień światła pochodni na starcie i tuż przed zgaśnięciem (px). */
     lightRadius: { full: 120, end: 40 },
-    /** Po wyzwaniu (wygranym i przegranym) słup postoi tyle i znika — świecący wyglądał jak kapliczka (krok 242). */
+    /** Po wyzwaniu (wygranym i przegranym) słup postoi tyle i znika — świecący wyglądał jak kapliczka (krok 245). */
     vanish: { holdMs: 900, fadeMs: 600 },
   },
   /** „Złoto ucieka”: sakiewka na nóżkach umyka bohaterom; złapana pęka złotem, po czasie zapada się w szczelinę. */

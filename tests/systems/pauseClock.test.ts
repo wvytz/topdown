@@ -60,4 +60,26 @@ describe('autoPauseEnabled', () => {
     expect(autoPauseEnabled({ ...base, search: '?autopause=0' }, 'autopause')).toBe(false);
     expect(autoPauseEnabled({ ...base, dev: true, search: '?x=1&autopause=1' }, 'autopause')).toBe(true);
   });
+
+  it('powrót z próby pod piętrem cofa czas gry do chwili zejścia (krok 222)', () => {
+    const clock = new PauseClock();
+    clock.shift(1000);
+    const mark = clock.mark();
+    clock.shift(9000);
+    clock.skipSince(mark);
+    expect(clock.shift(9016)).toBe(1016);
+  });
+
+  it('pauza w trakcie próby nie jest wycinana drugi raz (krok 244)', () => {
+    const clock = new PauseClock();
+    clock.shift(1000);
+    const mark = clock.mark();
+    clock.shift(3000);
+    clock.begin();
+    clock.shift(8000);
+    clock.end();
+    clock.shift(9000);
+    clock.skipSince(mark);
+    expect(clock.shift(9016)).toBe(1016);
+  });
 });

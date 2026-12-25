@@ -68,6 +68,8 @@ export class HitstopClock {
   reset(): void {
     this.pendingMs = 0;
     this.holdUntil = -Infinity;
+    // Czas gry potrafi się cofnąć (powrót z próby pod piętrem, krok 244) — przerwa nie może liczyć się od „przyszłości”.
+    this.lastAt = -Infinity;
   }
 }
 
