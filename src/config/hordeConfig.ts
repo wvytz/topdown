@@ -8,7 +8,8 @@ import type { HordeConfig } from '@/systems/Horde';
  */
 export const HORDE_CONFIG: HordeConfig = {
   /** Szansa na nawałę w zwykłym pokoju wg piętra (indeks = piętro − 1, dalej ostatnia). Piętro 1 — nauka. */
-  roomChanceByFloor: [0.5, 0.8, 1],
+  // Krok 246 (`#decyzja`: trudniejsze 2. piętro): piętro 2 — nawała w każdym zwykłym pokoju (było 0,8).
+  roomChanceByFloor: [0.5, 1, 1],
   /** Liczba fal wg piętra (indeks = piętro − 1, dalej ostatnia). */
   wavesByFloor: [1, 2, 2, 2, 3, 3, 3],
   /**
@@ -18,8 +19,10 @@ export const HORDE_CONFIG: HordeConfig = {
   soloMaxWaves: 2,
   /** Stworków w fali: baza + przyrost na piętro, z sufitem. */
   perWave: { base: 4, perFloor: 0.5, max: 8 },
-  /** Co-op: dodatkowe stworki w każdej fali. */
-  coopExtraPerWave: 2,
+  /** Krok 246: dodatek do każdej fali na danym piętrze (indeks = piętro − 1, dalej ostatnia) — piętro 2: +2. */
+  extraPerWaveByFloor: [0, 2, 0],
+  /** Co-op: dodatkowe stworki w każdej fali (krok 246: 4, było 2 — zagęszczenie na życzenie właściciela). */
+  coopExtraPerWave: 4,
   /** Pierwsza fala chwilę po wejściu (bohater widzi pokój, zanim ruszy tłum). */
   firstWaveDelayMs: 500,
   /** Następna fala, gdy z poprzednich żyje najwyżej tylu … */
@@ -35,4 +38,6 @@ export const HORDE_CONFIG: HordeConfig = {
   entryMarginTiles: 1,
   /** Sufit żywych wrogów na piętrze (wydajność na telefonie — raport z 30.10); nadmiar czeka w kolejce. */
   maxAliveEnemies: 22,
+  /** Co-op (tylko PC) mieści gęstszy tłum (krok 246). */
+  coopMaxAliveEnemies: 34,
 };

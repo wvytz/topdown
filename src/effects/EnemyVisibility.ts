@@ -5,6 +5,8 @@ import { partyVisibility } from '@/systems/lighting';
 
 /** Klucz danych sprite'a z jego widocznością w świetle — cień postaci (GroundShadow) bierze z niego alfę. */
 export const LIGHT_VISIBILITY_KEY = 'lightVisibility';
+/** Własna przezroczystość postaci (galareta z bohaterem w środku, krok 246) — mnożona przez widoczność w świetle. */
+export const ALPHA_SCALE_KEY = 'alphaScale';
 
 export interface EnemyVisibilityDeps {
   readonly profile: AmbientProfile;
@@ -31,7 +33,8 @@ export class EnemyVisibility {
     const players = this.deps.players();
     for (const actor of this.deps.actors()) {
       const visibility = partyVisibility(actor, players, profile, lights, revealStrength);
-      actor.setAlpha(visibility).setData(LIGHT_VISIBILITY_KEY, visibility);
+      const scale = (actor.getData(ALPHA_SCALE_KEY) as number | undefined) ?? 1;
+      actor.setAlpha(visibility * scale).setData(LIGHT_VISIBILITY_KEY, visibility);
     }
   }
 }

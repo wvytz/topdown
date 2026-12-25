@@ -16,7 +16,7 @@ describe('balans co-opu (etap C6)', () => {
     expect(balance.enemyHpMultiplier).toBeGreaterThan(1);
     expect(balance.bossHpMultiplier).toBeGreaterThan(1);
     expect(withHpMultiplier({ maxHp: 40 }, 1.4).maxHp).toBe(56);
-    expect(withExtraEnemies(getEncounterConfigForFloor(1), balance.extraEnemiesPerRoom).enemiesPerRoom).toEqual({ min: 2, max: 3 });
+    expect(withExtraEnemies(getEncounterConfigForFloor(1), balance.extraEnemiesPerRoom).enemiesPerRoom).toEqual({ min: 3, max: 4 });
   });
 
   it('HP co najmniej 1', () => {

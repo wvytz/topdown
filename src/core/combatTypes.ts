@@ -8,6 +8,8 @@ export enum EnemyType {
   Nester = 'nester',
   /** Czyhacz (krok 123): czeka w kryjówce przy ścianie (trumna, mur, kokon…), wyskakuje doskokiem i tnie seriami. */
   Lurker = 'lurker',
+  /** Galareta (krok 246): leży płasko na posadzce; budzi ją wejście w nią albo cios. Spowalnia tych w środku i bije wręcz. */
+  Jelly = 'jelly',
 }
 
 /** Rytm przenikania upiora: tyle ms cielesny, potem tyle bezcielesny (w pętli). */
@@ -101,6 +103,15 @@ export enum EnemyVariant {
   Froglet = 'froglet',
   /** Czyhacz Bocianiego Ogrodu (krok U8g): Cierniak z żywopłotu pod murem. */
   ThornLurker = 'thorn-lurker',
+  /** Galarety biomów (krok 246): ta sama galareta, na każdym piętrze w innym kolorze. */
+  GreenJelly = 'green-jelly',
+  PaleJelly = 'pale-jelly',
+  PinkJelly = 'pink-jelly',
+  VioletJelly = 'violet-jelly',
+  EmberJelly = 'ember-jelly',
+  AmberJelly = 'amber-jelly',
+  BlueJelly = 'blue-jelly',
+  RedJelly = 'red-jelly',
 }
 
 /** Stany maszyny stanów AI (wg GDD: IDLE, CHASE, ATTACK). */
@@ -466,6 +477,16 @@ export interface EnemyViewRule {
   readonly retreatSlack: number;
 }
 
+/**
+ * Wchłanianie (krok 246, galareta): w ciało można wejść — to ją budzi (tak jak cios), a póki bohater jest w środku
+ * (i `lingerMs` po wyjściu), chodzi wolniej o `slowPct`. Przez `wakeMs` galareta się wypiętrza i jeszcze nie bije.
+ */
+export interface EngulfDefinition {
+  readonly slowPct: number;
+  readonly lingerMs: number;
+  readonly wakeMs: number;
+}
+
 export interface EnemyDefinition {
   readonly type: EnemyType;
   readonly variant: EnemyVariant;
@@ -477,6 +498,8 @@ export interface EnemyDefinition {
   readonly behaviour: EnemyBehaviour;
   /** Przenikanie upiora (krok 49): na przemian cielesny i bezcielesny (wtedy nietykalny i nie atakuje). */
   readonly phasing?: PhasingDefinition;
+  /** Galareta (krok 246): można w nią wejść; brak = zwykłe ciało. */
+  readonly engulf?: EngulfDefinition;
   /** Cechy elity (krok 42); brak albo pusto = zwykły wróg. */
   readonly affixes?: readonly EliteAffix[];
 }

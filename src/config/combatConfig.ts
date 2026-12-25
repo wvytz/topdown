@@ -154,6 +154,28 @@ export const ENEMY_DEFINITIONS: Readonly<Record<EnemyType, EnemyDefinition>> = {
       series: { hits: 2, gapMs: 220, breatherMs: 800 },
     },
   },
+  // Galareta (krok 246, pomysł właściciela): leży płasko, aż ktoś w nią wejdzie albo ją uderzy; potem pełznie wolno,
+  // bije wręcz krótko i spowalnia o 45% tego, kto stoi w środku. Dash przez nią przelatuje.
+  [EnemyType.Jelly]: {
+    type: EnemyType.Jelly,
+    variant: EnemyVariant.GreenJelly,
+    radius: 13,
+    color: 0x5ac45a,
+    maxHp: 40, // barbarzyńca: 3 ciosy
+    moveSpeed: 55,
+    behaviour: { aggroRange: 240 },
+    attack: {
+      kind: EnemyAttackKind.Melee,
+      damage: 9,
+      // Zasięg startu mały: galareta wpełza na bohatera, zanim uderzy (i prawie go nie wypycha ze środka).
+      range: 12,
+      hitRange: 36,
+      windupMs: 450,
+      cooldownMs: 1100,
+      knockback: 30,
+    },
+    engulf: { slowPct: 0.45, lingerMs: 300, wakeMs: 450 },
+  },
 };
 
 /** Wylęg Gniazdownika (krok 122) z innym stworkiem — rytm i limity jak u archetypu. */
@@ -482,6 +504,16 @@ export const ENEMY_VARIANTS: Readonly<Record<EnemyVariant, EnemyVariantDefinitio
   [EnemyVariant.Toad]: { type: EnemyType.Nester, color: 0x5a6a3a, attack: broodAttack(EnemyVariant.Froglet) },
   [EnemyVariant.Froglet]: broodling(0x7ab04a),
   [EnemyVariant.ThornLurker]: { type: EnemyType.Lurker, color: 0x3a5a3a },
+  // Galarety biomów (krok 246): różni je tylko kolor — ruiny zielona, Grzybnia różowa, Cmentarzysko fioletowa,
+  // Piekło pomarańczowa, palarnia bursztynowa, Lustrzana komnata błękitna, Bociani Ogród czerwona.
+  [EnemyVariant.GreenJelly]: { type: EnemyType.Jelly },
+  [EnemyVariant.PaleJelly]: { type: EnemyType.Jelly, color: 0xd8d4e8 },
+  [EnemyVariant.PinkJelly]: { type: EnemyType.Jelly, color: 0xe0609a },
+  [EnemyVariant.VioletJelly]: { type: EnemyType.Jelly, color: 0x9a6ae0 },
+  [EnemyVariant.EmberJelly]: { type: EnemyType.Jelly, color: 0xf07820 },
+  [EnemyVariant.AmberJelly]: { type: EnemyType.Jelly, color: 0xd8b830 },
+  [EnemyVariant.BlueJelly]: { type: EnemyType.Jelly, color: 0x3a78e0 },
+  [EnemyVariant.RedJelly]: { type: EnemyType.Jelly, color: 0xd83a48 },
 };
 
 /** Wrogowie strzelają tylko z widoku gracza (krok 18): przy zoomie 2,0 widać mniej świata niż przy 1,5. */
@@ -551,14 +583,15 @@ export const PLAYER_STATUS_RESISTANCE: StatusResistance = {
 };
 
 /**
- * Celowo mało przeciwników: 1–2 na pokój. Liczba rośnie tylko razem z liczbą pokojów,
+ * Celowo mało przeciwników: 1–2 na pokój (piętro 2: 2–3, krok 246; galarety i nawała są poza tym). Liczba rośnie tylko razem z liczbą pokojów,
  * a trudność głównie przez ENEMY_SCALING (HP/obrażenia).
  * Gniazdownik (krok 122) zastępuje jednego z nich co kilka pokojów; jego czerwie są poza tym limitem
  * (decyzja właściciela — lokacje były zbyt puste). Na piętrze 1 rzadziej (nauka).
  */
 export function getEncounterConfigForFloor(floor: number): EncounterConfig {
   return {
-    enemiesPerRoom: { min: 1, max: 2 },
+    // Krok 246 (decyzja właściciela: „zwiększ trudność drugiego poziomu”): piętro 2 ma 2–3 wrogów na pokój.
+    enemiesPerRoom: floor === 2 ? { min: 2, max: 3 } : { min: 1, max: 2 },
     kiterChance: floor === 1 ? 0.25 : 0.35,
     nester: { roomChance: floor === 1 ? 0.2 : 0.3, minRoomSide: 6, maxPerFloor: 3 },
     // Czyhacz (krok 123): rzadszy od gniazda — 1 na piętro w pierwszym kręgu wieży, potem 2.

@@ -1,3 +1,4 @@
+import { RENDER_DEPTH } from '@/config/renderLayers';
 import { BossAttackKind, BossId } from '@/core/bossTypes';
 import type { CombatDecalKind } from '@/config/dressingConfig';
 import { EnemyVariant } from '@/core/combatTypes';
@@ -53,6 +54,26 @@ function broodSheet(name: string, action: 'birth' | 'bite') {
     animations: {
       crawl: { frames: [0, 1, 2, 3], loop: true },
       [action]: { frames: [4, 5, 6, 7], loop: false },
+    },
+  } as const satisfies SpriteSheetDef;
+}
+
+/** Arkusz galarety (krok 246, tools/jelly_sprites.py): 48×48, 8 kierunków; 0–3 śpi, 4–7 pełznie, 8–11 wypiętrza się, 12–15 bije. */
+function jellySheet(color: string) {
+  return {
+    key: `sheet-jelly-${color}`,
+    url: `assets/sprites/jelly-${color}.png`,
+    frameWidth: 48,
+    frameHeight: 48,
+    sheetWidth: 768,
+    sheetHeight: 384,
+    directions: 8,
+    fps: SPRITE_FPS,
+    animations: {
+      sleep: { frames: [0, 1, 2, 3], loop: true, fps: 4 },
+      crawl: { frames: [4, 5, 6, 7], loop: true },
+      rise: { frames: [8, 9, 10, 11], loop: false },
+      slam: { frames: [12, 13, 14, 15], loop: false },
     },
   } as const satisfies SpriteSheetDef;
 }
@@ -1271,6 +1292,14 @@ export const SPRITE_SHEETS = {
     },
   },
   // Gniazdownicy i ich stworki (kroki 122–122a, tools/brood_sprites.py).
+  jellyGreen: jellySheet('green'),
+  jellyPale: jellySheet('pale'),
+  jellyPink: jellySheet('pink'),
+  jellyViolet: jellySheet('violet'),
+  jellyEmber: jellySheet('ember'),
+  jellyAmber: jellySheet('amber'),
+  jellyBlue: jellySheet('blue'),
+  jellyRed: jellySheet('red'),
   broodSac: broodSheet('brood-sac', 'birth'),
   grub: broodSheet('grub', 'bite'),
   silkMother: broodSheet('silk-mother', 'birth'),
@@ -1981,6 +2010,19 @@ function broodlingVisual(sheet: SpriteSheetId): EnemyVisual {
   return { sheet, move: 'crawl', attack: 'bite', groundShadow: { width: 12, height: 6, offsetX: 0, offsetY: 3 } };
 }
 
+function jellyVisual(sheet: SpriteSheetId): EnemyVisual {
+  return { sheet, move: 'crawl', attack: 'slam' };
+}
+
+/** Galareta (krok 246): wypiętrzenie, głębia śpiącej (na posadzce) i tej z bohaterem w środku (nad nim, prześwituje). */
+export const JELLY_VISUAL = {
+  sleep: 'sleep',
+  rise: 'rise',
+  dormantDepth: RENDER_DEPTH.floorHazard + 0.05,
+  engulfDepth: RENDER_DEPTH.player + 0.2,
+  engulfAlpha: 0.6,
+} as const;
+
 /** Wygląd każdego wariantu wroga (krok 23b: warianty biomów). */
 export const ENEMY_VISUALS: Readonly<Record<EnemyVariant, EnemyVisual>> = {
   [EnemyVariant.TrashcanMan]: { sheet: 'trashcanMan', move: 'walk', idle: 'idle', groundShadow: WALKER_SHADOW },
@@ -2015,6 +2057,15 @@ export const ENEMY_VISUALS: Readonly<Record<EnemyVariant, EnemyVisual>> = {
   [EnemyVariant.Ghost]: { sheet: 'ghost', move: 'float', attack: 'grasp', aboveDarkness: true },
   [EnemyVariant.GreatGhost]: { sheet: 'greatGhost', move: 'float', attack: 'grasp', aboveDarkness: true },
   // Gniazdownicy i stworki (kroki 122–122a) pełzną przy ziemi: płaskie cienie.
+  // Galarety (krok 246): płaska kałuża bez cienia od silnika (ma ciemniejszy brzeg).
+  [EnemyVariant.GreenJelly]: jellyVisual('jellyGreen'),
+  [EnemyVariant.PaleJelly]: jellyVisual('jellyPale'),
+  [EnemyVariant.PinkJelly]: jellyVisual('jellyPink'),
+  [EnemyVariant.VioletJelly]: jellyVisual('jellyViolet'),
+  [EnemyVariant.EmberJelly]: jellyVisual('jellyEmber'),
+  [EnemyVariant.AmberJelly]: jellyVisual('jellyAmber'),
+  [EnemyVariant.BlueJelly]: jellyVisual('jellyBlue'),
+  [EnemyVariant.RedJelly]: jellyVisual('jellyRed'),
   [EnemyVariant.BroodSac]: nestVisual('broodSac'),
   [EnemyVariant.Grub]: broodlingVisual('grub'),
   [EnemyVariant.SilkMother]: nestVisual('silkMother'),

@@ -11,12 +11,14 @@ const def = (type: EnemyType, variant: EnemyVariant) => enemyDefinitionFor(ENEMY
 describe('warianty wrogów (krok 23b)', () => {
   it('ruiny: Trashcan i mag; leże: pająk i nietoperz — te same archetypy', () => {
     expect(BIOMES[BiomeId.TowerRuins].enemyVariants).toEqual({
+      [EnemyType.Jelly]: EnemyVariant.GreenJelly,
       [EnemyType.Rusher]: EnemyVariant.TrashcanMan,
       [EnemyType.Kiter]: EnemyVariant.DemonMage,
       [EnemyType.Nester]: EnemyVariant.BroodSac,
       [EnemyType.Lurker]: EnemyVariant.StoneLurker,
     });
     expect(BIOMES[BiomeId.SpiderLair].enemyVariants).toEqual({
+      [EnemyType.Jelly]: EnemyVariant.PaleJelly,
       [EnemyType.Rusher]: EnemyVariant.CaveSpider,
       [EnemyType.Kiter]: EnemyVariant.Bat,
       [EnemyType.Nester]: EnemyVariant.SilkMother,
@@ -92,6 +94,7 @@ describe('isHitByWave — fala-półksiężyc', () => {
 describe('wrogowie Grzybni (krok 28b)', () => {
   it('Grzybnia: zarażony pająk (Rusher) i grzybiec (Kiter)', () => {
     expect(BIOMES[BiomeId.FungalGrove].enemyVariants).toEqual({
+      [EnemyType.Jelly]: EnemyVariant.PinkJelly,
       [EnemyType.Rusher]: EnemyVariant.InfectedSpider,
       [EnemyType.Kiter]: EnemyVariant.Fungoid,
       [EnemyType.Nester]: EnemyVariant.Puffcap,
@@ -133,6 +136,7 @@ describe('wrogowie Grzybni (krok 28b)', () => {
 describe('wrogowie Cmentarzyska (krok 32b)', () => {
   it('Cmentarzysko: zarażony (Rusher) i siewca (Kiter)', () => {
     expect(BIOMES[BiomeId.Graveyard].enemyVariants).toEqual({
+      [EnemyType.Jelly]: EnemyVariant.VioletJelly,
       [EnemyType.Rusher]: EnemyVariant.Zombie,
       [EnemyType.Kiter]: EnemyVariant.Sower,
       [EnemyType.Nester]: EnemyVariant.Necromancer,

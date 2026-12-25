@@ -13,6 +13,7 @@ export interface HordeConfig {
   /** Sufit liczby fal w grze solo (krok 212); co-op bez sufitu — `wavesByFloor` obowiązuje w całości. */
   readonly soloMaxWaves: number;
   readonly perWave: { readonly base: number; readonly perFloor: number; readonly max: number };
+  readonly extraPerWaveByFloor: readonly number[];
   readonly coopExtraPerWave: number;
   readonly firstWaveDelayMs: number;
   readonly nextWhenAliveAtMost: number;
@@ -22,6 +23,7 @@ export interface HordeConfig {
   readonly minPlayerDistanceTiles: number;
   readonly entryMarginTiles: number;
   readonly maxAliveEnemies: number;
+  readonly coopMaxAliveEnemies: number;
 }
 
 /** Plan nawały jednego pokoju: liczebność kolejnych fal. */
@@ -37,7 +39,7 @@ function byFloor(table: readonly number[], floor: number): number {
 /** Liczebność fali na piętrze (bez co-opu). */
 export function hordeWaveSize(config: HordeConfig, floor: number): number {
   const { base, perFloor, max } = config.perWave;
-  return Math.min(max, Math.round(base + perFloor * Math.max(0, floor - 1)));
+  return Math.min(max, Math.round(base + perFloor * Math.max(0, floor - 1))) + byFloor(config.extraPerWaveByFloor, floor);
 }
 
 /**

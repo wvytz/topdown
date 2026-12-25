@@ -84,7 +84,7 @@ export class HordeManager {
   spawnAround(at: Vector2, count: number): void {
     const { minion, scene, config } = this.deps;
     if (!minion) return;
-    const room = hordeRoomForSpawn(count, this.deps.enemies.aliveCount + this.pendingCount, config.maxAliveEnemies);
+    const room = hordeRoomForSpawn(count, this.deps.enemies.crowdCount + this.pendingCount, this.maxAlive);
     for (let i = 0; i < room; i++) {
       const angle = (i / Math.max(1, room)) * Math.PI * 2;
       const position = { x: at.x + Math.cos(angle) * 18, y: at.y + Math.sin(angle) * 18 };
@@ -97,6 +97,12 @@ export class HordeManager {
     return this.rooms.find((r) => r.room.id === roomId)?.state.currentPhase ?? null;
   }
 
+  /** Sufit żywych wrogów: co-op ma wyższy (krok 246). */
+  private get maxAlive(): number {
+    const { party, config } = this.deps;
+    return party.members.length > 1 ? config.coopMaxAliveEnemies : config.maxAliveEnemies;
+  }
+
   private get pendingCount(): number {
     return this.loose.length + this.rooms.reduce((sum, r) => sum + r.pending.length, 0);
   }
@@ -104,7 +110,7 @@ export class HordeManager {
   /** Wypuszcza z kolejki fali tyle stworków, ile mieści sufit, na wolnych kaflach z dala od bohaterów. */
   private release(horde: HordeRoom, heroTiles: readonly { x: number; y: number }[], now: number): void {
     const { config, floor, rng, scene } = this.deps;
-    const room = hordeRoomForSpawn(horde.queued, this.deps.enemies.aliveCount + this.pendingCount, config.maxAliveEnemies);
+    const room = hordeRoomForSpawn(horde.queued, this.deps.enemies.crowdCount + this.pendingCount, this.maxAlive);
     if (room <= 0) return;
     const tiles = pickHordeTiles(floor, horde.room, heroTiles, room, config.minPlayerDistanceTiles, rng);
     for (const tile of tiles) {

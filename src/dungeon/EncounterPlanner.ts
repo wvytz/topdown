@@ -113,3 +113,45 @@ export function assignLurkers(floor: DungeonFloor, spawns: readonly EnemySpawn[]
   }
   return result;
 }
+
+/** Galarety (krok 246): szansa na pokój, ile w pokoju, najkrótszy bok pokoju i odstęp od wejść (kafle). */
+export interface JellyPlacement {
+  readonly roomChance: number;
+  readonly perRoom: IntRange;
+  readonly minRoomSide: number;
+  readonly doorDistanceTiles: number;
+}
+
+/**
+ * Galarety (krok 246) stoją dodatkowo — nie zastępują innych wrogów. Tylko zwykłe pokoje; kafel podłogi z marginesem
+ * od ścian, z dala od wejść (nie wchodzi się w galaretę z progu), od innych wrogów (`occupied`) i od siebie nawzajem.
+ * Własny strumień RNG: rozmieszczenie reszty piętra zostaje jak dotąd.
+ */
+export function planJellies(floor: DungeonFloor, placement: JellyPlacement, occupied: readonly TilePoint[], rng: Rng): EnemySpawn[] {
+  const spawns: EnemySpawn[] = [];
+  const near = (a: TilePoint, b: TilePoint, d: number) => Math.abs(a.x - b.x) <= d && Math.abs(a.y - b.y) <= d;
+  for (const room of floor.rooms) {
+    if (room.kind !== RoomKind.Normal) continue;
+    // Zawsze dwa losowania na pokój przed wyborem kafli — pokój nie zależy od wielkości poprzednich.
+    const roll = rng.chance(placement.roomChance);
+    const count = rng.int(placement.perRoom.min, placement.perRoom.max);
+    if (!roll || Math.min(room.width, room.height) < placement.minRoomSide) continue;
+    const doors = findRoomEntrances(floor, room);
+    let free: TilePoint[] = [];
+    for (let y = room.y + 1; y < room.y + room.height - 1; y++) {
+      for (let x = room.x + 1; x < room.x + room.width - 1; x++) {
+        const tile = { x, y };
+        if (floor.tiles[y * floor.width + x] !== TileType.Floor) continue;
+        if (doors.some((door) => near(door, tile, placement.doorDistanceTiles))) continue;
+        if (occupied.some((other) => near(other, tile, 0))) continue;
+        free.push(tile);
+      }
+    }
+    for (let i = 0; i < count && free.length > 0; i++) {
+      const tile = free[rng.int(0, free.length - 1)]!;
+      spawns.push({ type: EnemyType.Jelly, tile, room: room.id });
+      free = free.filter((other) => !near(other, tile, 1));
+    }
+  }
+  return spawns;
+}

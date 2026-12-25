@@ -140,7 +140,8 @@ import { planRoomEvents } from '@/systems/RoomEvents';
 import { hordeMinionVariant, isInsideRoom, planHordeRooms } from '@/systems/Horde';
 import { DungeonGenerator } from '@/dungeon/DungeonGenerator';
 import { DungeonView } from '@/dungeon/DungeonView';
-import { assignLurkers, assignNesters, planEncounters } from '@/dungeon/EncounterPlanner';
+import { assignLurkers, assignNesters, planEncounters, planJellies } from '@/dungeon/EncounterPlanner';
+import { jellyPlacementForFloor } from '@/config/jellyConfig';
 import { isStairsTile, runStairsCorner } from '@/dungeon/stairs';
 import { dressFloor } from '@/dungeon/FloorDressing';
 import type { DressedFloor } from '@/dungeon/FloorDressing';
@@ -307,6 +308,7 @@ const DART_SEED_SALT = 0xda27;
 const BREAKABLE_SEED_SALT = 0xb7ea;
 const AMBIENT_SEED_SALT = 0x11fe;
 const HORDE_SEED_SALT = 0x40de;
+const JELLY_SEED_SALT = 0x3e11;
 const ROOM_EVENT_SEED_SALT = 0x0e7e;
 const CURSED_CHEST_SEED_SALT = 0xc4e5;
 /** Ostatnia fala nawały wybita (krok 175) — etap „zero błąkania”: wiadomo, że można iść dalej. */
@@ -1231,6 +1233,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
       // Elity (krok 42): własny strumień RNG — nie zmienia rozmieszczenia wrogów.
       const eliteRng = createRng(deriveSeed(this.dungeon.seed, ELITE_SEED_SALT));
       this.enemies.spawnAll(spawns, rollElites(spawns, ELITE_CONFIG, this.floorNumber, eliteAffixCount(this.floorNumber, TOWER_CONFIG), eliteRng));
+      // Galarety (krok 246): po elitach (nie bywają elitami), własny strumień RNG — reszta piętra jak dotąd.
+      const jellyRng = createRng(deriveSeed(this.dungeon.seed, JELLY_SEED_SALT));
+      this.enemies.spawnAll(planJellies(this.dungeon, jellyPlacementForFloor(this.floorNumber, this.coop !== null), spawns.map((s) => s.tile), jellyRng));
     }
     this.horde = this.createHorde();
     this.roomEvents = this.createRoomEvents();
@@ -2094,7 +2099,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       minion: hordeMinionVariant(this.biome.enemyVariants, ENEMY_VARIANTS, ENEMY_DEFINITIONS[EnemyType.Nester].attack),
       rng,
       onRoomCleared: (room) => {
-        const inRoom = this.enemies.living.some((e) => isInsideRoom(room, { x: Math.floor(e.x / TILE_SIZE), y: Math.floor(e.y / TILE_SIZE) }, 0));
+        const inRoom = this.enemies.living.some((e) => !e.isDormant && isInsideRoom(room, { x: Math.floor(e.x / TILE_SIZE), y: Math.floor(e.y / TILE_SIZE) }, 0));
         if (!inRoom) this.showToast(HORDE_CLEARED_TOAST);
       },
     });
@@ -2116,7 +2121,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
       plans,
       config: ROOM_EVENT_CONFIG,
       hordePhase: (roomId) => horde.roomPhase(roomId),
-      enemies: () => this.enemies.living,
+      // Śpiąca galareta nie blokuje wygranej wydarzenia (krok 246).
+      enemies: () => this.enemies.living.filter((e) => !e.isDormant),
       effects: this.effects,
       dropLoot: (at, drops) => this.loot.spawn(at, drops),
       lighting: () => this.lighting ?? null,
@@ -2363,13 +2369,26 @@ export class GameScene extends Phaser.Scene implements HudSource {
 
   /** Cele automatycznego celowania na dotyku: żywi wrogowie widoczni w świetle (Mrok i mgła ich nie zdradzają) i boss z pomocnikami. */
   private *aimTargets(): Iterable<AimTarget> {
+    // Śpiące galarety (krok 246) są celem dopiero, gdy nie ma nic innego — atak auto na telefonie nie budzi ich w walce.
+    const dormant: AimTarget[] = [];
+    let found = false;
     for (const enemy of this.enemies.living) {
       // Czyhacz w kryjówce (krok 123): celowanie go nie zdradza.
       if (!enemy.active || enemy.isDead || enemy.isLurking) continue;
       const visibility = (enemy.getData(LIGHT_VISIBILITY_KEY) as number | undefined) ?? 1;
-      if (visibility >= AIM_ASSIST_MIN_VISIBILITY) yield { x: enemy.x, y: enemy.y, radius: enemy.radius };
+      if (visibility < AIM_ASSIST_MIN_VISIBILITY) continue;
+      const target = { x: enemy.x, y: enemy.y, radius: enemy.radius };
+      if (enemy.isDormant) dormant.push(target);
+      else {
+        found = true;
+        yield target;
+      }
     }
-    yield* this.bossFight.aimTargets;
+    for (const target of this.bossFight.aimTargets) {
+      found = true;
+      yield target;
+    }
+    if (!found) yield* dormant;
   }
 
   /**

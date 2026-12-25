@@ -252,6 +252,14 @@ export const ENEMY_LOOT: Readonly<Record<EnemyType, LootTable>> = {
     healthAmount: 15,
     itemChance: 0.03,
   },
+  // Galareta (krok 246): dodatkowy wróg — trochę złota, bez przedmiotów (budżet przedmiotów z kroku 212).
+  [EnemyType.Jelly]: {
+    gold: { min: 1, max: 3 },
+    goldChance: 0.6,
+    healthChance: 0.08,
+    healthAmount: 15,
+    itemChance: 0,
+  },
   // Gniazdownik (krok 122): nagroda za wybicie gniazda — trochę więcej złota; czerwie nie mają łupu.
   [EnemyType.Nester]: {
     gold: { min: 3, max: 5 },
