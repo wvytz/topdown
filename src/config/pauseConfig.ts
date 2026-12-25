@@ -35,12 +35,6 @@ export const PAUSE_CONFIG = {
   },
   pageTitles: { save: 'ZAPIS GRY', settings: 'DŹWIĘK I OBRAZ', controls: 'STEROWANIE', items: 'MOJE PRZEDMIOTY' },
   saveUnavailable: 'Zapis niedostępny podczas odtwarzania nagrania',
-  /** Podpowiedź na dole: strona główna i podstrony. */
-  hints: {
-    main: '↑ ↓ wybór · Enter — OK · Esc — wznów',
-    sub: '↑ ↓ wybór · Enter — OK · Esc — wróć',
-    settings: '← → głośność, styl i jakość · Enter — zmień · Esc — wróć',
-  },
   /** Układ (y w pikselach płótna 960×540). */
   layout: {
     panel: { width: 680, top: 28, bottom: 512, color: 0x0f0e18, alpha: 0.9, border: 0x573e38 },
@@ -60,6 +54,8 @@ export const PAUSE_CONFIG = {
     controlsItemsY: 430,
     noteGap: 14,
     statusY: 452,
+    /** Krok 254: przypomnienie dla Steam Decka (tylko strona główna). */
+    deckHintY: 468,
     hintY: 488,
   },
   /** Krok 162: strona „Moje przedmioty” — pod tytułem, nad „Wróć” (controlsItemsY). */
@@ -88,11 +84,12 @@ export const PAUSE_CONFIG = {
     'WASD — ruch · LPM / PPM — ataki',
     'Spacja — dash · R — ultimate · E — kapliczka, schody',
     'N — dźwięk · F — pełny ekran · F9 — raport błędów',
-    'Enter — napisz do autora (pomysł, błąd, zażalenie)',
+    'T — napisz do autora (pomysł, błąd, zażalenie)',
     '',
     'PAD',
     'Lewa gałka — ruch · prawa — cel · X / B (RT / LT) — ataki',
     'A — dash · Y — E · RB — ultimate · Start — pauza',
+    'Steam Deck: przytrzymaj ≡ kilka sekund, żeby włączyć pada',
     '',
     'SKRÓTY W PAUZIE',
     'M — menu główne · O — wypełnij okno',

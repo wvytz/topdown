@@ -59,6 +59,23 @@ export function anyPressed(snapshot: PadSnapshot, buttons: readonly number[], th
 
 const axis = (snapshot: PadSnapshot, index: number): number => snapshot.axes[index] ?? 0;
 
+/** Czy gracz coś na tym padzie robi: przycisk albo gałka (cztery pierwsze osie) powyżej progu. */
+const inUse = ({ buttons, axes }: PadSnapshot): boolean => {
+  const { activeThreshold } = GAMEPAD_CONFIG;
+  return buttons.some((value) => value >= activeThreshold) || axes.slice(0, 4).some((value) => Math.abs(value) >= activeThreshold);
+};
+
+/**
+ * Który pad gra solo (krok 254): ten, którego gracz używa. Do Steam Decka można podłączyć pad Xbox — przeglądarka
+ * widzi wtedy oba, a pierwszy na liście nie musi być tym w rękach. Dotychczasowy zostaje, dopóki sam działa
+ * albo nikt inny nie działa. Zwraca indeks Gamepad API; null — brak padów.
+ */
+export function pickActivePad(current: number | null, pads: readonly { readonly index: number; readonly snapshot: PadSnapshot }[]): number | null {
+  const held = pads.find((pad) => pad.index === current);
+  if (held && inUse(held.snapshot)) return held.index;
+  return (pads.find((pad) => inUse(pad.snapshot)) ?? held ?? pads[0])?.index ?? null;
+}
+
 /**
  * Zbocza przycisków: które zostały wciśnięte od poprzedniej klatki.
  * Pierwsze wywołanie tylko zapamiętuje stan — przycisk trzymany przy wejściu na ekran (np. A z wyboru bohatera,

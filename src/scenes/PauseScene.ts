@@ -16,6 +16,9 @@ import type { HeroId } from '@/core/heroTypes';
 import type { HudFloorModifier } from '@/core/types';
 import { attackMode } from '@/input/attackMode';
 import { bindPadMenu } from '@/input/PadMenuInput';
+import { lastDevice } from '@/input/lastDevice';
+import { steamDeckHintWanted } from '@/input/steamDeck';
+import { INPUT_HINTS, STEAM_DECK } from '@/config/inputHintConfig';
 import { SoundCue, sound } from '@/audio/SoundBoard';
 import { AUDIO_TEXT, MUSIC_PRESET_NAMES, MUTE_KEY } from '@/config/audioConfig';
 import { menuCommandFromKey } from '@/systems/gamepadInput';
@@ -104,6 +107,8 @@ export class PauseScene extends Phaser.Scene {
   /** Kratki checkboxów (krok 238) — przerysowywane w `refresh`. */
   private checks: Phaser.GameObjects.Graphics | null = null;
   private note: UiText | null = null;
+  private hintLine: UiText | null = null;
+  private deckLine: UiText | null = null;
   private status!: UiText;
   private style!: Phaser.Types.GameObjects.Text.TextStyle;
   private overlay!: Phaser.GameObjects.Rectangle;
@@ -146,6 +151,8 @@ export class PauseScene extends Phaser.Scene {
     const unwatchDisplay = display.watch(() => this.refresh());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unwatchDisplay);
     bindPadMenu(this, (command) => this.onCommand(command));
+    const unwatchDevice = lastDevice.watch(() => this.refresh());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, unwatchDevice);
     // Kliknięcie obok listy na stronie głównej wznawia grę (podstrony: nic — łatwo chybić przycisku głośności).
     this.input.on(Phaser.Input.Events.POINTER_UP, (_pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (feedbackUi.isOpen || this.nameBox.isOpen || performance.now() - this.feedbackClosedAt < FEEDBACK_CLICK_GUARD_MS) return;
@@ -375,6 +382,8 @@ export class PauseScene extends Phaser.Scene {
     this.pageLayer.removeAll(true);
     this.rows = [];
     this.note = null;
+    this.hintLine = null;
+    this.deckLine = null;
     this.checks = null;
     this.status.setText('');
     const { width } = this.scale;
@@ -442,9 +451,16 @@ export class PauseScene extends Phaser.Scene {
       const noteY = firstY + items.length * L.itemStep + L.noteGap;
       this.note = add(uiTextFromStyle(this, cx, noteY, '', { ...this.style, fontSize: '13px', color: COLORS.hint }).setOrigin(0.5));
     }
-    const hint = this.mobile ? PAUSE_CONFIG.mobile.hint : page === PausePage.Main ? PAUSE_CONFIG.hints.main : page === PausePage.Settings ? PAUSE_CONFIG.hints.settings : PAUSE_CONFIG.hints.sub;
-    add(uiTextFromStyle(this, cx, L.hintY, hint, { ...this.style, fontSize: '13px', color: COLORS.hint }).setOrigin(0.5));
+    this.hintLine = add(uiTextFromStyle(this, cx, L.hintY, '', { ...this.style, fontSize: '13px', color: COLORS.hint }).setOrigin(0.5));
+    this.deckLine = page === PausePage.Main ? add(uiTextFromStyle(this, cx, L.deckHintY, STEAM_DECK.hint, { ...this.style, fontSize: '13px', color: '#f0d27a' }).setOrigin(0.5)) : null;
     this.refresh();
+  }
+
+  /** Krok 254: podpowiedź na dole mówi o tym, co gracz trzyma — przełącza się razem z urządzeniem. */
+  private refreshHint(): void {
+    const texts = this.page === PausePage.Main ? INPUT_HINTS.pauseMain : this.page === PausePage.Settings ? INPUT_HINTS.pauseSettings : INPUT_HINTS.pauseSub;
+    this.hintLine?.setText(texts[lastDevice.current]);
+    this.deckLine?.setVisible(steamDeckHintWanted());
   }
 
   private hover(item: PauseItem): void {
@@ -461,6 +477,7 @@ export class PauseScene extends Phaser.Scene {
       row.text.setText(selected && !this.mobile ? `▶ ${label} ◀` : label).setColor(this.color(row.item, selected));
     }
     this.drawChecks();
+    this.refreshHint();
     if (this.note) {
       const note = this.cursor === PauseItem.Save ? PAUSE_CONFIG.notes.save : this.cursor === PauseItem.Quit ? this.quitNote : '';
       this.note.setText(note);

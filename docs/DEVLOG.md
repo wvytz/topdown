@@ -8025,3 +8025,23 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Pomiar** (emulacja Pixel 9a, procesor spowolniony 4×, ruch gałką przez 12 s): płótna sterowania ok. 1000 → 8 tys. pikseli na klatkę; wysyłane piksele szlamu ok. 110 → 59 tys. na klatkę; praca gry p95 41 → ok. 30–33 ms (Slimer) i 27–34 → 24 ms (pająki).
 
 **Weryfikacja:** `npm run build`, `npm run smoke`; porównanie zrzutów sterowania i szlamu przed i po. Na prawdziwym telefonie nie sprawdzone — nagrywanie ekranu samo zabiera klatki, więc lepszy pomiar to zwykły zrzut z `?perf=1` po walce.
+
+## Krok 254 (laboratorium, gałąź `lab`): pad na Steam Decku i pad Xbox `#sterowanie` `#blad` `#ocena`
+
+Zgłoszenie właściciela ze zdjęciem (25.12): „Absurdem jest, że guzik A uruchamia zgłoś autorowi, a B uruchamia pauzę” na Steam Decku w przeglądarce (tryb pulpitu). Do tego: pad Microsoftu ma działać.
+
+**Przyczyna.** Gra nie dostawała pada. W trybie pulpitu Steam zamienia przyciski na klawiaturę i mysz (A = Enter, B = Esc, ≡ = Esc, Y = Spacja, krzyżak i lewa gałka = strzałki, spusty = kliknięcia), a Enter w grze otwierał czat (krok 133). Przytrzymanie **≡** przez kilka sekund przełącza Decka w tryb pada i wtedy działa zwykły układ z kroku 114 (bez zmian, jest taki sam jak na padzie Xbox).
+
+**Zmiany.**
+- Czat „Napisz do autora” w grze pod **T** zamiast Entera (w pauzie jak był).
+- Enter to drugi klawisz E (w trybie myszy przycisk A otwiera schody i kapliczkę). Czytany tylko ze zdarzeń sceny, więc Enter z pauzy nie złoży ofiary po wznowieniu.
+- Ekran końca runu: podpisy dla pada (A / Y / B, wpisywanie imienia A / B), a Enter i Esc działają jak A i B (bez tego w trybie myszy nie dało się z niego wyjść przyciskami).
+- Pauza: podpowiedź na dole zależy od urządzenia; zębatka w menu pokazuje układ pada, gdy gracz gra padem albo siedzi na Decku.
+- Steam Deck (Linux, ekran 1280×800): w menu i pauzie napis „przytrzymaj ≡”, dopóki gra nie zobaczy pada (`input/steamDeck.ts`, `looksLikeSteamDeck`). Znak ≡ dodany do kroju.
+- Solo przy kilku padach gra ten, którego gracz używa (`pickActivePad`) — pad Xbox podłączony do Decka nie przegrywa z wbudowanym.
+- **Błąd przy okazji:** w Komnatach Pułapek i cysternie Esc, P ani Start nie otwierały pauzy (piętro śpi i nie słyszy wejścia). Sceny przekazują pauzę do piętra (`input/pauseBinding.ts`).
+
+**Weryfikacja.** `npm run build`; Chromium z ekranem 1280×800 i podstawionym padem: menu, wybór bohatera, gra (A/B/X/Y nie pauzują i nie otwierają czatu), Start, pauza z podstronami, śmierć i restart, pauza w Komnatach Pułapek. Układ przycisków: `steamdeck/uklad-pada.png` w plikach projektu. Nie sprawdzone na prawdziwym Decku ani w Firefoksie.
+
+**Czeka na ocenę** `#ocena`: czy na Decku przytrzymanie ≡ włącza pada w jego przeglądarce. Gdyby nie — przeglądarka z Flatpaka może nie widzieć pada: `flatpak --user override --filesystem=/run/udev:ro org.mozilla.firefox` w Konsole i restart przeglądarki. Backlog: w trybie myszy (bez przełączenia) B nadal pauzuje, bo Steam wysyła za B i ≡ ten sam Esc; nie ma też ultimate ani celowania gałką.
+

@@ -29,7 +29,6 @@ export const BOSS_RUSH_TEXT = {
   arenaHint: 'po bossie i pomocnikach — nagroda i teleport na kolejną arenę',
   goldSuffix: '(tablica aren: arena, potem złoto)',
   /** R zaczyna areny od nowa tym samym bohaterem, C wraca do ekranu wyboru (z zaznaczonym trybem aren). */
-  deathPrompt: 'R — ARENY OD NOWA · C — ZMIANA BOHATERA · M — MENU',
   /** Nagłówki tablicy aren (krok 91a) — jak tablicy wspinaczki, zależnie od źródła wyników. */
   boardHeaders: {
     local: 'NAJLEPSZE ARENY',

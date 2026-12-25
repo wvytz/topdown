@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INPUT_HINTS, PAD_ACTIVITY_THRESHOLD } from '@/config/inputHintConfig';
-import { attackInputLabel, attackLine, hintDevice, hintFor, padActive } from '@/systems/inputHints';
+import { attackInputLabel, attackLine, hintDevice, hintFor, looksLikeSteamDeck, padActive } from '@/systems/inputHints';
 
 describe('podpowiedzi zależne od urządzenia (krok U9c)', () => {
   it('pad liczy się, gdy przycisk albo gałka przekroczy próg', () => {
@@ -37,5 +37,24 @@ describe('attackInputLabel — opis ataków na telefonie (krok 227)', () => {
   it('nie powtarza nazwy przycisku, gdy opis sam się od niej zaczyna', () => {
     expect(attackLine('R', 'Totem: wabik', 'archery', 'touch', true)).toBe('Totem: wabik');
     expect(attackLine('R', 'Totem: wabik', 'archery', 'keyboard', true)).toBe('R — Totem: wabik');
+  });
+});
+
+describe('Steam Deck w trybie pulpitu (krok 254)', () => {
+  const deck = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0', screenWidth: 1280, screenHeight: 800 };
+
+  it('rozpoznaje Linuksa z ekranem Decka, nic innego', () => {
+    expect(looksLikeSteamDeck(deck)).toBe(true);
+    expect(looksLikeSteamDeck({ ...deck, screenWidth: 800, screenHeight: 1280 })).toBe(true);
+    expect(looksLikeSteamDeck({ ...deck, screenWidth: 1920, screenHeight: 1080 })).toBe(false);
+    expect(looksLikeSteamDeck({ ...deck, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })).toBe(false);
+    expect(looksLikeSteamDeck({ ...deck, userAgent: 'Mozilla/5.0 (Linux; Android 15) Mobile' })).toBe(false);
+  });
+
+  it('podpisy pauzy i końca runu na padzie nie odsyłają do klawiszy', () => {
+    for (const text of [INPUT_HINTS.pauseMain, INPUT_HINTS.pauseSub, INPUT_HINTS.pauseSettings, INPUT_HINTS.deathPrompt, INPUT_HINTS.deathPromptArenas, INPUT_HINTS.deathPromptFloor, INPUT_HINTS.deathName]) {
+      expect(text.pad).not.toMatch(/ENTER|ESC|R \/|Enter|Esc/);
+      expect(text.pad).toContain('A');
+    }
   });
 });

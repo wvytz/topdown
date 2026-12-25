@@ -1,12 +1,15 @@
 /**
- * Czat „Napisz do autora” (krok 133, pomysł właściciela): Enter w grze (albo pozycja w pauzie, także na padzie
+ * Czat „Napisz do autora” (krok 133, pomysł właściciela): T w grze (albo pozycja w pauzie, także na padzie
  * i telefonie) otwiera okienko, w którym tester pisze, co go gryzie — pomysł, błąd albo zażalenie. Wiadomość
  * trafia do workera jako zgłoszenie `feedback` (bez kasowania po 30 dniach), a autor czyta ją w skrzynce
  * `/inbox` i przyznaje gwiazdki do ukrytej tablicy współtwórców.
  */
 export const FEEDBACK_CONFIG = {
-  /** Klawisz otwierający okienko w grze (`KeyboardEvent.key`). */
-  key: 'Enter',
+  /**
+   * Klawisz otwierający okienko w grze (`KeyboardEvent.key`, bez wielkości liter). Do kroku 253 Enter —
+   * ale Steam Deck wysyła Enter z przycisku A, więc każde A w walce otwierało czat.
+   */
+  key: 't',
   /** Długość wiadomości (znaki po przycięciu spacji). */
   minChars: 2,
   maxChars: 600,
@@ -25,7 +28,7 @@ export const FEEDBACK_TEXT = {
   cancel: 'Zamknij',
   /** Podpowiedź pod polem: PC (klawiatura i pad) i telefon. */
   hint: 'Enter — wyślij · Shift+Enter — nowa linia · Esc — zamknij',
-  padHint: 'Pad: A — wyślij · B — zamknij (pisz z klawiatury)',
+  padHint: 'Pad: A — wyślij · B — zamknij · klawiatura na Steam Decku: STEAM + X',
   mobileHint: 'Napisz i stuknij „Wyślij”',
   signedAs: (name: string) => `Podpisano: ${name}`,
   anonymous: 'Bez imienia — wpisz je na tablicy wyników, żeby autor wiedział, kto pisze',

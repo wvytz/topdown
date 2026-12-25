@@ -7,6 +7,7 @@ import {
   PadMenuReader,
   combineMovement,
   menuCommandFromKey,
+  pickActivePad,
   PadAimTracker,
   stickVector,
   type PadSnapshot,
@@ -228,5 +229,31 @@ describe('PadMenuReader', () => {
     expect(reader.read(up, 10_000)).toEqual([]);
     reader.read(pad(), 10_016);
     expect(reader.read(up, 10_032)).toEqual([MenuCommand.Up]);
+  });
+});
+
+describe('pickActivePad — kilka padów naraz (krok 254: pad Xbox obok Steam Decka)', () => {
+  const idle = { buttons: [0, 0], axes: [0.1, 0, 0, 0] };
+  const pressed = { buttons: [1, 0], axes: [0, 0, 0, 0] };
+  const pushed = { buttons: [0, 0], axes: [0, -0.9, 0, 0] };
+  const pads = (a: typeof idle, b: typeof idle) => [
+    { index: 0, snapshot: a },
+    { index: 1, snapshot: b },
+  ];
+
+  it('bez padów — żaden, na starcie — pierwszy', () => {
+    expect(pickActivePad(null, [])).toBeNull();
+    expect(pickActivePad(null, pads(idle, idle))).toBe(0);
+  });
+
+  it('przechodzi na ten, który gracz rusza, i zostaje na nim po puszczeniu', () => {
+    expect(pickActivePad(0, pads(idle, pressed))).toBe(1);
+    expect(pickActivePad(0, pads(idle, pushed))).toBe(1);
+    expect(pickActivePad(1, pads(idle, idle))).toBe(1);
+  });
+
+  it('drugi pad nie zabiera gry, dopóki pierwszy działa; po odłączeniu gra przechodzi dalej', () => {
+    expect(pickActivePad(0, pads(pressed, pressed))).toBe(0);
+    expect(pickActivePad(1, [{ index: 0, snapshot: idle }])).toBe(0);
   });
 });

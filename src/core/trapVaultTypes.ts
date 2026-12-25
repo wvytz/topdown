@@ -19,6 +19,8 @@ export interface VaultSceneData {
   readonly artifactPool: (slot: number) => readonly ItemDefinition[];
   /** Koniec: scena piętra się budzi i dostaje wynik. */
   readonly onClimb: (result: VaultResult) => void;
+  /** Esc, P albo Start w komnatach (krok 254) — pauzę prowadzi piętro. */
+  readonly onPause: () => void;
 }
 
 export interface VaultResult {

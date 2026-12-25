@@ -37,8 +37,9 @@ import { bindPadMenu } from '@/input/PadMenuInput';
 import { UiText, uiText } from '@/ui/UiText';
 import { drawFrame } from '@/ui/UiFrame';
 import { UI_PALETTE } from '@/config/uiConfig';
-import { INPUT_HINTS } from '@/config/inputHintConfig';
+import { INPUT_HINTS, STEAM_DECK } from '@/config/inputHintConfig';
 import { lastDevice } from '@/input/lastDevice';
+import { onSteamDeck, steamDeckHintWanted } from '@/input/steamDeck';
 
 export interface MenuSceneData {
   /** Seed, flaga runu testowego i tryb z adresu (BootScene); seed nowej gry losujemy przy wyborze. */
@@ -77,6 +78,8 @@ export class MenuScene extends Phaser.Scene {
   private infoTitle!: UiText;
   private infoBody!: UiText;
   private hint!: UiText;
+  /** Krok 254: „przytrzymaj ≡” na Steam Decku w trybie pulpitu. */
+  private deckHint!: UiText;
   private gear!: GearButton;
   private fade!: Phaser.GameObjects.Rectangle;
   private scoresPanel!: StartScoresPanel;
@@ -159,6 +162,7 @@ export class MenuScene extends Phaser.Scene {
       wrap: info.width - 2 * info.padX,
     });
     this.hint = uiText(this, GAME_WIDTH / 2, L.hint.y, '', { color: P.textDim, align: 'center' }).setOrigin(0.5);
+    this.deckHint = uiText(this, GAME_WIDTH / 2, L.deckHint.y, STEAM_DECK.hint, { color: P.title, align: 'center' }).setOrigin(0.5);
     this.scoresPanel = new StartScoresPanel(this);
     void this.showScores();
     // Wiersze tablicy dochodzą później (sieć) — wygaszenie musi zostać nad nimi.
@@ -431,6 +435,7 @@ export class MenuScene extends Phaser.Scene {
     else if (this.view === 'floors') this.refreshFloors();
     else this.refreshSlots();
     this.gear.setSelected(this.view === 'main' && MENU_ORDER[this.cursor] === MenuEntry.Controls);
+    this.deckHint.setVisible(steamDeckHintWanted());
   }
 
   private refreshMain(): void {
@@ -451,6 +456,12 @@ export class MenuScene extends Phaser.Scene {
     });
     this.hint.setText(INPUT_HINTS.menuMain[lastDevice.current]);
     this.describe(MENU_ORDER[this.cursor] ?? MenuEntry.NewTower);
+  }
+
+  /** Opis sterowania (zębatka): telefon — dotyk, PC — pad, gdy gracz go używa albo gra na Steam Decku. */
+  private controlsLines(): readonly string[] {
+    if (currentPlatform() === 'mobile') return T.controlsTouch;
+    return lastDevice.current === 'pad' || onSteamDeck() ? T.controlsPad : T.controls;
   }
 
   private describe(entry: MenuEntry): void {
@@ -487,7 +498,7 @@ export class MenuScene extends Phaser.Scene {
         this.setInfo(T.loadTitle, this.availability().hasSlots ? T.load : this.emptyLoadText);
         break;
       case MenuEntry.Controls:
-        this.setInfo(T.controlsTitle, (currentPlatform() === 'mobile' ? T.controlsTouch : T.controls).join('\n'));
+        this.setInfo(T.controlsTitle, this.controlsLines().join('\n'));
         break;
     }
   }
