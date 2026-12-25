@@ -2,6 +2,7 @@ import type { ScoreComparator, ScoreEntry } from '@/systems/Highscores';
 import { isSameEntry } from '@/systems/Highscores';
 import type { HeroId } from '@/core/heroTypes';
 import { knownHero } from '@/systems/deathScreen';
+import { formatRunTime } from '@/systems/timeFormat';
 
 /**
  * Mała tablica wyników na ekranie startowym (krok 94): kilka najlepszych wpisów, najlepszy własny wynik
@@ -78,7 +79,11 @@ export interface StartBoardText {
 
 /** Wartość wiersza: na tablicy aren arena przed złotem (to ona decyduje o miejscu). */
 export function startBoardValue(entry: ScoreEntry, arenas: boolean): string {
-  return arenas ? `arena ${entry.floor} · ${entry.score} zł` : `${entry.score} zł · piętro ${entry.floor}`;
+  // Krok 247: wiersz musi się zmieścić w wąskim środku ekranu — gdy jest czas, stoi on zamiast piętra
+  // (piętro widać na ekranie końca); na arenach numer areny zostaje, bo to on decyduje o miejscu.
+  if (entry.time === undefined) return arenas ? `arena ${entry.floor} · ${entry.score} zł` : `${entry.score} zł · piętro ${entry.floor}`;
+  const time = formatRunTime(entry.time);
+  return arenas ? `a.${entry.floor} · ${entry.score} zł · ${time}` : `${entry.score} zł · ${time}`;
 }
 
 /** Wiersze jednej sekcji: nagłówek, `top`, własny wynik spoza `top` i ostrzeżenie o wyprzedzeniu. */
@@ -86,9 +91,15 @@ export function startBoardLines(view: StartBoardView, title: string, arenas: boo
   const lines: StartBoardLine[] = [{ text: title, tone: 'title' }];
   const rows = view.own ? [...view.top, view.own] : view.top;
   // Imiona wyrównane do najdłuższego w sekcji, żeby wyniki stały w jednej kolumnie.
-  const nameWidth = Math.max(0, ...rows.map((row) => [...nameOf(row.entry)].length));
+  // Z czasem w wierszu (krok 247) długie imię skracamy, żeby to nie czas wypadł za krawędź.
+  const nameLimit = rows.some((row) => row.entry.time !== undefined) ? NAME_LIMIT_WITH_TIME : Number.POSITIVE_INFINITY;
+  const shortName = (entry: ScoreEntry): string => {
+    const chars = [...nameOf(entry)];
+    return chars.length > nameLimit ? `${chars.slice(0, nameLimit - 1).join('')}…` : chars.join('');
+  };
+  const nameWidth = Math.max(0, ...rows.map((row) => [...shortName(row.entry)].length));
   const format = (row: StartBoardRow, prefix = ''): string =>
-    `${prefix}${row.rank}. ${padEnd(nameOf(row.entry), nameWidth)}  ${startBoardValue(row.entry, arenas)}`;
+    `${prefix}${row.rank}. ${padEnd(shortName(row.entry), nameWidth)}  ${startBoardValue(row.entry, arenas)}`;
   if (view.top.length === 0) lines.push({ text: text.empty, tone: 'dim' });
   for (const row of view.top) lines.push({ text: format(row), tone: row.isOwn ? 'own' : 'item', hero: knownHero(row.entry.hero) });
   if (view.own) lines.push({ text: format(view.own, text.ownPrefix), tone: 'own', hero: knownHero(view.own.entry.hero) });
@@ -96,6 +107,7 @@ export function startBoardLines(view: StartBoardView, title: string, arenas: boo
   return lines;
 }
 
+const NAME_LIMIT_WITH_TIME = 10;
 const nameOf = (entry: ScoreEntry): string => entry.name ?? '—';
 /** `padEnd` liczący znaki, nie jednostki UTF-16 (polskie litery to i tak jedna jednostka, ale na wszelki wypadek). */
 const padEnd = (s: string, width: number): string => s + ' '.repeat(Math.max(0, width - [...s].length));

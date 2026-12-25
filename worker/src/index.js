@@ -1,11 +1,13 @@
 /**
  * Worker Tower Crawlera: wspólna lista wyników i zgłoszenia diagnostyczne.
- *   GET    /scores?limit=N  → [{ score, floor, timestamp, name, hero }], najlepsze pierwsze (name i hero mogą być null)
- *   POST   /scores          ← { score, floor, timestamp, name?, hero? }
+ *   GET    /scores?limit=N  → [{ score, floor, timestamp, name, hero, time }], najlepsze pierwsze (name, hero i time mogą być null)
+ *   POST   /scores          ← { score, floor, timestamp, name?, hero?, time? } (time — czas runu w ms, krok 247)
  *   GET    /arena-scores?limit=N  → tablica aren bossów (krok 91a): floor = osiągnięta arena, ranking najpierw arena, potem złoto
  *   POST   /arena-scores          ← jak /scores
  *   GET    /coop-scores?limit=N   → tablica co-op (krok 108): jak /scores, z bohaterem P2 w polu `partner`
  *   POST   /coop-scores           ← { score, floor, timestamp, name?, hero?, partner? }
+ *   GET    /boss-times      → najlepszy czas na bossa i tryb: [{ boss, coop, time, name, hero, partner }] (krok 247)
+ *   POST   /boss-times      ← { boss, coop, time, name?, hero?, partner? } — zapisuje tylko rekord; 201 albo 200 { kept }
  *   POST   /reports         ← koperta zgłoszenia (patrz `reports.js`); 201 { ok, id } | 200 { duplicate } | 400/413/429/503
  *   GET    /reports?limit&kind&since&floor  → lista metadanych       } tylko z nagłówkiem Authorization: Bearer <REPORTS_TOKEN>
  *   GET    /reports/:id                     → pełne zgłoszenie       } albo X-Reports-Token: <REPORTS_TOKEN>
@@ -30,9 +32,16 @@ const HERO_PATTERN = /^[a-z_]{1,16}$/;
 // Ochrona przed zalewem: tyle wpisów z jednego adresu w oknie czasu.
 const RATE_LIMIT = 10;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
+// Rekordy bossów: pierwsze odświeżenie może dosłać naraz czasy wszystkich bossów (solo i co-op).
+const BOSS_RATE_LIMIT = 30;
 // Globalny bezpiecznik dobowy: chroni darmowy limit zapisów D1 (wspólny ze zgłoszeniami) przed zalewem z wielu adresów.
 const MAX_SCORES_PER_DAY = 500;
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Czasy (krok 247): run do 100 h; walka z bossem od sekundy (krótsza to bzdura) do 2 h.
+const MAX_RUN_TIME_MS = 100 * 60 * 60 * 1000;
+const MIN_BOSS_TIME_MS = 1000;
+const MAX_BOSS_TIME_MS = 2 * 60 * 60 * 1000;
+const BOSS_PATTERN = /^[a-z-]{1,24}$/;
 
 /**
  * Tablice wyników: trasa → tabela i kolejność. Wspinaczka: złoto, potem piętro. Areny bossów (krok 91a): osiągnięta
@@ -56,6 +65,11 @@ export default {
       if (board) {
         if (request.method === 'GET') return await getScores(url, env, cors, board);
         if (request.method === 'POST') return await postScore(request, env, cors, board);
+        return json({ error: 'method not allowed' }, 405, cors);
+      }
+      if (url.pathname === '/boss-times') {
+        if (request.method === 'GET') return await getBossTimes(env, cors);
+        if (request.method === 'POST') return await postBossTime(request, env, cors);
         return json({ error: 'method not allowed' }, 405, cors);
       }
       const reportPath = /^\/reports(?:\/(\d+))?$/.exec(url.pathname);
@@ -257,7 +271,7 @@ async function getScores(url, env, cors, board) {
   const requested = Number.parseInt(url.searchParams.get('limit') ?? '', 10);
   const limit = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), MAX_LIMIT) : 50;
   const { results } = await env.DB.prepare(
-    `SELECT score, floor, timestamp, name, hero${board.partner ? ', partner' : ''} FROM ${board.table} ORDER BY ${board.order} LIMIT ?`,
+    `SELECT score, floor, timestamp, name, hero${board.partner ? ', partner' : ''}, time_ms AS time FROM ${board.table} ORDER BY ${board.order} LIMIT ?`,
   )
     .bind(limit)
     .all();
@@ -287,7 +301,7 @@ async function postScore(request, env, cors, board) {
   if ((today?.n ?? 0) >= MAX_SCORES_PER_DAY) return json({ error: 'daily cap reached' }, 503, { ...cors, 'Retry-After': '3600' });
 
   const insert = board.partner
-    ? env.DB.prepare(`INSERT INTO ${board.table} (score, floor, timestamp, name, hero, partner, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+    ? env.DB.prepare(`INSERT INTO ${board.table} (score, floor, timestamp, name, hero, partner, ip_hash, created_at, time_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
         entry.score,
         entry.floor,
         entry.timestamp,
@@ -296,8 +310,9 @@ async function postScore(request, env, cors, board) {
         entry.partner,
         ipHash,
         now,
+        entry.time,
       )
-    : env.DB.prepare(`INSERT INTO ${board.table} (score, floor, timestamp, name, hero, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(
+    : env.DB.prepare(`INSERT INTO ${board.table} (score, floor, timestamp, name, hero, ip_hash, created_at, time_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(
         entry.score,
         entry.floor,
         entry.timestamp,
@@ -305,6 +320,7 @@ async function postScore(request, env, cors, board) {
         entry.hero,
         ipHash,
         now,
+        entry.time,
       );
   await insert.run();
   return json({ ok: true }, 201, cors);
@@ -324,11 +340,70 @@ export function validate(body, now) {
   const partnerOk = partner === undefined || partner === null || (typeof partner === 'string' && HERO_PATTERN.test(partner));
   if (!partnerOk) return null;
   const partnerValue = partner ?? null;
-  if (name === undefined || name === null || name === '') return { score, floor, timestamp, name: null, hero: heroValue, partner: partnerValue };
-  // Te same zasady co w grze (sanitizePlayerName): litery, cyfry, spacja, „_”, „-”, max 12 znaków.
-  if (typeof name !== 'string' || name !== name.trim() || /\s{2,}/.test(name)) return null;
-  if (!/^[\p{L}\p{N} _-]+$/u.test(name) || [...name].length > MAX_NAME_LENGTH) return null;
-  return { score, floor, timestamp, name, hero: heroValue, partner: partnerValue };
+  // Czas runu (krok 247) opcjonalny — starsze wersje gry go nie wysyłają.
+  const time = body.time ?? null;
+  if (time !== null && (!Number.isInteger(time) || time < 0 || time > MAX_RUN_TIME_MS)) return null;
+  const nameValue = validName(name);
+  if (nameValue === undefined) return null;
+  return { score, floor, timestamp, name: nameValue, hero: heroValue, partner: partnerValue, time };
+}
+
+/** Imię wpisu: null = anonimowy, undefined = niedozwolone. Zasady jak w grze (sanitizePlayerName). */
+function validName(name) {
+  if (name === undefined || name === null || name === '') return null;
+  // Litery, cyfry, spacja, „_”, „-”, max 12 znaków.
+  if (typeof name !== 'string' || name !== name.trim() || /\s{2,}/.test(name)) return undefined;
+  if (!/^[\p{L}\p{N} _-]+$/u.test(name) || [...name].length > MAX_NAME_LENGTH) return undefined;
+  return name;
+}
+
+// ---------------------------------------------------------------- rekordy bossów (krok 247)
+
+export function validateBossTime(body) {
+  if (typeof body !== 'object' || body === null) return null;
+  const { boss, coop, time, name, hero, partner } = body;
+  if (typeof boss !== 'string' || !BOSS_PATTERN.test(boss) || typeof coop !== 'boolean') return null;
+  if (!Number.isInteger(time) || time < MIN_BOSS_TIME_MS || time > MAX_BOSS_TIME_MS) return null;
+  const optional = (value) => value === undefined || value === null || (typeof value === 'string' && HERO_PATTERN.test(value));
+  if (!optional(hero) || !optional(partner)) return null;
+  const nameValue = validName(name);
+  if (nameValue === undefined) return null;
+  return { boss, coop: coop ? 1 : 0, time, name: nameValue, hero: hero ?? null, partner: partner ?? null };
+}
+
+async function getBossTimes(env, cors) {
+  // SQLite: kolumny obok MIN() pochodzą z wiersza z tym minimum.
+  const { results } = await env.DB.prepare(
+    'SELECT boss, coop, MIN(time_ms) AS time, name, hero, partner FROM boss_times GROUP BY boss, coop ORDER BY boss, coop LIMIT 100',
+  ).all();
+  return json(results, 200, { ...cors, 'Cache-Control': 'no-store' });
+}
+
+/** Zapisujemy tylko czasy lepsze od rekordu — tabela zostaje mała, a słabsze próby nie zużywają limitu zapisów. */
+async function postBossTime(request, env, cors) {
+  if (!originAllowed(request, env)) return json({ error: 'origin not allowed' }, 403, cors);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'bad json' }, 400, cors);
+  }
+  const entry = validateBossTime(body);
+  if (!entry) return json({ error: 'invalid entry' }, 400, cors);
+
+  const now = Date.now();
+  const best = await env.DB.prepare('SELECT MIN(time_ms) AS time FROM boss_times WHERE boss = ? AND coop = ?').bind(entry.boss, entry.coop).first();
+  if (best?.time !== null && best?.time !== undefined && best.time <= entry.time) return json({ kept: true }, 200, cors);
+  const ipHash = await hashIp(request.headers.get('CF-Connecting-IP') ?? 'unknown', env);
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM boss_times WHERE ip_hash = ? AND created_at > ?').bind(ipHash, now - RATE_WINDOW_MS).first();
+  if ((recent?.n ?? 0) >= BOSS_RATE_LIMIT) return json({ error: 'too many requests' }, 429, cors);
+  const today = await env.DB.prepare('SELECT COUNT(*) AS n FROM boss_times WHERE created_at > ?').bind(now - DAY_MS).first();
+  if ((today?.n ?? 0) >= MAX_SCORES_PER_DAY) return json({ error: 'daily cap reached' }, 503, { ...cors, 'Retry-After': '3600' });
+
+  await env.DB.prepare('INSERT INTO boss_times (boss, coop, time_ms, name, hero, partner, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(entry.boss, entry.coop, entry.time, entry.name, entry.hero, entry.partner, ipHash, now)
+    .run();
+  return json({ ok: true }, 201, cors);
 }
 
 function allowedOrigins(env) {
