@@ -84,7 +84,23 @@ export const HUD_LAYOUT = {
    * Modyfikator piętra (krok 251, właściciel: wielki trzywierszowy napis zasłaniał grę): mała karta u góry
    * pośrodku wjeżdża na chwilę, potem pod przedmiotami zostaje sama ikona. `scale` — powiększenie ikon 16×16.
    */
-  modifierCard: { top: 84, height: 68, pad: 8, slidePx: 16, inMs: 180, holdMs: 2600, outMs: 320, iconScale: 3, chipScale: 2 },
+  modifierCard: {
+    /** Pod wierszem złota — dopisek runu testowego jest długi i sięga w stronę środka. */
+    top: 72,
+    height: 50,
+    pad: 8,
+    /** Górna krawędź wersalików nazwy i opisu od góry karty (krój ma nad wersalikiem miejsce na akcenty). */
+    titleCapY: 8,
+    lineCapY: 28,
+    /** Tło jak pod minimapą: przygaszone, gra prześwituje. */
+    fillAlpha: 0.62,
+    slidePx: 10,
+    inMs: 180,
+    holdMs: 2600,
+    outMs: 320,
+    iconScale: 2,
+    chipScale: 2,
+  },
   /** Szerokość łamania wiadomości o przedmiocie pod rzędem przedmiotów. */
   noteWrap: 480,
   /** Linia sterowania na dole: tylko na początku runu (STYLEGUIDE §13.10). */

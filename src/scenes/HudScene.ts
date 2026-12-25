@@ -55,6 +55,8 @@ function hudGeometry(t: 1 | 2, hasBeam: boolean) {
 }
 type HudGeometry = ReturnType<typeof hudGeometry>;
 const ITEM_NOTICE_FADE_MS = 800;
+/** Środek komunikatu u góry ekranu. */
+const TOAST_Y = 70;
 /** Plansza bossa (wściekłość): czas, pojawianie się i wygasanie. */
 const BANNER_MS = 3000;
 const BANNER_FADE_IN_MS = 300;
@@ -196,7 +198,7 @@ export class HudScene extends Phaser.Scene {
     this.modifierCard = new FloorModifierCard(this);
     this.itemNoticeText = uiText(this, BAR_X, 0, '', { size: t, color: C.gold, wrap: L.noteWrap }).setAlpha(0);
     this.layoutPanel();
-    this.toastText = uiText(this, this.scale.width / 2, 70, '', { size: 2, color: '#ffe08a', align: 'center', wrap: this.scale.width - 40 }).setOrigin(0.5);
+    this.toastText = uiText(this, this.scale.width / 2, TOAST_Y, '', { size: 2, color: '#ffe08a', align: 'center', wrap: this.scale.width - 40 }).setOrigin(0.5);
 
     this.boss = currentPlatform() === 'mobile' ? L.bossBarMobile : L.bossBar;
     this.duetBarWidth = (this.boss.width - this.boss.duetGap) / 2;
@@ -269,7 +271,8 @@ export class HudScene extends Phaser.Scene {
     this.updateItemNotice(hud.itemNotice);
 
     // Komunikat wygasa w ostatniej sekundzie wyświetlania.
-    this.toastText.setText(hud.toast?.text ?? '');
+    // Komunikat ze środka ekranu schodzi pod kartę modyfikatora, póki ta jest (krok 252).
+    this.toastText.setText(hud.toast?.text ?? '').setY(Math.max(TOAST_Y, this.modifierCard.bottom + TOAST_Y / 3));
     this.toastText.setAlpha(hud.toast ? Math.min(1, hud.toast.remainingMs / 1000 + 0.2) : 0);
 
     this.drawMinimap(hud.minimap, time);
