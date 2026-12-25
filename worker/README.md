@@ -111,6 +111,16 @@ Wdrożenie (kolejność ważna — nowy worker zapisuje kolumnę `player_name`):
 
 Stara gra działa z nowym workerem (zgłoszenia bez imienia), a nowa gra ze starym workerem wysyła wiadomości, tylko bez imienia i z 30-dniową retencją.
 
+## Czas runu i rekordy bossów (krok 247)
+
+Wpisy tablic wyników mają opcjonalne pole `time` (czas runu w ms, kolumna `time_ms`). `GET /boss-times` zwraca najlepszy czas na bossa i tryb (`[{ boss, coop, time, name, hero, partner }]`), `POST /boss-times` ← `{ boss, coop, time, name?, hero?, partner? }` zapisuje tylko czas lepszy od rekordu (201; słabszy → 200 `{ kept: true }`).
+
+Kolejność ważna — **najpierw migracja, potem wdrożenie** (nowy worker czyta `time_ms`; bez kolumny `GET /scores` zwróci 500):
+
+1. `cd worker`
+2. `npx wrangler d1 execute tower-crawler-scores --remote --file=migrations/0006_times.sql` (jednorazowo; dla nowej bazy wystarczy `schema.sql`)
+3. `npx wrangler deploy`
+
 ## Reset tablic wyników (krok 202)
 
-`CF_ACCOUNT_ID=<konto> worker/scripts/reset-scores.sh` zlicza wiersze `scores`, `arena_scores` i `coop_scores` (próba na sucho); z `--apply [--backup-dir katalog]` najpierw zapisuje kopię (JSON + `przywroc-<data>.sql`), potem kasuje te trzy tabele i wypisuje liczby przed i po. Tabele `reports` i `contributors` zostają. Po resecie podbij wersję kluczy tablic w `HIGHSCORE_BOARDS` (`config/lootConfig.ts`), żeby przeglądarki graczy nie przywracały starych wyników.
+`CF_ACCOUNT_ID=<konto> worker/scripts/reset-scores.sh` zlicza wiersze `scores`, `arena_scores`, `coop_scores` i `boss_times` (próba na sucho); z `--apply [--backup-dir katalog]` najpierw zapisuje kopię (JSON + `przywroc-<data>.sql`), potem kasuje te cztery tabele i wypisuje liczby przed i po. Tabele `reports` i `contributors` zostają. Po resecie podbij wersję kluczy tablic w `HIGHSCORE_BOARDS` (`config/lootConfig.ts`), żeby przeglądarki graczy nie przywracały starych wyników.

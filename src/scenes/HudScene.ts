@@ -121,6 +121,8 @@ export class HudScene extends Phaser.Scene {
   private minimapMarks!: Phaser.GameObjects.Graphics;
   private minimapDrawn: { explorer: MinimapExplorer; version: number } | null = null;
   private bossNameText!: UiText;
+  /** Krok 247: stoper walki pod paskiem bossa. */
+  private bossTimerText!: UiText;
   /** Układ paska bossa: na telefonie u góry (krok U12b — dół zasłania przycisk ZRYW). */
   private boss: BossBarLayout = L.bossBar;
   private duetBarWidth = 0;
@@ -196,6 +198,7 @@ export class HudScene extends Phaser.Scene {
     this.boss = currentPlatform() === 'mobile' ? L.bossBarMobile : L.bossBar;
     this.duetBarWidth = (this.boss.width - this.boss.duetGap) / 2;
     this.bossNameText = uiText(this, this.scale.width / 2, this.boss.y - 24, '', { size: 2, color: C.boss }).setOrigin(0.5, 0).setVisible(false);
+    this.bossTimerText = uiText(this, this.scale.width / 2, this.boss.y + this.boss.height + 8, '', { color: C.dim, align: 'center' }).setOrigin(0.5, 0);
     this.duetNameTexts = [0, 1].map((i) => uiText(this, this.duetBarX(i) + this.duetBarWidth / 2, this.boss.y - 18, '', { color: C.boss }).setOrigin(0.5, 0).setVisible(false));
     this.pointers = this.add.graphics();
 
@@ -269,6 +272,7 @@ export class HudScene extends Phaser.Scene {
 
     this.drawMinimap(hud.minimap, time);
     this.drawBossBar(hud.boss);
+    this.bossTimerText.setText(hud.bossTimer?.text ?? '').setColor(hud.bossTimer?.highlight ? C.gold : C.dim);
     this.drawBossPointers(hud.bossPointers, time);
     this.updateBanner(hud.boss);
     this.playerLabelText.setText(hud.playerLabel);
