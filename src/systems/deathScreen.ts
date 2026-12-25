@@ -2,6 +2,7 @@ import type { DeathFlowGroup, DeathTiming, DeathTitleFlow } from '@/config/death
 import { DEATH_TIMING, DEATH_TITLE_FLOW } from '@/config/deathScreenConfig';
 import { HeroId } from '@/core/heroTypes';
 import type { RankedEntry } from '@/systems/Highscores';
+import { formatRunTime } from '@/systems/timeFormat';
 
 const HERO_IDS: readonly string[] = Object.values(HeroId);
 
@@ -14,7 +15,8 @@ export function knownHero(hero: string | undefined): HeroId | null {
 /** Wiersz tablicy; na tablicy aren (krok 91a) arena idzie przed złotem, bo to ona decyduje o miejscu. */
 export function formatScoreRow(row: RankedEntry, arenas = false): string {
   const where = arenas ? `arena ${row.entry.floor} · ${row.entry.score} złota` : `${row.entry.score} złota · piętro ${row.entry.floor}`;
-  const label = `${row.rank}. ${row.entry.name ?? '—'} · ${where}`;
+  const time = row.entry.time === undefined ? '' : ` · ${formatRunTime(row.entry.time)}`;
+  const label = `${row.rank}. ${row.entry.name ?? '—'} · ${where}${time}`;
   return row.isCurrent ? `› ${label} ‹` : label;
 }
 

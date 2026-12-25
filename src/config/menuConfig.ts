@@ -37,10 +37,10 @@ export const MENU_LAYOUT = {
    * wyśrodkowane jako blok z kolumną miniaturek bohaterów po lewej (krok 94b).
    */
   scores: {
-    x: 354,
+    x: 351,
     y: 150,
-    width: 252,
-    padX: 8,
+    width: 258,
+    padX: 4,
     padY: 12,
     fontSize: 11,
     lineStep: 18,
@@ -48,6 +48,9 @@ export const MENU_LAYOUT = {
     shadowBlur: 3,
     /** Miniaturka jak na ekranie śmierci (ten sam kadr), mniejsza, by mieściła się w wierszu. */
     icon: { facing: DEATH_HERO_ICON.facing, crop: DEATH_HERO_ICON.crop, sizePx: 16, gapPx: 4 },
+    /** Wysokość obszaru klikalnego (przełączanie stron, krok 247). */
+    height: 280,
+    dots: { size: 4, gap: 10 },
   },
   /** Prawy panel z opisem. */
   /** Za długi tytuł łamie się na dwa wiersze (krok 238); opis stoi `titleGap` px pod nim, nie wyżej niż `bodyTop` pod tytułem. */
