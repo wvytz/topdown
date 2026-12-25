@@ -36,6 +36,9 @@ import { GHOST_VISUAL } from '@/config/spriteConfig';
 import { attachEctoplasm } from '@/effects/Ectoplasm';
 import { isPhased } from '@/systems/Ambush';
 import { isShielded, turnToward } from '@/systems/Shield';
+import { TwinShield, TwinStrike, type TwinHold } from '@/systems/TwinShield';
+import { twinShieldBreak, twinShieldText } from '@/effects/TwinShieldFx';
+import { TWIN_SHIELD_VISUAL } from '@/config/coopConfig';
 import type { ShieldChargeConfig } from '@/systems/ShieldCharge';
 import { ChargeOutcome, ChargePhase, ShieldCharge } from '@/systems/ShieldCharge';
 import type { Lurk } from '@/systems/Lurk';
@@ -131,6 +134,11 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private lastTickAt: number | null = null;
   /** Ostatnie trafienie przyjęte na tarczę — błysk w kolorze stali zamiast bieli. */
   private lastHitBlocked = false;
+  /** Para tarcz (krok 249, co-op); null bez tej cechy. */
+  private readonly twin: TwinShield | null;
+  /** Partner leży — samotny bohater nie ma jak zajść z dwóch stron, więc tarcze opadają (ustawia menedżer). */
+  partnerDown = false;
+  private twinHinted = false;
   /** Galareta (krok 246): śpi płasko do wejścia w nią albo ciosu; null u innych wrogów. */
   private readonly jelly: JellyState | null;
   /** Czyhacz (krok 123): kryjówka (null u innych wrogów), doskok i ogłuszenie po wywabieniu trafieniem. */
@@ -164,6 +172,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const series = definition.attack.kind === EnemyAttackKind.Melee ? definition.attack.series : undefined;
     this.attackCycle = new AttackCycle(definition.attack.windupMs, definition.attack.cooldownMs, series);
     this.charge = definition.affixes?.includes(EliteAffix.Shielded) ? new ShieldCharge(ELITE_CONFIG.shield.charge) : null;
+    this.twin = definition.affixes?.includes(EliteAffix.TwinShield) ? new TwinShield(ELITE_CONFIG.twin) : null;
     this.attackWeight = enemyAttackWeight(definition);
 
     scene.add.existing(this);
@@ -391,6 +400,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     return this.hasAffix(EliteAffix.Shielded) && !this.isShieldLowered(this.scene.time.now) ? this.shieldFacing : null;
   }
 
+  /** Stan pary tarcz do rysunku i bota: trzymanie albo null; `null` w całości — tarcz nie ma albo są rozbite. */
+  twinShield(now: number): { readonly hold: TwinHold | null } | null {
+    if (!this.twin || this.partnerDown || this.twin.isOpen(now) || this.isDead) return null;
+    return { hold: this.twin.held(now) };
+  }
+
   /** Obrażenia od podpalenia należne do `now`; śmierć od ognia wykrywa menedżer po `isDead`. */
   tickBurn(now: number): number {
     const damage = this.status.takeBurnDamage(now);
@@ -570,15 +585,29 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.isIntangible(now) && !hit.magic) return { dealt: 0, died: false };
     // Tarczownik: cios od frontu przyjmuje tylko część obrażeń (wybuch z góry — całość).
     const shield = ELITE_CONFIG.shield;
-    const blocked =
+    const frontBlocked =
       this.hasAffix(EliteAffix.Shielded) &&
       !hit.unblockable &&
       !this.isShieldLowered(now) &&
       isShielded(this, this.shieldFacing, shield.arcDeg, source);
+    // Para tarcz (krok 249): przepuszcza ułamek, dopóki drugi bohater nie uderzy z przeciwnej strony.
+    const twin = this.twin && !this.partnerDown && !hit.unblockable ? this.twin.strike(this, source, hit.credit?.seat, now) : null;
+    const twinBlocked = twin === TwinStrike.Blocked;
+    if (twin === TwinStrike.Broke) {
+      this.attackCycle.interrupt();
+      this.pounceAim = null;
+      this.status.apply({ stun: { durationMs: ELITE_CONFIG.twin.stunMs } }, now);
+      twinShieldBreak(this.scene, this, this.radius);
+    } else if (twinBlocked && !this.twinHinted && hit.credit !== undefined) {
+      this.twinHinted = true;
+      twinShieldText(this.scene, this, this.radius, TWIN_SHIELD_VISUAL.hintText);
+    }
+    const blocked = frontBlocked || twinBlocked;
     // Krok 248 (co-op): cel spowolniony albo podpalony przez partnera obrywa mocniej.
     const combo = !blocked && hit.credit !== undefined && this.status.takeCombo(hit.credit.seat, now, COOP_CONFIG.combo.cooldownMs);
     const raw = combo ? comboDamage(hit.damage, COOP_CONFIG.combo.multiplier) : hit.damage;
-    const dealt = blocked ? Math.max(1, Math.round(hit.damage * shield.frontMultiplier)) : raw;
+    const multiplier = twinBlocked ? ELITE_CONFIG.twin.blockedMultiplier : shield.frontMultiplier;
+    const dealt = blocked ? Math.max(1, Math.round(hit.damage * multiplier)) : raw;
     // Topór Kata (krok 170): trafienie, po którym zostałoby mniej niż próg HP, dobija.
     const execute = hit.status?.execute;
     const damage = execute ? executeDamage(this.health.value, this.health.max, dealt, execute.belowPct) : dealt;
@@ -596,7 +625,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.setVelocity(hit.knockback.x * ENEMY_KNOCKBACK_TAKEN, hit.knockback.y * ENEMY_KNOCKBACK_TAKEN);
     }
     this.brain.alert(source);
-    if (!result.died) this.status.apply(hit.status, now, hit.credit);
+    // Przez parę tarcz nie przechodzą statusy — inaczej ogień z jednej strony zjadałby elitę za tarczami.
+    if (!result.died && !twinBlocked) this.status.apply(hit.status, now, hit.credit);
     return result;
   }
 

@@ -173,3 +173,18 @@ describe('PartnerBotBrain — unik ataku kary (krok U11b)', () => {
     expect(brain().decide({ ...world(), refuge: null }).mode).toBe('follow');
   });
 });
+
+describe('PartnerBotBrain — para tarcz (krok 249)', () => {
+  it('zachodzi elitę od wskazanej strony zamiast podchodzić prosto', () => {
+    const d = brain().decide(world({ targets: [{ x: 60, y: 0, radius: 8, flankDir: { x: 1, y: 0 } }] }));
+    expect(d.mode).toBe('fight');
+    expect(d.actions.move.x).toBeGreaterThan(0.9);
+  });
+
+  it('na miejscu po przeciwnej stronie stoi i bije', () => {
+    const stand = 8 + PARTNER_BOT_CONFIG.tactics.melee.preferredRangePx;
+    const d = brain().decide(world({ targets: [{ x: -stand, y: 0, radius: 8, flankDir: { x: 1, y: 0 } }] }));
+    expect(d.actions.move).toEqual({ x: 0, y: 0 });
+    expect(d.actions.attack).toBe(true);
+  });
+});

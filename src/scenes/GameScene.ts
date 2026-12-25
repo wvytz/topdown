@@ -101,7 +101,7 @@ import {
 import { ELITE_CONFIG } from '@/config/eliteConfig';
 import { TOWER_CONFIG } from '@/config/towerConfig';
 import { eliteAffixCount, runEndsAfterFloor } from '@/systems/TowerLoop';
-import { availableAffixes, eliteAnnouncement, eliteLoot, isElite, rollElites } from '@/systems/Elites';
+import { assignTwinShields, availableAffixes, eliteAnnouncement, eliteLoot, isElite, rollElites } from '@/systems/Elites';
 import { CURSED_CHEST_CONFIG } from '@/config/cursedChestConfig';
 import { planCursedChest } from '@/systems/CursedChest';
 import { CursedChestSite } from '@/world/CursedChestSite';
@@ -119,6 +119,7 @@ import { LightTrialSite } from '@/world/LightTrialSite';
 import { PendulumSite } from '@/world/PendulumSite';
 import { DeadlyTrialKind } from '@/systems/DeadlyTrials';
 import { BossEncounter } from '@/combat/BossEncounter';
+import { BossMarkManager } from '@/combat/BossMarkManager';
 import { BOSS_RECORD_CONFIG, BOSS_RECORD_ORDER, BOSS_RECORD_TEXT } from '@/config/bossRecordConfig';
 import { createBossRecordStore } from '@/persistence/BossRecordStore';
 import { BossTimer, findRecord, judgeBossTime, type BossRecord, type BossTimeVerdict } from '@/systems/BossRecords';
@@ -156,6 +157,7 @@ import { FocusRing } from '@/effects/FocusRing';
 import { arcadeReach } from '@/systems/arcadeAttack';
 import { hasLineOfSight } from '@/dungeon/lineOfSight';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
+import type { BotTarget } from '@/ai/PartnerBotBrain';
 import { botRewardPick, isBotCoop, parseBotParam, withPartnerBot } from '@/systems/PartnerBot';
 import { PARTNER_BOT_CONFIG } from '@/config/partnerBotConfig';
 import { bindPadMenu } from '@/input/PadMenuInput';
@@ -275,6 +277,7 @@ const PUFFBALL_SEED_SALT = 0x9bff;
 const WALL_DOG_SEED_SALT = 0x4d09;
 const BRAZIER_SEED_SALT = 0xb4a2;
 const ELITE_SEED_SALT = 0xe117;
+const TWIN_SHIELD_SEED_SALT = 0x7319;
 /** Gniazdownicy (krok 122). */
 const NESTER_SEED_SALT = 0x6e57;
 /** Czyhacze (krok 123). */
@@ -343,6 +346,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private projectiles!: ProjectileManager;
   private playerShots!: PlayerShotManager;
   private bossFight!: BossEncounter;
+  /** Znaki na dwoje (krok 249): tylko w co-opie. */
+  private bossMarks: BossMarkManager | null = null;
   /**
    * Walka bohaterów (ataki, kieł, ultimate) — po jednym na gracza (co-op, etap C2); pusto przed zbudowaniem sceny,
    * więc szał nie przechodzi na kolejne piętro.
@@ -904,6 +909,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.breakables?.update();
     this.braziers?.update(time);
     this.bossFight.update(time);
+    this.bossMarks?.update(time);
     this.arenaConditions?.update(time);
     this.updateSaveLock();
     this.herald?.update(time);
@@ -919,9 +925,11 @@ export class GameScene extends Phaser.Scene implements HudSource {
         // Krok 93: kieł leczy tylko za trafienie wroga lub bossa, nie kokonu (też spiżarni), purchawki czy urny.
         // Krok U11b: na Passie III strzał jest ciężki — przerywa zamach trafionego wroga.
         const signed = this.signed(shot, attacker);
-        const creature = this.enemies.resolvePlayerShot(signed, attacker?.weights.isHeavy ?? false) ?? this.bossFight.resolvePlayerShot(signed, attacker);
+        // Krok 249: znak bossa zatrzymuje pocisk swojego gracza, zanim trafi w cokolwiek za nim.
+        const mark = this.bossMarks?.resolvePlayerShot(signed) ?? null;
+        const creature = mark ? null : (this.enemies.resolvePlayerShot(signed, attacker?.weights.isHeavy ?? false) ?? this.bossFight.resolvePlayerShot(signed, attacker));
         const target =
-          creature ?? this.cocoons?.resolvePlayerShot(shot) ?? this.puffballs?.resolvePlayerShot(shot) ?? this.secretRoom?.resolvePlayerShot(shot) ?? this.breakables?.resolvePlayerShot(shot) ?? this.arenaConditions?.resolvePlayerShot(shot) ?? null;
+          mark ?? creature ?? this.cocoons?.resolvePlayerShot(shot) ?? this.puffballs?.resolvePlayerShot(shot) ?? this.secretRoom?.resolvePlayerShot(shot) ?? this.breakables?.resolvePlayerShot(shot) ?? this.arenaConditions?.resolvePlayerShot(shot) ?? null;
         if (target) shooter?.afterShotHit(shot, target, creature !== null && !(creature instanceof LarderCocoon), time);
         return target;
       },
@@ -1071,6 +1079,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
       refuge: (from) => this.crusher?.refugeFor(from) ?? this.memory?.refugeFor(from) ?? this.lightTrial?.refugeFor(from, this.time.now) ?? this.flood?.refugeFor(from, this.time.now) ?? this.pendulums?.refugeFor(from) ?? null,
       // Krok U9a: bossa bot goni po całej arenie.
       bosses: () => this.bossFight.fightingPositions,
+      // Krok 249: swój znak bossa bije, cudzy zostawia; elitę z parą tarcz zachodzi od drugiej strony.
+      adjustTargets: (targets) => this.botTargets(targets),
     });
   }
 
@@ -1155,6 +1165,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         const swing = this.signed(hit, attacker);
         // Krok U11b: na Passie III cios jest ciężki — przerywa zamach trafionych wrogów.
         const creatureHits = this.enemies.resolvePlayerMelee(swing, attacker.weights.isHeavy) + this.bossFight.resolvePlayerMelee(swing, attacker);
+        this.bossMarks?.resolvePlayerMelee(swing);
         this.cocoons?.resolvePlayerMelee(swing);
         this.puffballs?.resolvePlayerMelee(swing);
         this.secretRoom?.resolvePlayerMelee(swing);
@@ -1165,6 +1176,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       beam: (hit, attacker) => {
         const beam = this.signed(hit, attacker);
         const creatureHits = this.enemies.resolvePlayerBeam(beam, attacker.weights.isHeavy) + this.bossFight.resolvePlayerBeam(beam, attacker);
+        this.bossMarks?.resolvePlayerBeam(beam);
         this.cocoons?.resolvePlayerBeam(beam);
         this.puffballs?.resolvePlayerBeam(beam);
         this.secretRoom?.resolvePlayerBeam(beam);
@@ -1176,12 +1188,14 @@ export class GameScene extends Phaser.Scene implements HudSource {
         const strike = this.signed(hit, attacker);
         this.enemies.resolveSplash(strike);
         this.bossFight.resolveSplash(strike, attacker);
+        this.bossMarks?.resolveSplash(strike);
       },
       clearShots: (center, radius) => this.projectiles.clearInRadius(center, radius),
       dash: (hit, alreadyHit, attacker) => {
         const sweep = this.signed(hit, attacker);
         this.enemies.resolveDashSweep(sweep, alreadyHit);
         this.bossFight.resolveDashSweep(sweep, alreadyHit, attacker);
+        this.bossMarks?.resolveDashSweep(sweep, alreadyHit);
         this.cocoons?.resolveDashSweep(sweep, alreadyHit);
         this.puffballs?.resolveDashSweep(sweep, alreadyHit);
         this.secretRoom?.resolveDashSweep(sweep, alreadyHit);
@@ -1199,6 +1213,55 @@ export class GameScene extends Phaser.Scene implements HudSource {
 
   private seatOf(hero: Player): number {
     return hero === this.player ? 0 : 1;
+  }
+
+  /** Co-op (krok 249): jedna elita na piętro dostaje parę tarcz (`?tarcze=1` — wszystkie). */
+  private withTwinShields(spawns: Parameters<typeof assignTwinShields>[0], elites: ReturnType<typeof rollElites>): ReturnType<typeof rollElites> {
+    const rng = createRng(deriveSeed(this.dungeon.seed, TWIN_SHIELD_SEED_SALT));
+    const all = parseStartOverrides(window.location.search).twinShields ?? false;
+    return assignTwinShields(spawns, elites, rng, COOP_CONFIG.twinShieldsPerFloor, all);
+  }
+
+  /** Co-op (krok 249): znaki na dwoje na arenie bossa. */
+  private createBossMarks(): BossMarkManager {
+    const tile = arenaCenter(this.dungeon.rooms[this.dungeon.bossRoomId]!);
+    const walls = this.dungeonView.collisionLayer;
+    const { width, tiles } = this.dungeon;
+    return new BossMarkManager({
+      scene: this,
+      encounter: this.bossFight,
+      effects: this.effects,
+      center: { x: tile.x * TILE_SIZE, y: tile.y * TILE_SIZE },
+      isFree: (at) =>
+        tiles[Math.floor(at.y / TILE_SIZE) * width + Math.floor(at.x / TILE_SIZE)] !== TileType.Wall &&
+        !(walls.getTileAtWorldXY(at.x, at.y)?.collides ?? false),
+      partnerDown: () => this.party.living.length < this.party.members.length,
+    });
+  }
+
+  /** Cele bota-partnera (krok 249): bez cudzego znaku bossa, a przy parze tarcz — z miejscem po przeciwnej stronie. */
+  private botTargets(targets: readonly BotTarget[]): BotTarget[] {
+    const marks = this.bossMarks?.aimTargets ?? [];
+    const same = (a: Vector2, b: Vector2): boolean => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1;
+    const out: BotTarget[] = [];
+    for (const target of targets) {
+      const mark = marks.find((m) => same(m, target));
+      if (mark) {
+        if (mark.seat === 1 && this.bossMarks!.botShouldHit(1)) out.push({ ...target, boss: true });
+        continue;
+      }
+      const elite = this.enemies.living.find((e) => same(e, target));
+      const twin = elite?.twinShield(this.time.now);
+      if (!twin) {
+        out.push(target);
+        continue;
+      }
+      // Gracz trzyma tarczę — stań po drugiej stronie niż jego cios; inaczej po drugiej stronie niż on sam.
+      const hold = twin.hold?.seat === 0 ? twin.hold : null;
+      const angle = hold ? hold.angle : Math.atan2(this.player.y - target.y, this.player.x - target.x);
+      out.push({ ...target, flankDir: { x: -Math.cos(angle), y: -Math.sin(angle) } });
+    }
+    return out;
   }
 
   private setupCombat(): void {
@@ -1274,7 +1337,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
       this.lurkerDens = spawns.filter((s) => s.type === EnemyType.Lurker).map((s) => s.tile);
       // Elity (krok 42): własny strumień RNG — nie zmienia rozmieszczenia wrogów.
       const eliteRng = createRng(deriveSeed(this.dungeon.seed, ELITE_SEED_SALT));
-      this.enemies.spawnAll(spawns, rollElites(spawns, ELITE_CONFIG, this.floorNumber, eliteAffixCount(this.floorNumber, TOWER_CONFIG), eliteRng));
+      const elites = rollElites(spawns, ELITE_CONFIG, this.floorNumber, eliteAffixCount(this.floorNumber, TOWER_CONFIG), eliteRng);
+      this.enemies.spawnAll(spawns, this.coop ? this.withTwinShields(spawns, elites) : elites);
       // Galarety (krok 246): po elitach (nie bywają elitami), własny strumień RNG — reszta piętra jak dotąd.
       const jellyRng = createRng(deriveSeed(this.dungeon.seed, JELLY_SEED_SALT));
       this.enemies.spawnAll(planJellies(this.dungeon, jellyPlacementForFloor(this.floorNumber, this.coop !== null), spawns.map((s) => s.tile), jellyRng));
@@ -1428,6 +1492,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         arenaHooks: { adjustPlan: (plan) => arenaConditions.adjustPlan(plan), onStrikeImpact: (strike) => arenaConditions.onStrikeImpact(strike) },
       }),
     }, duet);
+    this.bossMarks = this.coop ? this.createBossMarks() : null;
 
     // Walka bohaterów (ataki, kieł, ultimate R z kroku 98) — po jednym na gracza.
     this.heroes = this.party.members.map(
@@ -2499,6 +2564,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
       }
     }
     for (const target of this.bossFight.aimTargets) {
+      found = true;
+      yield target;
+    }
+    for (const target of this.bossMarks?.aimTargets ?? []) {
       found = true;
       yield target;
     }

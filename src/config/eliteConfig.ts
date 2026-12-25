@@ -18,6 +18,7 @@ export const ELITE_CONFIG: EliteConfig = {
     [EliteAffix.Vampiric]: { name: 'Wampiryczny', hint: 'leczy się, gdy cię trafi', color: 0xe0304a, minFloor: 2 },
     [EliteAffix.Volatile]: { name: 'Wybuchowy', hint: 'po śmierci wybucha, odskocz', color: 0xffd23c, minFloor: 2 },
     [EliteAffix.Fiery]: { name: 'Ognisty', hint: 'zostawia żar na podłodze', color: 0xff7a1c, minFloor: 3 },
+    [EliteAffix.TwinShield]: { name: 'Para tarcz', hint: 'uderzcie we dwoje z przeciwnych stron', color: 0x7ee0c0, minFloor: 1, coopOnly: true },
   },
   swift: { moveSpeed: 1.35, windup: 0.8, cooldown: 0.7 },
   // Tarcza obraca się wolniej niż chodzi gracz po okręgu — obejście albo dash za plecy się opłaca.
@@ -52,6 +53,9 @@ export const ELITE_CONFIG: EliteConfig = {
     // Bomba kultysty (10) albo wybuch elity rani Tarczownika podwójnie — wciągnięcie go pod bombę się opłaca.
     bombDamageMultiplier: 2,
   },
+  // Krok 249 (`#coop`): tarcze przepuszczają 10%; trafienie jednego „trzyma” je 2,5 s, cios drugiego z przeciwnej
+  // strony (≥110°) rozbija obie na 4 s i ogłusza na 0,9 s. HP ×1,6 (tarcze i tak mnożą wytrzymałość).
+  twin: { holdMs: 2500, openMs: 4000, minAngleDeg: 110, blockedMultiplier: 0.1, stunMs: 900, hpMultiplier: 1.6 },
   fiery: {
     trail: { spacing: 16, radius: 9, durationMs: 2200, damage: 5 },
     deathPatch: { radius: 30, durationMs: 3500, damage: 6 },

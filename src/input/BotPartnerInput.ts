@@ -26,6 +26,8 @@ export interface BotPartnerDeps {
   readonly refuge?: (from: Vector2) => BotRefuge | null;
   /** Pozycje walczących bossów (krok U9a) — te cele bot goni po całej arenie. */
   readonly bosses?: () => readonly Vector2[];
+  /** Poprawki celów pod co-op (krok 249): cudze znaki bossa i zachodzenie elity z parą tarcz. */
+  readonly adjustTargets?: (targets: readonly BotTarget[]) => BotTarget[];
 }
 
 /** Cel na pozycji walczącego bossa dostaje znacznik `boss` (krok U9a). */
@@ -52,6 +54,10 @@ export class BotPartnerInput implements PlayerInput {
     private readonly deps: BotPartnerDeps,
   ) {}
 
+  private adjust(targets: BotTarget[]): BotTarget[] {
+    return this.deps.adjustTargets?.(targets) ?? targets;
+  }
+
   getActions({ targets }: PlayerInputContext): PlayerActions {
     const now = this.scene.time.now;
     const self = this.deps.self();
@@ -70,7 +76,7 @@ export class BotPartnerInput implements PlayerInput {
         ultimateReady: ultimate.charge >= 1 && !ultimate.active,
       },
       leader: { x: leader.x, y: leader.y, downed: leader.isDead },
-      targets: markBosses(targets(), this.deps.bosses?.() ?? []),
+      targets: this.adjust(markBosses(targets(), this.deps.bosses?.() ?? [])),
       canSee: (from, to) => hasLineOfSight(floor, from, to, TILE_SIZE),
       navigate: (from, to) => nextWaypoint(floor, from, to, TILE_SIZE, halfWidth),
       threats: this.deps.threats?.() ?? [],

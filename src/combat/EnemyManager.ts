@@ -282,6 +282,7 @@ export class EnemyManager implements EnemyAttackHandler {
       const den = this.dens.get(enemy);
       if (den) this.updateDen(enemy, den, now);
       this.updateEngulf(enemy, now);
+      enemy.partnerDown = party.living.length < party.members.length;
       const target: Vector2 = lure ?? party.targetPointFor(enemy);
       const canSeeTarget = !party.isDown && hasLineOfSight(floor, enemy, target, TILE_SIZE);
       enemy.tick({ target, canSeeTarget, route: this.routeFor(enemy, now), ...this.gateOrder(enemy, target, canSeeTarget, now) }, now, this);

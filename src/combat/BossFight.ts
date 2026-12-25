@@ -640,8 +640,17 @@ export class BossFight {
   /** Cele automatycznego celowania na dotyku (krok 96): walczący boss, jego pies i pajączki. */
   get aimTargets(): readonly { readonly x: number; readonly y: number; readonly radius: number }[] {
     const boss = this.boss;
-    const fighting = boss && boss.isFighting && !boss.isDead && !this.untouchable(boss) ? [boss] : [];
+    const fighting = boss && boss.isFighting && !boss.isDead && !boss.untargetable && !this.untouchable(boss) ? [boss] : [];
     return [...this.spiderlings.living, ...(this.dog ? [this.dog] : []), ...fighting];
+  }
+
+  /** Znaki na dwoje (krok 249): osłona bossa i oszołomienie po ich rozbiciu. */
+  setWarded(warded: boolean): void {
+    this.boss?.setWarded(warded);
+  }
+
+  stagger(ms: number, now: number): void {
+    if (this.boss?.isFighting) this.boss.stagger(ms, now);
   }
 
   /** Cele gracza: pajączki (żywa tarcza), kokony spiżarni i boss. */

@@ -147,6 +147,21 @@ export class BossEncounter {
     return duetStatus(members, this.duet);
   }
 
+  /** Ułamek HP wszystkich bossów areny razem (krok 249: progi znaków). */
+  get hpFraction(): number {
+    const max = this.fights.reduce((sum, fight) => sum + fight.maxHp, 0);
+    return max > 0 ? this.fights.reduce((sum, fight) => sum + Math.max(0, fight.hp), 0) / max : 0;
+  }
+
+  /** Znaki na dwoje (krok 249): osłona wszystkich bossów areny. */
+  setWarded(warded: boolean): void {
+    for (const fight of this.fights) fight.setWarded(warded);
+  }
+
+  stagger(ms: number, now: number): void {
+    for (const fight of this.fights) fight.stagger(ms, now);
+  }
+
   update(now: number): void {
     this.callPartner(now);
     for (const fight of this.fights) fight.update(now);

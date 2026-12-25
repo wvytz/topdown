@@ -59,6 +59,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
   private fleeing = false;
   /** Stoi i gra animację `idle` (sprzątaczka poleruje posadzkę). */
   private standingIdle = false;
+  /** Osłona znaków (krok 249, co-op): póki stoją, boss nie przyjmuje obrażeń. */
+  private warded = false;
   /** Poślizg na mokrej posadzce (krok 160): do kiedy i z jaką prędkością boss sunie bez sterowania. */
   private slideUntil = -Infinity;
   private slideVelocity = { x: 0, y: 0 };
@@ -96,6 +98,15 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
     return this.health.isDead;
   }
 
+  setWarded(warded: boolean): void {
+    this.warded = warded;
+  }
+
+  /** Osłoniętego bossa strzały i automatyczne celowanie omijają (idą w znaki). */
+  get untargetable(): boolean {
+    return this.warded;
+  }
+
   get isFighting(): boolean {
     return this.brain.currentPhase === BossPhase.Fighting;
   }
@@ -128,6 +139,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
    * Pęknięcie zgłasza `consumeShieldBreak`.
    */
   absorbIntoShield(damage: number, now: number): void {
+    if (this.warded) return;
     this.guardNow = now;
     this.activate(now);
     if (this.guard?.absorb(damage, now)) this.shieldBreakPending = true;
@@ -293,6 +305,11 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
   takeHit(hit: Hit, now: number, source: Vector2): DamageResult {
     // Trafienie budzi bossa, nawet jeśli gracz zaatakował go z progu areny.
     this.activate(now);
+    // Krok 249: osłona znaków — nic nie przechodzi, także statusy i combo.
+    if (this.warded) {
+      sound.play(SoundCue.ShieldBlock, this);
+      return { dealt: 0, died: false };
+    }
     this.hitFlash.start(now, HIT_FLASH_MS);
     // Cios w tarczę (z przodu) zadaje tylko część obrażeń; pociski i promień obsługuje BossFight wcześniej.
     const shield = this.definition.shield;
@@ -320,7 +337,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements MeleeTarget {
 
   /** Obrażenia od podpalenia należne do `now`; śmierć od ognia wykrywa BossFight po `isDead`. */
   tickBurn(now: number): number {
-    const damage = escapeCappedDamage(this.status.takeBurnDamage(now), this.health.value, this.definition.escape);
+    const burn = this.status.takeBurnDamage(now);
+    const damage = this.warded ? 0 : escapeCappedDamage(burn, this.health.value, this.definition.escape);
     if (damage > 0 && !this.isDead) {
       const { dealt, died } = this.health.takeDamage(damage);
       this.status.burnAuthor?.record({ damage: dealt, killed: died, combo: false });
