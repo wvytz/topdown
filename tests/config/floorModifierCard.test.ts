@@ -11,6 +11,6 @@ describe('karta modyfikatora piętra (krok 251)', () => {
   });
 
   it('linia na karcie jest krótka — karta nie może zasłaniać gry', () => {
-    for (const modifier of FLOOR_MODIFIER_POOL) expect(modifier.short.length, modifier.id).toBeLessThanOrEqual(26);
+    for (const modifier of FLOOR_MODIFIER_POOL) expect(modifier.short.length, modifier.id).toBeLessThanOrEqual(22);
   });
 });

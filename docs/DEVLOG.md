@@ -8004,3 +8004,13 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 
 **Weryfikacja:** `npm run build`, `npm run smoke`; emulacja telefonu 923×411 i 640×360: karta, ikona po karcie, AUTO włączone i wyłączone, pauza z klawisza. Na prawdziwym telefonie nie sprawdzone.
 
+## Krok 252 (laboratorium, gałąź `lab`): mniejsza karta modyfikatora piętra `#hud` `#ocena`
+
+**Skąd (25.12.2026):** właściciel po kroku 251: „możesz zmniejszyć i wyostrzyć ten komunikat? Litery mają być wyraźne, ale niech harmonicznie wpisuje się w resztę UI”.
+
+**Karta** (`HUD_LAYOUT.modifierCard`, `ui/FloorModifierCard.ts`): wysokość 68 → 50, ikona ×3 → ×2 (32 px, jak sloty przedmiotów), tło i nity jak pod minimapą (gra prześwituje), opis w barwie zwykłego tekstu HUD. Krój i wielkość liter bez zmian (skala 2 — mniejsza byłaby na telefonie nieczytelna), więc węższą kartę dają krótsze linie (`short`, do 22 znaków, np. „Ofiara -50%”). Góra karty pod wierszem złota (y = 72); komunikat ze środka ekranu, gdyby wypadł w tym czasie, schodzi pod kartę.
+
+**Podwójny „Złota żyła”** na zrzutach właściciela (żółty i fioletowy naraz, stare przyciski) to wersja sprzed kroku 251 — tam usunięto oba i została sama karta.
+
+**Weryfikacja:** `npm run build`, `npm run smoke`; emulacja ekranu 2423×1079 (płótno ×2, zrzut bez przeskalowania). Poprzedni obrazek porównawczy był pomniejszony i przez to nieostry.
+
