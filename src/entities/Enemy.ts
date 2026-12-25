@@ -22,6 +22,7 @@ import { StatusEffects } from '@/systems/StatusEffects';
 import { Timer } from '@/systems/Timer';
 import { pounceDurationMs, pounceLanding } from '@/systems/HellAttacks';
 import { statusTint } from '@/effects/statusTints';
+import { ALPHA_SCALE_KEY, LIGHT_VISIBILITY_KEY } from '@/effects/EnemyVisibility';
 import type { EnemyVisual } from '@/config/spriteConfig';
 import { ENEMY_VISUALS, SPRITE_SHEETS } from '@/config/spriteConfig';
 import { DirectionalAnimator } from '@/entities/DirectionalAnimator';
@@ -35,6 +36,8 @@ import { isShielded, turnToward } from '@/systems/Shield';
 import type { ShieldChargeConfig } from '@/systems/ShieldCharge';
 import { ChargeOutcome, ChargePhase, ShieldCharge } from '@/systems/ShieldCharge';
 import type { Lurk } from '@/systems/Lurk';
+import { JellyPhase, JellyState } from '@/systems/Jelly';
+import { JELLY_VISUAL } from '@/config/spriteConfig';
 import { LURKER_CONFIG } from '@/config/lurkerConfig';
 import { AttackWeight } from '@/core/combatWeightTypes';
 import { COMBAT_WEIGHT_CONFIG } from '@/config/combatWeightConfig';
@@ -125,6 +128,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private lastTickAt: number | null = null;
   /** Ostatnie trafienie przyjęte na tarczę — błysk w kolorze stali zamiast bieli. */
   private lastHitBlocked = false;
+  /** Galareta (krok 246): śpi płasko do wejścia w nią albo ciosu; null u innych wrogów. */
+  private readonly jelly: JellyState | null;
   /** Czyhacz (krok 123): kryjówka (null u innych wrogów), doskok i ogłuszenie po wywabieniu trafieniem. */
   readonly lurk: Lurk | null;
   private leap: LurkLeap | null = null;
@@ -167,6 +172,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.animator = new DirectionalAnimator(this, this.visual.sheet);
     if (this.visual.groundShadow) attachGroundShadow(this, this.visual.groundShadow);
     this.animator.play(this.visual.idle ?? this.visual.move);
+    this.jelly = definition.engulf ? new JellyState(definition.engulf.wakeMs) : null;
+    // Śpiąca galareta leży na posadzce — pod postaciami i łupami.
+    if (this.jelly) {
+      this.setDepth(JELLY_VISUAL.dormantDepth);
+      this.animator.play(JELLY_VISUAL.sleep);
+    }
     this.phaseOffsetMs = options.phaseOffsetMs ?? 0;
     this.riseStart = scene.time.now;
     this.riseUntil = scene.time.now + (options.riseMs ?? 0);
@@ -180,6 +191,29 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.setVisible(false);
       (this.body as Phaser.Physics.Arcade.Body).setImmovable(true);
     }
+  }
+
+  /** Galareta (krok 246), której nikt jeszcze nie obudził. */
+  get isDormant(): boolean {
+    return this.jelly?.isDormant ?? false;
+  }
+
+  /** Budzi galaretę: wypiętrza się (chwilę nie bije) i staje się zwykłym wrogiem. Inni wrogowie — nic. */
+  wake(now: number): void {
+    if (!this.jelly?.wake(now)) return;
+    this.setDepth(RENDER_DEPTH.enemy);
+    this.animator.play(JELLY_VISUAL.rise, this.definition.engulf!.wakeMs);
+    sound.play(SoundCue.Brood, this);
+  }
+
+  /** Bohater w środku galarety: rysujemy ją nad nim i półprzezroczyście — widać, że w niej ugrzązł. */
+  setEngulfing(inside: boolean): void {
+    if (!this.jelly || this.jelly.isDormant) return;
+    const scale = inside ? JELLY_VISUAL.engulfAlpha : 1;
+    this.setDepth(inside ? JELLY_VISUAL.engulfDepth : RENDER_DEPTH.enemy);
+    // Mnożnik dla widoczności w mroku (`EnemyVisibility`), która co klatkę nadaje alfę.
+    const light = (this.getData(LIGHT_VISIBILITY_KEY) as number | undefined) ?? 1;
+    this.setData(ALPHA_SCALE_KEY, scale).setAlpha(light * scale);
   }
 
   /**
@@ -400,6 +434,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.updateTint(now);
       return;
     }
+    if (this.jelly && this.jelly.phase(now) !== JellyPhase.Awake) {
+      this.setVelocity(0, 0);
+      this.animator.play(this.jelly.isDormant ? JELLY_VISUAL.sleep : JELLY_VISUAL.rise);
+      this.updateTint(now);
+      return;
+    }
     this.turnShield(perception, now);
     this.updateGhostAlpha(now);
     if (now < this.riseUntil) {
@@ -521,6 +561,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.revealFromDen();
       this.lurkStun.start(now, LURKER_CONFIG.provokedStunMs);
     }
+    this.wake(now);
     // Bezcielesny upiór: ciosy i strzały przenikają przez niego; magia Czarodziejki trafia zawsze (krok 49b).
     if (this.isIntangible(now) && !hit.magic) return { dealt: 0, died: false };
     // Tarczownik: cios od frontu przyjmuje tylko część obrażeń (wybuch z góry — całość).

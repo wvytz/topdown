@@ -9,7 +9,7 @@ Dokumentacja zmian i procesu tworzenia gry. Aktualizowana po każdym kroku.
 - **Znaczniki do wyszukiwania** (Ctrl+F albo `grep`):
   - `#ocena` — oceny i feedback właściciela po testach w grze;
   - `#decyzja` — decyzje projektowe właściciela;
-  - temat, np. `#matka-pajakow`, `#pajecze-leze`, `#grzybnia`, `#krol-pajakow`, `#mrok`, `#cmentarzysko`, `#wampirzy-lord`, `#grzybowy-pozeracz`, `#ekran-startowy`, `#ekran-smierci`, `#czarodziejka`, `#lucznik`, `#pieklo`, `#kat-otchlani`, `#palacz`, `#baron-dymu`, `#zadymiona-palarnia`, `#nazwa`, `#upgrade`, `#przemiany`, `#elity`, `#wieza`, `#ruiny`, `#zasadzka`, `#hud`, `#areny-bossow`, `#areny-zmienne`, `#balans`, `#sterowanie`, `#coop`, `#wydajnosc`, `#dzwiek`, `#obraz`, `#gniazdownik`, `#czyhacz`, `#sprzataczki`, `#lustrzana-komnata`, `#feedback`, `#ikonka`, `#brudna-wiedzma`, `#bociani-ogrod`, `#przegladarki`, `#mieszkanie-gracza`, `#minimapa`, `#bot-partner`, `#krol-szlamu`, `#lore`, `#zywe-otoczenie`, `#zaduch`, `#ukryta-komnata`, `#zatopiona-cysterna`, `#komnaty-pulapek`, `#wystroj-biomow` — wszystko o danym bossie albo biomie (łącz z `#ocena`).
+  - temat, np. `#matka-pajakow`, `#pajecze-leze`, `#grzybnia`, `#krol-pajakow`, `#mrok`, `#cmentarzysko`, `#wampirzy-lord`, `#grzybowy-pozeracz`, `#ekran-startowy`, `#ekran-smierci`, `#czarodziejka`, `#lucznik`, `#pieklo`, `#kat-otchlani`, `#palacz`, `#baron-dymu`, `#zadymiona-palarnia`, `#nazwa`, `#upgrade`, `#przemiany`, `#elity`, `#wieza`, `#ruiny`, `#zasadzka`, `#hud`, `#areny-bossow`, `#areny-zmienne`, `#balans`, `#sterowanie`, `#coop`, `#wydajnosc`, `#dzwiek`, `#obraz`, `#gniazdownik`, `#czyhacz`, `#sprzataczki`, `#lustrzana-komnata`, `#feedback`, `#ikonka`, `#brudna-wiedzma`, `#bociani-ogrod`, `#przegladarki`, `#mieszkanie-gracza`, `#minimapa`, `#bot-partner`, `#krol-szlamu`, `#lore`, `#zywe-otoczenie`, `#zaduch`, `#ukryta-komnata`, `#zatopiona-cysterna`, `#komnaty-pulapek`, `#wystroj-biomow`, `#galareta`, `#trudnosc` — wszystko o danym bossie albo biomie (łącz z `#ocena`).
 
 ---
 
@@ -7859,3 +7859,58 @@ Numer 236 ma też wpis niżej (poziomy przedmiotów, tylko `lab`) — oba wątki
 **Co powstało.** Komnata wyboru (po Komnatach Pułapek i po toaletach): ikony w rozmiarze łupu na ziemi (wcześniej dwa razy większe), pod każdą marmurowa kolumna ze żłobkowanym trzonem i głowicą (`column_frames` w `tools/loot_sprites.py`, klatka `column_0`). Wzięta nagroda gaśnie razem z przyciemnioną kolumną.
 
 **Testy i weryfikacja:** `tests/assets/loot.test.ts` (atlas), zrzuty z gry po obu biomach.
+
+## Krok 244: po Komnatach Pułapek bohater nie może się ruszyć `#blad` `#ocena`
+
+(Numer 243 zajął skarbiec złola na `lab`.)
+
+**Skąd (24.12.2026):** właściciel ze zrzutem: „jak mogłem spaść na dół i utknąć bez ruchu zablokowany w akcji po poprawnym wykonaniu pomieszczenia piasku”.
+
+**Spaść:** to zamierzone — po zaliczeniu zgniatacza klapa zrzuca do Komnat Pułapek (krok 226).
+
+**Utknąć:** błąd, odtworzony w Chromium. Warunek: utrata fokusu okna (alt-tab, zrzut ekranu, zablokowanie telefonu) w Komnatach Pułapek albo w cysternie.
+- Auto-pauza wstrzymywała śpiące piętro zamiast sceny próby, a „Wznów” budziło je w tle (`resume` na śpiącej scenie).
+- Po powrocie `PauseClock.skipSince` liczył czas pauzy drugi raz (znacznik był surowym czasem). Czas gry cofał się przed wejście i dash zrobiony w tle „trwał” w przyszłości: bohater bez sterowania, wciskany w ścianę.
+
+**Zmiana:**
+- Pauza, wznowienie i wyjście do menu działają na scenie, w którą się gra (`GameScene.playedScene`); piętro zostaje uśpione.
+- `PauseClock.mark` zwraca czas gry, więc pauza w trakcie próby nie jest wycinana dwa razy.
+- Przy powrocie zegar hitstopu jest zerowany (`HitstopClock.reset` także przerwę): cofnięty czas mógł wstrzymać rysowanie albo hitstopy.
+- Telefon: powrót z pionu do poziomu nie wznawia próby, jeśli w międzyczasie otwarto pauzę.
+
+**Zostaje:** w obu scenach prób nie ma pauzy z klawisza (Esc / P) ani przycisku na telefonie, tylko z utraty fokusu.
+
+**Testy i weryfikacja:** `tests/systems/pauseClock.test.ts`, `tests/systems/combatFeel.test.ts`; `npm run build`, `npm run smoke`; Chromium (`?trapvault=1&autopause=1` i `?flooded=1&autopause=1`: utrata fokusu w próbie, wznowienie, drabina, ruch; „M” z pauzy w próbie wraca do menu).
+
+## Krok 245: pochodnia z wyzwania znika po walce `#ocena` `#grzybnia`
+
+**Skąd (25.12.2026):** właściciel ze zrzutem z własnego runu: słup po wyzwaniu „zabij, zanim zgaśnie” (w Grzybni z błękitnym płomieniem) „wprowadził mnie w błąd bo myślałem że to kapliczka. nawet cofnąłem się by sprawdzić drugi raz!”.
+
+**Zmiana:** po wygranej płomień buchnął i sypnął złotem jak dotąd, a po chwili płomień, światło i słup gasną i znikają; po przegranej słup też znika (`ROOM_EVENT_CONFIG.torch.vanish`, `RoomEventManager.vanishTorch`).
+
+**Testy i weryfikacja:** `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; zrzuty przed/po (`?hero=sorceress&floor=2&seed=7&event=torch`).
+
+## Krok 246 (laboratorium, gałąź `lab`): galarety, trudniejsze 2. piętro i gęstszy co-op `#galareta` `#trudnosc` `#coop` `#decyzja` `#ocena`
+
+**Skąd (25.12.2026):** właściciel:
+- „zwiększ trudność drugiego poziomu. dodaj więcej przeciwników może utwórz po jeszcze jednym rodzaju przeciwnika jakiejś galarecie innego koloru na każdym poziomie. galareta ma melee attaki i spowalnia bo można w nią wejść i w taki sposób aktywować”
+- „dodaj też większe zagęszczenie mobów w trybie CO-OP żeby gra była bardziej wymagająca. wczoraj dwaj bratankowie skończyli naszą wersję 1.0”
+
+**Galareta** (piąty archetyp, `EnemyType.Jelly`):
+- Śpi płasko na posadzce. Budzi ją wejście w nią albo cios; przez 0,45 s się wypiętrza i jeszcze nie bije.
+- Nie blokuje ruchu (także wrogom). Kto stoi w środku, chodzi o 45% wolniej (i 0,3 s po wyjściu); dash przelatuje bez spowolnienia. Bohater w środku prześwituje przez nią.
+- Pełznie wolno (55), wpełza na bohatera i bije wręcz (9 obrażeń, zamach 0,45 s). 40 HP, czyli 3 ciosy barbarzyńcy. Daje trochę złota, bez przedmiotów.
+- Kolor zależy od piętra: 1 zielona, 2 różowa, 3 fioletowa, 4 pomarańczowa, 5 bursztynowa, 6 błękitna, 7 czerwona (`tools/jelly_sprites.py`).
+- Rozstawienie (`config/jellyConfig.ts`, własny strumień RNG): dodatkowo do pozostałych wrogów, tylko zwykłe pokoje, z dala od wejść. Piętro 1: co drugi pokój po jednej; piętro 2: każdy pokój 1–2; dalej 75% pokojów 1–2. Co-op: o jedną więcej w pokoju.
+- Śpiąca galareta nie liczy się do sufitu tłumu, nie blokuje „Drogi wolnej” ani wydarzeń w pokoju, a atak auto na telefonie celuje w nią dopiero, gdy nie ma innego celu. Nie bywa elitą i nie robi ataku kary.
+
+**Piętro 2:** 2–3 wrogów na pokój (było 1–2), nawała w każdym pokoju (było 80%), fale po 7 stworków (było 5). Boss bez zmian.
+
+**Co-op:** +2 wrogów na pokój (było +1), +4 stworki w fali (było +2), sufit tłumu 34 (było 22), do tego dodatkowa galareta. HP bez zmian.
+
+**Czytanie prośby:** „trudność drugiego poziomu” dotyczy piętra 2, galarety stoją na każdym piętrze. Piętro 2 ma teraz więcej wrogów niż piętro 3 — do decyzji, czy podnieść też 3–7.
+
+**Testy i weryfikacja:** `tests/systems/jelly.test.ts`; `npm run build`, `npm run smoke`, `npm run smoke -- --coop`; Chromium: wejście w śpiącą galaretę na piętrach 1, 2 i 4 (budzi się, chód 0,55×), pokój na piętrze 2 solo (25 żywych) i w co-opie (40).
+
+**Czeka na ocenę** `#ocena`: siła i liczba galaret, czy piętro 2 i co-op są dość wymagające, płynność co-opu przy większym tłumie.
+

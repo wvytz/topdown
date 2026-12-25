@@ -152,13 +152,19 @@ export class EnemyManager implements EnemyAttackHandler {
   constructor(private readonly deps: EnemyManagerDeps) {
     this.group = deps.scene.physics.add.group();
     deps.scene.physics.add.collider(this.group, deps.walls);
-    deps.scene.physics.add.collider(this.group, this.group);
+    // Galareta (krok 246) nikogo nie rozpycha — inni wrogowie przez nią przechodzą.
+    deps.scene.physics.add.collider(this.group, this.group, undefined, (a, b) => !(a as Enemy).definition.engulf && !(b as Enemy).definition.engulf);
     this.telegraphs = deps.scene.add.graphics().setDepth(RENDER_DEPTH.telegraph);
     this.fire = new FirePatchRenderer(deps.scene, deps.effects.fire);
   }
 
   get aliveCount(): number {
     return this.enemies.length;
+  }
+
+  /** Wrogowie, którzy liczą się do sufitu tłumu (krok 246): śpiące galarety nie blokują fal nawały. */
+  get crowdCount(): number {
+    return this.enemies.filter((e) => !e.isDormant).length;
   }
 
   /** Żywi wrogowie — m.in. do ukrywania ich poza światłem (krok 30). */
@@ -275,6 +281,7 @@ export class EnemyManager implements EnemyAttackHandler {
       }
       const den = this.dens.get(enemy);
       if (den) this.updateDen(enemy, den, now);
+      this.updateEngulf(enemy, now);
       const target: Vector2 = lure ?? party.targetPointFor(enemy);
       const canSeeTarget = !party.isDown && hasLineOfSight(floor, enemy, target, TILE_SIZE);
       enemy.tick({ target, canSeeTarget, route: this.routeFor(enemy, now), ...this.gateOrder(enemy, target, canSeeTarget, now) }, now, this);
@@ -286,6 +293,23 @@ export class EnemyManager implements EnemyAttackHandler {
       }
     }
     this.updateHellAttacks(now);
+  }
+
+  /**
+   * Galareta (krok 246): kto stoi w jej ciele, budzi ją i chodzi wolniej (spowolnienie jak z terenu — działa też
+   * w nietykalności po trafieniu, a dash przez nią przelatuje).
+   */
+  private updateEngulf(enemy: Enemy, now: number): void {
+    const { engulf } = enemy.definition;
+    if (!engulf) return;
+    let inside = false;
+    for (const player of this.deps.party.living) {
+      if (!isCaughtByGroundArea(enemy, enemy.radius, player)) continue;
+      inside = true;
+      enemy.wake(now);
+      player.applyTerrainSlow({ pct: engulf.slowPct, durationMs: engulf.lingerMs }, now);
+    }
+    enemy.setEngulfing(inside);
   }
 
   /**

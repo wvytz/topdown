@@ -89,7 +89,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDefinition>> = {
     name: 'Ruiny wieży',
     tileset: TILESET_ASSET,
     dressing: RUINS_DRESSING,
-    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.TrashcanMan, [EnemyType.Kiter]: EnemyVariant.DemonMage, [EnemyType.Nester]: EnemyVariant.BroodSac, [EnemyType.Lurker]: EnemyVariant.StoneLurker },
+    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.TrashcanMan, [EnemyType.Kiter]: EnemyVariant.DemonMage, [EnemyType.Nester]: EnemyVariant.BroodSac, [EnemyType.Lurker]: EnemyVariant.StoneLurker, [EnemyType.Jelly]: EnemyVariant.GreenJelly },
     ceilingDrops: null,
     cocoons: null,
     stickyWebs: null,
@@ -134,7 +134,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDefinition>> = {
     tileset: SPIDER_LAIR_TILESET_ASSET,
     dressing: SPIDER_LAIR_DRESSING,
     // Mała liczba archetypów (decyzja właściciela): pająki to Rushery, nietoperz z falą to Kiter.
-    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.CaveSpider, [EnemyType.Kiter]: EnemyVariant.Bat, [EnemyType.Nester]: EnemyVariant.SilkMother, [EnemyType.Lurker]: EnemyVariant.SilkLurker },
+    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.CaveSpider, [EnemyType.Kiter]: EnemyVariant.Bat, [EnemyType.Nester]: EnemyVariant.SilkMother, [EnemyType.Lurker]: EnemyVariant.SilkLurker, [EnemyType.Jelly]: EnemyVariant.PaleJelly },
     // Pająki z sufitu: rosnący cień blisko gracza, przy lądowaniu rani stojącego w cieniu, potem walczy jak Rusher.
     // Tylko zwykłe pokoje (nie startowy, nie arena); obrażenia skalowane z piętrem jak u wrogów.
     ceilingDrops: {
@@ -191,7 +191,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDefinition>> = {
     name: 'Grzybnia',
     tileset: FUNGAL_GROVE_TILESET_ASSET,
     dressing: FUNGAL_GROVE_DRESSING,
-    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.InfectedSpider, [EnemyType.Kiter]: EnemyVariant.Fungoid, [EnemyType.Nester]: EnemyVariant.Puffcap, [EnemyType.Lurker]: EnemyVariant.MoundLurker },
+    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.InfectedSpider, [EnemyType.Kiter]: EnemyVariant.Fungoid, [EnemyType.Nester]: EnemyVariant.Puffcap, [EnemyType.Lurker]: EnemyVariant.MoundLurker, [EnemyType.Jelly]: EnemyVariant.PinkJelly },
     ceilingDrops: null,
     cocoons: null,
     stickyWebs: null,
@@ -233,7 +233,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDefinition>> = {
     name: 'Cmentarzysko',
     tileset: GRAVEYARD_TILESET_ASSET,
     dressing: GRAVEYARD_DRESSING,
-    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.Zombie, [EnemyType.Kiter]: EnemyVariant.Sower, [EnemyType.Nester]: EnemyVariant.Necromancer, [EnemyType.Lurker]: EnemyVariant.CoffinLurker },
+    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.Zombie, [EnemyType.Kiter]: EnemyVariant.Sower, [EnemyType.Nester]: EnemyVariant.Necromancer, [EnemyType.Lurker]: EnemyVariant.CoffinLurker, [EnemyType.Jelly]: EnemyVariant.VioletJelly },
     ceilingDrops: null,
     cocoons: null,
     stickyWebs: null,
@@ -253,7 +253,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDefinition>> = {
     name: 'Piekło',
     tileset: INFERNAL_TILESET_ASSET,
     dressing: INFERNAL_DRESSING,
-    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.Hellhound, [EnemyType.Kiter]: EnemyVariant.Cultist, [EnemyType.Nester]: EnemyVariant.ImpMother, [EnemyType.Lurker]: EnemyVariant.CinderLurker },
+    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.Hellhound, [EnemyType.Kiter]: EnemyVariant.Cultist, [EnemyType.Nester]: EnemyVariant.ImpMother, [EnemyType.Lurker]: EnemyVariant.CinderLurker, [EnemyType.Jelly]: EnemyVariant.EmberJelly },
     ceilingDrops: null,
     cocoons: null,
     stickyWebs: null,
@@ -286,7 +286,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDefinition>> = {
     tileset: SMOKE_DEN_TILESET_ASSET,
     dressing: SMOKE_DEN_DRESSING,
     // Rusher to wielki czarny dog (pies Barona), Kiter — kultysta.
-    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.BlackDog, [EnemyType.Kiter]: EnemyVariant.Cultist, [EnemyType.Nester]: EnemyVariant.Hookah, [EnemyType.Lurker]: EnemyVariant.BarrelLurker },
+    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.BlackDog, [EnemyType.Kiter]: EnemyVariant.Cultist, [EnemyType.Nester]: EnemyVariant.Hookah, [EnemyType.Lurker]: EnemyVariant.BarrelLurker, [EnemyType.Jelly]: EnemyVariant.AmberJelly },
     ceilingDrops: null,
     cocoons: null,
     stickyWebs: null,
@@ -329,7 +329,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDefinition>> = {
     tileset: MIRROR_HALL_TILESET_ASSET,
     dressing: MIRROR_HALL_DRESSING,
     // Krok U8g: polerka (Rusher), spryskiwacz (Kiter), wiadro z pianą (gniazdo, bańki) i Odbicie z lustra (Czyhacz).
-    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.Polisher, [EnemyType.Kiter]: EnemyVariant.Sprayer, [EnemyType.Nester]: EnemyVariant.FoamBucket, [EnemyType.Lurker]: EnemyVariant.GlassLurker },
+    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.Polisher, [EnemyType.Kiter]: EnemyVariant.Sprayer, [EnemyType.Nester]: EnemyVariant.FoamBucket, [EnemyType.Lurker]: EnemyVariant.GlassLurker, [EnemyType.Jelly]: EnemyVariant.BlueJelly },
     ceilingDrops: null,
     cocoons: null,
     stickyWebs: null,
@@ -351,7 +351,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDefinition>> = {
     tileset: STORK_GARDEN_TILESET_ASSET,
     dressing: STORK_GARDEN_DRESSING,
     // Krok U8g: strach na wróble (Rusher), sowa (Kiter), ropucha z ikrą (gniazdo, żabki) i Cierniak z żywopłotu (Czyhacz).
-    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.Scarecrow, [EnemyType.Kiter]: EnemyVariant.Owl, [EnemyType.Nester]: EnemyVariant.Toad, [EnemyType.Lurker]: EnemyVariant.ThornLurker },
+    enemyVariants: { [EnemyType.Rusher]: EnemyVariant.Scarecrow, [EnemyType.Kiter]: EnemyVariant.Owl, [EnemyType.Nester]: EnemyVariant.Toad, [EnemyType.Lurker]: EnemyVariant.ThornLurker, [EnemyType.Jelly]: EnemyVariant.RedJelly },
     ceilingDrops: null,
     cocoons: null,
     stickyWebs: null,

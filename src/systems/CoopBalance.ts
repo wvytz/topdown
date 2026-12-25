@@ -2,7 +2,7 @@ import type { IntRange } from '@/core/dungeonTypes';
 
 /**
  * Balans co-opu (etap C6, decyzja właściciela): w co-opie wrogowie i bossowie mają więcej HP, a w pokoju stoi
- * jeden wróg więcej. Gra solo zostaje bez zmian (mnożnik 1, bez dodatkowych wrogów). Czysta logika.
+ * więcej wrogów (krok 246: dwóch). Gra solo zostaje bez zmian (mnożnik 1, bez dodatkowych wrogów). Czysta logika.
  */
 export interface CoopBalanceConfig {
   readonly enemyHpMultiplier: number;

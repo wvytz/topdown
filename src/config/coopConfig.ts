@@ -42,10 +42,11 @@ export const COOP_CONFIG = {
   reviveInvulnerabilityMs: 1500,
   /**
    * Balans co-opu (etap C6, decyzja właściciela: więcej HP wrogów i bossów oraz 1 wróg więcej na pokój).
-   * Dwóch bohaterów zadaje mniej więcej dwa razy więcej obrażeń, a wrogów jest o połowę więcej — HP rośnie mniej
+   * Dwóch bohaterów zadaje mniej więcej dwa razy więcej obrażeń, a wrogów jest więcej — HP rośnie mniej
    * niż dwukrotnie, żeby walka trwała podobnie długo jak solo. Do strojenia po testach właściciela.
    */
-  balance: { enemyHpMultiplier: 1.4, bossHpMultiplier: 1.7, extraEnemiesPerRoom: 1 } satisfies CoopBalanceConfig,
+  // Krok 246 (`#decyzja`: większe zagęszczenie w co-opie — dwaj testerzy przeszli całą grę): +2 wrogów na pokój (było +1).
+  balance: { enemyHpMultiplier: 1.4, bossHpMultiplier: 1.7, extraEnemiesPerRoom: 2 } satisfies CoopBalanceConfig,
 } as const;
 
 /** Nagłówki tablicy co-op na ekranie śmierci (etap C7). */

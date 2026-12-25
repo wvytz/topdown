@@ -198,6 +198,7 @@ export const ENEMY_TYPE_STATUS: Readonly<Record<EnemyType, StatusId>> = {
   [EnemyType.Kiter]: StatusId.Ranged,
   [EnemyType.Nester]: StatusId.Brood,
   [EnemyType.Lurker]: StatusId.Ambush,
+  [EnemyType.Jelly]: StatusId.Slow,
 };
 
 /** Przedmiot (i relikwia) → status nad postacią. */

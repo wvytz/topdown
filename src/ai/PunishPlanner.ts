@@ -18,7 +18,7 @@ export interface PunishPick<T> {
   readonly kind: PunishKind;
 }
 
-/** Jaki atak kary ma archetyp (§5): Kiter strzela, Rusher i Czyhacz taranują; Gniazdownik nie karze. */
+/** Jaki atak kary ma archetyp (§5): Kiter strzela, Rusher i Czyhacz taranują; Gniazdownik i galareta nie karzą. */
 export function punishKindFor(type: EnemyType): PunishKind | null {
   switch (type) {
     case EnemyType.Kiter:
@@ -27,6 +27,7 @@ export function punishKindFor(type: EnemyType): PunishKind | null {
     case EnemyType.Lurker:
       return PunishKind.Ram;
     case EnemyType.Nester:
+    case EnemyType.Jelly:
       return null;
   }
 }

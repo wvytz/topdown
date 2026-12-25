@@ -52,6 +52,12 @@
   // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
   // Wpis bez daty nigdy nie trafia do archiwum.
   const EXPERIMENTS = [
+    ['Galarety, trudniejsze 2. piętro i gęstszy co-op (krok 246)', 'Na każdym piętrze leżą galarety w innym kolorze. Śpią płasko, aż w nie wejdziesz albo uderzysz; potem pełzną, biją wręcz i spowalniają każdego, kto stoi w środku (dash przez nie przelatuje). Piętro 2 ma więcej wrogów i większe fale, a co-op dużo gęstszy tłum.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&items=auto'],
+      ['piętro 2 w co-opie z botem', './?hero={hero}&bot=1&floor=2&seed=7&items=auto'],
+      ['od piętra 1', './?hero={hero}&floor=1&seed=7'],
+      ['na telefonie', './mobile.html?hero={hero}&floor=2&seed=7&items=auto'],
+    ], '2026-12-25'],
     ['Ikony statusów nad postaciami (krok 238)', 'Nad napisem z cechami elity stoi rząd ikon: najpierw cechy z napisu (w tej samej kolejności), po odstępie sposób walki i to, co dają ataki. Nad Twoją postacią: pasek HP i pulsujące efekty, które na Ciebie działają (trucizna, spowolnienie…); ikony przedmiotów są na razie wyłączone. Barwa ramki to kategoria: czerwona atak, fioletowa kontrola, stalowa obrona, błękitna ruch, zielona życie. Pasek i ikony wyłączysz w pauzie → „Dźwięk i obraz”. Pod każdym przedmiotem w „Moje przedmioty” jest jego ikona z nazwą.', [
       ['piętro 1 z kompletem przedmiotów', './?hero={hero}&floor=1&seed=7&items=auto'],
       ['piętro 3 — więcej cech i trucizna', './?hero={hero}&floor=3&seed=7&items=auto'],

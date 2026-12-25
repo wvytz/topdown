@@ -140,7 +140,8 @@ import { planRoomEvents } from '@/systems/RoomEvents';
 import { hordeMinionVariant, isInsideRoom, planHordeRooms } from '@/systems/Horde';
 import { DungeonGenerator } from '@/dungeon/DungeonGenerator';
 import { DungeonView } from '@/dungeon/DungeonView';
-import { assignLurkers, assignNesters, planEncounters } from '@/dungeon/EncounterPlanner';
+import { assignLurkers, assignNesters, planEncounters, planJellies } from '@/dungeon/EncounterPlanner';
+import { jellyPlacementForFloor } from '@/config/jellyConfig';
 import { isStairsTile, runStairsCorner } from '@/dungeon/stairs';
 import { dressFloor } from '@/dungeon/FloorDressing';
 import type { DressedFloor } from '@/dungeon/FloorDressing';
@@ -307,6 +308,7 @@ const DART_SEED_SALT = 0xda27;
 const BREAKABLE_SEED_SALT = 0xb7ea;
 const AMBIENT_SEED_SALT = 0x11fe;
 const HORDE_SEED_SALT = 0x40de;
+const JELLY_SEED_SALT = 0x3e11;
 const ROOM_EVENT_SEED_SALT = 0x0e7e;
 const CURSED_CHEST_SEED_SALT = 0xc4e5;
 /** Ostatnia fala nawały wybita (krok 175) — etap „zero błąkania”: wiadomo, że można iść dalej. */
@@ -439,6 +441,10 @@ export class GameScene extends Phaser.Scene implements HudSource {
   private trialKind: DeadlyTrialKind | null = null;
   /** Zatopiona cysterna (krok 222): ekipa jest pod wodą, ta scena śpi. `diveMark` — chwila zejścia (do wycięcia z osi czasu). */
   private diving = false;
+  /** Scena próby pod piętrem, do której zeszła ekipa (piętro wtedy śpi) — ją wstrzymuje pauza (krok 244). */
+  private diveScene: SceneKey | null = null;
+  /** Którą scenę wstrzymała bieżąca pauza. */
+  private pausedScene = '';
   /** Komnata wyboru po wynurzeniu z cysterny (krok 223): każdy bierze jeden z pięciu przedmiotów. */
   private vault: ChoiceVaultSite | null = null;
   private diveMark = 0;
@@ -509,6 +515,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.lightTrial = null;
     this.flood = null;
     this.diving = false;
+    this.diveScene = null;
     this.vault = null;
     this.pendulums = null;
     this.trialRoomId = null;
@@ -1226,6 +1233,9 @@ export class GameScene extends Phaser.Scene implements HudSource {
       // Elity (krok 42): własny strumień RNG — nie zmienia rozmieszczenia wrogów.
       const eliteRng = createRng(deriveSeed(this.dungeon.seed, ELITE_SEED_SALT));
       this.enemies.spawnAll(spawns, rollElites(spawns, ELITE_CONFIG, this.floorNumber, eliteAffixCount(this.floorNumber, TOWER_CONFIG), eliteRng));
+      // Galarety (krok 246): po elitach (nie bywają elitami), własny strumień RNG — reszta piętra jak dotąd.
+      const jellyRng = createRng(deriveSeed(this.dungeon.seed, JELLY_SEED_SALT));
+      this.enemies.spawnAll(planJellies(this.dungeon, jellyPlacementForFloor(this.floorNumber, this.coop !== null), spawns.map((s) => s.tile), jellyRng));
     }
     this.horde = this.createHorde();
     this.roomEvents = this.createRoomEvents();
@@ -1895,11 +1905,18 @@ export class GameScene extends Phaser.Scene implements HudSource {
     });
   }
 
+  /** Scena, w którą gracz teraz gra: piętro albo próba pod nim (cysterna, Komnaty Pułapek), gdy piętro śpi (krok 244). */
+  private playedScene(): string {
+    return (this.scene.isSleeping() && this.diveScene) || this.scene.key;
+  }
+
   /** Wstrzymuje grę i pokazuje nakładkę; nic nie robi na ekranie śmierci, przy przejściu między piętrami i podczas wyboru nagrody. */
   private pauseGame(reason: PauseReason, openFeedback = false): void {
     if (this.gamePaused || this.isTransitioning || this.death || !this.player?.active || this.party.isDown) return;
-    if (this.scene.isPaused() || this.scene.isActive(SceneKey.Pause)) return;
+    const played = this.playedScene();
+    if (this.scene.isPaused(played) || this.scene.isActive(SceneKey.Pause)) return;
     this.gamePaused = true;
+    this.pausedScene = played;
     (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.begin();
     diag.note('pause', { floor: this.floorNumber, reason });
     const data: PauseSceneData = {
@@ -1912,7 +1929,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       build: this.buildSections(),
       hero: this.run.hero,
     };
-    this.scene.pause();
+    this.scene.pause(played);
     this.scene.launch(SceneKey.Pause, data);
     sound.setMusicDuck(MUSIC_DUCK.pause);
   }
@@ -1968,6 +1985,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     diag.note('quit-to-menu', { floor: this.floorNumber });
     this.scene.stop(SceneKey.Pause);
     this.scene.stop(SceneKey.Hud);
+    // Wyjście z pauzy w próbie pod piętrem: jej scenę trzeba zamknąć razem ze śpiącym piętrem.
+    if (this.diveScene) this.scene.stop(this.diveScene);
     const start: FloorSceneData = { runSeed: (Date.now() ^ this.runSeed) >>> 0, floor: 1, run: newRun(this.run.hero, false, this.run.mode) };
     openMainMenu(this, start);
   }
@@ -1976,10 +1995,11 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (!this.gamePaused) return;
     this.gamePaused = false;
     (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.end();
-    this.scene.resume();
+    // Tylko scena, którą pauza wstrzymała: `resume` na śpiącym piętrze budził je w tle pod próbą (krok 244).
+    this.scene.resume(this.pausedScene);
     sound.setMusicDuck(1);
     // Klawisze puszczone w czasie pauzy nie dotarły do wstrzymanej sceny — bez resetu bohater szedłby sam.
-    this.input.keyboard?.resetKeys();
+    this.scene.get(this.pausedScene).input.keyboard?.resetKeys();
   }
 
   /** Krok 170, Ząb Pożeracza: zabity wróg leczy każdego żywego bohatera z relikwią (zabójcy nie śledzimy). */
@@ -2079,7 +2099,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
       minion: hordeMinionVariant(this.biome.enemyVariants, ENEMY_VARIANTS, ENEMY_DEFINITIONS[EnemyType.Nester].attack),
       rng,
       onRoomCleared: (room) => {
-        const inRoom = this.enemies.living.some((e) => isInsideRoom(room, { x: Math.floor(e.x / TILE_SIZE), y: Math.floor(e.y / TILE_SIZE) }, 0));
+        const inRoom = this.enemies.living.some((e) => !e.isDormant && isInsideRoom(room, { x: Math.floor(e.x / TILE_SIZE), y: Math.floor(e.y / TILE_SIZE) }, 0));
         if (!inRoom) this.showToast(HORDE_CLEARED_TOAST);
       },
     });
@@ -2101,7 +2121,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
       plans,
       config: ROOM_EVENT_CONFIG,
       hordePhase: (roomId) => horde.roomPhase(roomId),
-      enemies: () => this.enemies.living,
+      // Śpiąca galareta nie blokuje wygranej wydarzenia (krok 246).
+      enemies: () => this.enemies.living.filter((e) => !e.isDormant),
       effects: this.effects,
       dropLoot: (at, drops) => this.loot.spawn(at, drops),
       lighting: () => this.lighting ?? null,
@@ -2348,13 +2369,26 @@ export class GameScene extends Phaser.Scene implements HudSource {
 
   /** Cele automatycznego celowania na dotyku: żywi wrogowie widoczni w świetle (Mrok i mgła ich nie zdradzają) i boss z pomocnikami. */
   private *aimTargets(): Iterable<AimTarget> {
+    // Śpiące galarety (krok 246) są celem dopiero, gdy nie ma nic innego — atak auto na telefonie nie budzi ich w walce.
+    const dormant: AimTarget[] = [];
+    let found = false;
     for (const enemy of this.enemies.living) {
       // Czyhacz w kryjówce (krok 123): celowanie go nie zdradza.
       if (!enemy.active || enemy.isDead || enemy.isLurking) continue;
       const visibility = (enemy.getData(LIGHT_VISIBILITY_KEY) as number | undefined) ?? 1;
-      if (visibility >= AIM_ASSIST_MIN_VISIBILITY) yield { x: enemy.x, y: enemy.y, radius: enemy.radius };
+      if (visibility < AIM_ASSIST_MIN_VISIBILITY) continue;
+      const target = { x: enemy.x, y: enemy.y, radius: enemy.radius };
+      if (enemy.isDormant) dormant.push(target);
+      else {
+        found = true;
+        yield target;
+      }
     }
-    yield* this.bossFight.aimTargets;
+    for (const target of this.bossFight.aimTargets) {
+      found = true;
+      yield target;
+    }
+    if (!found) yield* dormant;
   }
 
   /**
@@ -2405,6 +2439,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         onSurface: (result) => this.surfaceFromDive(result),
       };
       diag.note('dive-from-floor', { floor: this.floorNumber, heroes: living.length });
+      this.diveScene = SceneKey.Underwater;
       this.scene.sleep();
       this.scene.launch(SceneKey.Underwater, data);
     });
@@ -2419,6 +2454,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (!defeat) this.scene.stop(SceneKey.Underwater);
     (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
     this.scene.wake();
+    this.diveScene = null;
+    screenFx.cancelHitstop();
     if (!defeat) (this.scene.get(SceneKey.Hud) as unknown as { useSource(source: HudSource): void }).useSource(this);
     this.input.keyboard?.resetKeys();
     this.diving = false;
@@ -2501,6 +2538,7 @@ export class GameScene extends Phaser.Scene implements HudSource {
         onClimb: (result) => this.climbFromVault(result),
       };
       diag.note('vault-from-floor', { floor: this.floorNumber, heroes: living.length });
+      this.diveScene = SceneKey.TrapVault;
       this.scene.sleep();
       this.scene.launch(SceneKey.TrapVault, data);
     });
@@ -2515,6 +2553,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     if (!lost) this.scene.stop(SceneKey.TrapVault);
     (this.registry.get(PAUSE_CLOCK_KEY) as PauseClock | undefined)?.skipSince(this.diveMark);
     this.scene.wake();
+    this.diveScene = null;
+    screenFx.cancelHitstop();
     if (lost) {
       this.scene.setVisible(false, SceneKey.Game);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.stop(SceneKey.TrapVault));
