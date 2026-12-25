@@ -1,5 +1,5 @@
 import type { Vector2 } from '@/core/types';
-import { GAMEPAD_CONFIG, PAD_AXIS, PAD_BUTTON } from '@/config/gamepadConfig';
+import { GAMEPAD_CONFIG, PAD_AXIS, PAD_BUTTON, SWAPPED_XY_PAD } from '@/config/gamepadConfig';
 import { assistAimDirection, autoAimDirection, type AimTarget } from '@/systems/touchAim';
 
 /**
@@ -43,6 +43,19 @@ export enum MenuCommand {
 }
 
 const ZERO: Vector2 = { x: 0, y: 0 };
+
+/**
+ * Przyciski pada w standardowej kolejności (krok 256): tam, gdzie przeglądarka podaje X i Y na odwrót
+ * (`SWAPPED_XY_PAD`), zamienia je z powrotem — X na obudowie to atak, Y to kapliczka i schody.
+ */
+export function orderedButtons(buttons: readonly number[], padId: string, userAgent: string): readonly number[] {
+  const swapped = padId.startsWith(SWAPPED_XY_PAD.idPrefix) && /Firefox\//.test(userAgent) && /Linux/.test(userAgent) && !/Android/.test(userAgent);
+  if (!swapped || buttons.length <= PAD_BUTTON.Y) return buttons;
+  const ordered = [...buttons];
+  ordered[PAD_BUTTON.X] = buttons[PAD_BUTTON.Y] ?? 0;
+  ordered[PAD_BUTTON.Y] = buttons[PAD_BUTTON.X] ?? 0;
+  return ordered;
+}
 
 /** Gałka z martwą strefą promieniową: wychylenie poza strefą przeskalowane do 0..1, żeby ruch zaczynał się płynnie. */
 export function stickVector(x: number, y: number, deadzone: number): Vector2 {

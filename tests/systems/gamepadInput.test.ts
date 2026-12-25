@@ -8,6 +8,7 @@ import {
   combineMovement,
   menuCommandFromKey,
   pickActivePad,
+  orderedButtons,
   PadAimTracker,
   stickVector,
   type PadSnapshot,
@@ -255,5 +256,22 @@ describe('pickActivePad — kilka padów naraz (krok 254: pad Xbox obok Steam De
   it('drugi pad nie zabiera gry, dopóki pierwszy działa; po odłączeniu gra przechodzi dalej', () => {
     expect(pickActivePad(0, pads(pressed, pressed))).toBe(0);
     expect(pickActivePad(1, [{ index: 0, snapshot: idle }])).toBe(0);
+  });
+});
+
+describe('orderedButtons — X i Y na Steam Decku w Firefoksie (krok 256)', () => {
+  const firefoxDeck = 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0';
+  // Fizyczne X przychodzi pod numerem Y (3).
+  const pressedX = [0, 0, 0, 1];
+
+  it('wirtualny pad Steama i Deck: X na obudowie znów jest X', () => {
+    expect(orderedButtons(pressedX, '28de-11ff-Microsoft X-Box 360 pad 0', firefoxDeck)).toEqual([0, 0, 1, 0]);
+    expect(orderedButtons(pressedX, '28de-1205-Steam Deck', firefoxDeck)).toEqual([0, 0, 1, 0]);
+  });
+
+  it('pad Xbox, Windows i inne przeglądarki zostają bez zmian', () => {
+    expect(orderedButtons(pressedX, '045e-02ea-Microsoft X-Box One S pad', firefoxDeck)).toEqual(pressedX);
+    expect(orderedButtons(pressedX, '28de-11ff-pad', 'Mozilla/5.0 (Windows NT 10.0; rv:146.0) Gecko/20100101 Firefox/146.0')).toEqual(pressedX);
+    expect(orderedButtons(pressedX, 'Microsoft X-Box 360 pad 0 (STANDARD GAMEPAD Vendor: 28de Product: 11ff)', 'Mozilla/5.0 (X11; Linux x86_64) Chrome/146.0 Safari/537.36')).toEqual(pressedX);
   });
 });

@@ -7877,3 +7877,12 @@ Właściciel 25.12: „Wdróż na szybko i dam przetestować użytkownikowi Stea
 
 Nie sprawdzone na prawdziwym Decku ani w Firefoksie.
 
+## Krok 256: X na Steam Decku to znów podstawowy atak `#sterowanie` `#blad` `#ocena`
+
+Właściciel 25.12 (po wdrożeniu kroku 255): „Zmień jeszcze przypisanie guzika X, żeby to był podstawowy atak”. W układzie gry X był atakiem od kroku 114. Najpewniejsza przyczyna: **Firefox na Linuksie podaje dla pada Decka X i Y na odwrót** — kolejność odwraca tylko sterownikom `xpad` i `microsoft` (`LinuxGamepad.cpp`), a pad Steama to nie jest żaden z nich. Fizyczne X otwierało więc schody, a Y atakowało.
+
+- `orderedButtons`: dla padów Valve (`28de-…`) w Firefoksie na Linuksie zamienia X i Y (`SWAPPED_XY_PAD`). Pad Xbox i inne przeglądarki bez zmian.
+- Układ się nie zmienia: X i RT atak, Y kapliczka i schody.
+
+**Weryfikacja:** testy, `npm run build`. Nie sprawdzone na prawdziwym Decku `#ocena`. Gdyby X dalej nie atakował: wiadomość z pauzy („Napisz do autora”) niesie w dzienniku nazwę pada, po niej widać, co przeglądarka zgłasza.
+

@@ -1,6 +1,9 @@
-import { pickActivePad, type PadSnapshot } from '@/systems/gamepadInput';
+import { orderedButtons, pickActivePad, type PadSnapshot } from '@/systems/gamepadInput';
 
-const snapshotOf = (pad: Gamepad): PadSnapshot => ({ buttons: pad.buttons.map((button) => button.value), axes: pad.axes });
+const snapshotOf = (pad: Gamepad): PadSnapshot => ({
+  buttons: orderedButtons(pad.buttons.map((button) => button.value), pad.id, navigator.userAgent),
+  axes: pad.axes,
+});
 
 function connectedPads(): Gamepad[] {
   if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return [];
