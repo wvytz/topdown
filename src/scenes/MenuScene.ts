@@ -31,7 +31,7 @@ import { bossRecordSections } from '@/systems/BossRecords';
 import type { StartBoardLine } from '@/systems/startScoreboard';
 import type { ScoreEntry } from '@/systems/Highscores';
 import { StartScoresPanel } from '@/effects/StartScoresPanel';
-import { MenuCommand, menuCommandFromKey } from '@/systems/gamepadInput';
+import { MenuCommand, menuCommandFromKey, padText } from '@/systems/gamepadInput';
 import { isMenuEntrySpaceSafe, spaceConfirms } from '@/systems/spaceConfirm';
 import { bindPadMenu } from '@/input/PadMenuInput';
 import { UiText, uiText } from '@/ui/UiText';
@@ -461,7 +461,8 @@ export class MenuScene extends Phaser.Scene {
   /** Opis sterowania (zębatka): telefon — dotyk, PC — pad, gdy gracz go używa albo gra na Steam Decku. */
   private controlsLines(): readonly string[] {
     if (currentPlatform() === 'mobile') return T.controlsTouch;
-    return lastDevice.current === 'pad' || onSteamDeck() ? T.controlsPad : T.controls;
+    if (lastDevice.current === 'pad') return T.controlsPad.map((line) => padText(line, lastDevice.padLabels));
+    return onSteamDeck() ? T.controlsPad : T.controls;
   }
 
   private describe(entry: MenuEntry): void {
