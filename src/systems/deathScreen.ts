@@ -1,6 +1,7 @@
 import type { DeathFlowGroup, DeathTiming, DeathTitleFlow } from '@/config/deathScreenConfig';
-import { DEATH_TIMING, DEATH_TITLE_FLOW } from '@/config/deathScreenConfig';
+import { COOP_DEATH_SCREEN, DEATH_PALETTE, DEATH_TIMING, DEATH_TITLE_FLOW, VICTORY_SCREEN } from '@/config/deathScreenConfig';
 import { HeroId } from '@/core/heroTypes';
+import type { DeathSummary } from '@/core/types';
 import type { RankedEntry } from '@/systems/Highscores';
 import { formatRunTime } from '@/systems/timeFormat';
 
@@ -9,6 +10,23 @@ const HERO_IDS: readonly string[] = Object.values(HeroId);
 /** Bohater wpisu do miniaturki; null dla wpisu bez bohatera (sprzed kroku 89) i nieznanego bohatera. */
 export function knownHero(hero: string | undefined): HeroId | null {
   return hero !== undefined && HERO_IDS.includes(hero) ? (hero as HeroId) : null;
+}
+
+/** Duży napis ekranu końca runu: treść, spływające barwy i cień liter. */
+export interface DeathHeadline {
+  readonly title: string;
+  readonly flow: DeathTitleFlow;
+  readonly shadow: number;
+}
+
+const SOLO_DEATH: DeathHeadline = { title: 'POLEGŁEŚ', flow: DEATH_TITLE_FLOW, shadow: DEATH_PALETTE.blood0 };
+const COOP_DEATH: DeathHeadline = { ...COOP_DEATH_SCREEN, shadow: DEATH_PALETTE.blood0 };
+const VICTORY: DeathHeadline = VICTORY_SCREEN;
+
+/** Napis zależnie od końca runu: zwycięstwo albo porażka — w co-opie w liczbie mnogiej (krok 259). */
+export function deathHeadline(death: Pick<DeathSummary, 'victory' | 'coop'>): DeathHeadline {
+  if (death.victory) return VICTORY;
+  return death.coop ? COOP_DEATH : SOLO_DEATH;
 }
 
 /** Wiersz tablicy: miejsce, imię, wynik, piętro; bieżący run w znacznikach › ‹. Bohatera pokazuje miniaturka obok. */

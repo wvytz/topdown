@@ -63,7 +63,7 @@ export async function installFakePad(page) {
   await page.addInitScript(() => {
     window.__smokePad = { axes: [0, 0, 0, 0], buttons: Array(17).fill(0) };
     navigator.getGamepads = () => [
-      { index: 0, connected: true, axes: window.__smokePad.axes, buttons: window.__smokePad.buttons.map((v) => ({ value: v, pressed: v > 0.5 })) },
+      { index: 0, id: 'Smoke pad', connected: true, axes: window.__smokePad.axes, buttons: window.__smokePad.buttons.map((v) => ({ value: v, pressed: v > 0.5 })) },
     ];
   });
 }
