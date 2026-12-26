@@ -8082,5 +8082,5 @@ Właściciel 25.12 (po wdrożeniu kroku 255): „Zmień jeszcze przypisanie guzi
 
 - **Decyzja właściciela (26.12):** „musimy zmienić komunikat przy porażce w coopie na POLEGLIŚCIE”.
 - Ekran końca runu w co-opie (także z botem) pokazuje **POLEGLIŚCIE**, w solo dalej **POLEGŁEŚ**; ZWYCIĘSTWO bez zmian. Wybór napisu: `deathHeadline` (`systems/deathScreen.ts`), liczby w `COOP_DEATH_SCREEN` (`config/deathScreenConfig.ts`).
-- Przy okazji: podstawiony pad w `tools/lib/gameHarness.mjs` dostał `id` — bez niego od kroku 254 gra się wywracała, więc `npm run smoke -- --coop` nie mógł działać.
-- **Testy i weryfikacja:** `npm run build`; zrzut ekranu porażki w co-opie w przeglądarce (run testowy). Tylko `lab`; do `main` na słowo właściciela.
+- Przy okazji: podstawiony pad w `tools/smoke.mjs` i `tools/lib/gameHarness.mjs` dostał `id` — bez niego od kroku 254 gra się wywracała, więc `npm run smoke -- --coop` nie mógł działać.
+- **Testy i weryfikacja:** `npm run build`; zrzut ekranu porażki w co-opie w przeglądarce (run testowy); `npm run smoke -- --coop` (1 piętro) bez błędów. Tylko `lab`; do `main` na słowo właściciela.
