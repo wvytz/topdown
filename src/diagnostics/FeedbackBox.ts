@@ -1,5 +1,7 @@
 import type { DiagnosticsHub } from '@/diagnostics/DiagnosticsHub';
 import { FEEDBACK_CONFIG, FEEDBACK_TEXT } from '@/config/feedbackConfig';
+import { padMenuText } from '@/systems/gamepadInput';
+import { lastDevice } from '@/input/lastDevice';
 
 const BACKDROP =
   'position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(5,5,10,.55);';
@@ -87,7 +89,7 @@ export class FeedbackBox {
     const cancel = this.button(FEEDBACK_TEXT.cancel, () => this.close());
     const hint = document.createElement('span');
     hint.setAttribute('style', `color:${COLORS.dim};font-size:12px;margin-left:auto;`);
-    hint.textContent = this.mobile ? FEEDBACK_TEXT.mobileHint : `${FEEDBACK_TEXT.hint}\n${FEEDBACK_TEXT.padHint}`;
+    hint.textContent = this.mobile ? FEEDBACK_TEXT.mobileHint : `${FEEDBACK_TEXT.hint}\n${padMenuText(FEEDBACK_TEXT.padHint, lastDevice.padLabels)}`;
     hint.style.whiteSpace = 'pre-line';
     buttons.append(send, cancel, hint);
 

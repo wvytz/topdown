@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { COOP_CONFIG } from '@/config/coopConfig';
 import { PAD_BUTTON } from '@/config/gamepadConfig';
 import { CoopJoinReader } from '@/systems/coopDevices';
-import { MenuCommand, PadGameplayReader, PadMenuReader, padText, type PadSnapshot } from '@/systems/gamepadInput';
-import { PadNormalizer, padLabels, padModel, type RawPad } from '@/systems/padLayout';
+import { MenuCommand, PadGameplayReader, PadMenuReader, padMenuText, padText, type PadSnapshot } from '@/systems/gamepadInput';
+import { PadNormalizer, cyclePadChoice, padLabels, padModel, parsePadChoice, type RawPad } from '@/systems/padLayout';
 
 const CHROME_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36';
 const CHROME_LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36';
@@ -145,5 +145,28 @@ describe('napisy Nintendo (tryb S i 8BitDo)', () => {
     expect(padText('RB — ultimate · A — dash · Y — kapliczka', 'nintendo')).toBe('RB — ultimate · B — dash · X — kapliczka');
     expect(padText('GAŁA A DASH', 'nintendo')).toBe('GAŁA B DASH');
     expect(padText('X / RT — atak', 'xbox')).toBe('X / RT — atak');
+  });
+});
+
+describe('pady PlayStation i wybór pada (krok 262)', () => {
+  it('rozpoznaje DualShock i DualSense w Chrome i Firefoksie', () => {
+    expect(padLabels('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)')).toBe('playstation');
+    expect(padLabels('054c-09cc-Wireless Controller')).toBe('playstation');
+  });
+
+  it('nazywa przyciski symbolami, spusty i Start po swojemu', () => {
+    expect(padText('X / RT — atak · B / LT — strzał', 'playstation')).toBe('□ / R2 — atak · ○ / L2 — strzał');
+    expect(padText('RB — ultimate · A — dash · Y — E · Start — pauza', 'playstation')).toBe('R1 — ultimate · ✖ — dash · △ — E · OPTIONS — pauza');
+    expect(padMenuText('KRZYŻAK  WYBÓR · A — OK · B / START — wznów', 'playstation')).toBe('KRZYŻAK  WYBÓR · ✖ — OK · ○ / OPTIONS — wznów');
+    expect(padMenuText('A — OK · B — WRÓĆ', 'nintendo')).toBe('A — OK · B — WRÓĆ');
+  });
+
+  it('pamięta wybór i przełącza w kółko', () => {
+    expect(parsePadChoice(null)).toBe('auto');
+    expect(parsePadChoice('playstation')).toBe('playstation');
+    expect(parsePadChoice('coś innego')).toBe('auto');
+    expect(cyclePadChoice('auto', 1)).toBe('xbox');
+    expect(cyclePadChoice('auto', -1)).toBe('nintendo');
+    expect(cyclePadChoice('nintendo', 1)).toBe('auto');
   });
 });

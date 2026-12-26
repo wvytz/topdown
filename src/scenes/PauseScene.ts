@@ -15,6 +15,9 @@ import { currentPlatform } from '@/core/platform';
 import type { HeroId } from '@/core/heroTypes';
 import type { HudFloorModifier } from '@/core/types';
 import { attackMode } from '@/input/attackMode';
+import { PAD_CHOICE_TEXT } from '@/config/gamepadConfig';
+import { padChoice } from '@/input/padChoice';
+import { menuHint, padChoiceName } from '@/input/padHints';
 import { bindPadMenu } from '@/input/PadMenuInput';
 import { lastDevice } from '@/input/lastDevice';
 import { steamDeckHintWanted } from '@/input/steamDeck';
@@ -78,6 +81,12 @@ const FEEDBACK_CLICK_GUARD_MS = 300;
 
 const COLORS = { item: '#e8e8f0', selected: '#f5c542', dim: '#80809a', hint: '#a0a0b8', ok: '#9be08a', error: '#ff7a6a' } as const;
 
+/** Litery przycisków w części „PAD” jak na obudowie pada gracza (krok 260); klawiatura bez zmian. */
+function padControlLines(lines: readonly string[]): readonly string[] {
+  const header = lines.indexOf('PAD');
+  return lines.map((line, i) => (header >= 0 && i > header ? padText(line, lastDevice.padLabels) : line));
+}
+
 /**
  * Nakładka pauzy (krok 70). GameScene jest w tym czasie wstrzymana, a jej czas zamrożony (PauseClock),
  * więc nakładka nie używa tweenów ani czasu sceny.
@@ -89,12 +98,6 @@ const COLORS = { item: '#e8e8f0', selected: '#f5c542', dim: '#80809a', hint: '#a
  * Krok 130: „Wznów” nie zamyka nakładki od razu — menu znika, plansza prześwituje i trwa odliczanie 3-2-1
  * (czas gry dalej zamrożony). Esc / P / Start / B w trakcie odliczania wraca do pauzy, utrata fokusu też.
  */
-/** Litery przycisków w części „PAD” jak na obudowie pada gracza (krok 260); klawiatura bez zmian. */
-function padControlLines(lines: readonly string[]): readonly string[] {
-  const header = lines.indexOf('PAD');
-  return lines.map((line, i) => (header >= 0 && i > header ? padText(line, lastDevice.padLabels) : line));
-}
-
 export class PauseScene extends Phaser.Scene {
   private resumed = false;
   private readonly saves = new SaveStorage(SaveStorage.browserStorage());
@@ -278,14 +281,23 @@ export class PauseScene extends Phaser.Scene {
         if (this.cursor === PauseItem.Music || this.cursor === PauseItem.Sfx) this.changeVolume(this.cursor, command === MenuCommand.Left ? -1 : 1);
         if (this.cursor === PauseItem.MusicPreset) this.changePreset(command === MenuCommand.Left ? -1 : 1);
         if (this.cursor === PauseItem.Quality) this.changeQuality(command === MenuCommand.Left ? -1 : 1);
+        if (this.cursor === PauseItem.PadType) this.changePad(command === MenuCommand.Left ? -1 : 1);
         if (this.cursor === PauseItem.ReduceFlashes) this.toggleReduceFlashes();
         if (this.cursor === PauseItem.OverheadHp || this.cursor === PauseItem.OverheadIcons) this.activate(this.cursor);
         break;
       case MenuCommand.Confirm:
-        if (this.cursor !== null) this.activate(this.cursor);
+        // Typ pada zmienia ← → (albo klik): przy „Nintendo” zatwierdzający przycisk pada zamienia się z cofającym.
+        if (this.cursor !== null && this.cursor !== PauseItem.PadType) this.activate(this.cursor);
         break;
       default:
     }
+  }
+
+  /** Krok 262: typ pada — cała strona od nowa, bo napisy o przyciskach zależą od wyboru. */
+  private changePad(step: 1 | -1): void {
+    padChoice.cycle(step);
+    sound.play(SoundCue.UiMove);
+    this.pendingPage = { page: PausePage.Controls, cursor: PauseItem.PadType };
   }
 
   private back(): void {
@@ -353,6 +365,9 @@ export class PauseScene extends Phaser.Scene {
         sound.play(SoundCue.UiMove);
         // Cała strona od nowa — opis sterowania zależy od trybu.
         this.pendingPage = { page: PausePage.Controls, cursor: null };
+        break;
+      case PauseItem.PadType:
+        this.changePad(1);
         break;
       case PauseItem.PlayerName:
         sound.play(SoundCue.UiMove);
@@ -425,7 +440,9 @@ export class PauseScene extends Phaser.Scene {
     if (page === PausePage.Items) this.drawBuild(add);
 
     const items = pauseItems(page, this.options);
-    const firstY = page === PausePage.Controls || page === PausePage.Items ? L.controlsItemsY : page === PausePage.Settings ? L.settingsItemsY : L.itemsY;
+    // Krok 262: na PC nad „Wróć” jest jeszcze typ pada — obie pozycje o wiersz wyżej, żeby zostało miejsce na podpowiedź.
+    const controlsY = items.includes(PauseItem.PadType) ? L.controlsItemsY - L.itemStep : L.controlsItemsY;
+    const firstY = page === PausePage.Controls ? controlsY : page === PausePage.Items ? L.controlsItemsY : page === PausePage.Settings ? L.settingsItemsY : L.itemsY;
     items.forEach((item, i) => {
       const step = page === PausePage.Settings ? L.settingsItemStep : L.itemStep;
       const y = firstY + i * step;
@@ -465,7 +482,7 @@ export class PauseScene extends Phaser.Scene {
   /** Krok 254: podpowiedź na dole mówi o tym, co gracz trzyma — przełącza się razem z urządzeniem. */
   private refreshHint(): void {
     const texts = this.page === PausePage.Main ? INPUT_HINTS.pauseMain : this.page === PausePage.Settings ? INPUT_HINTS.pauseSettings : INPUT_HINTS.pauseSub;
-    this.hintLine?.setText(texts[lastDevice.current]);
+    this.hintLine?.setText(menuHint(texts));
     this.deckLine?.setVisible(steamDeckHintWanted());
   }
 
@@ -553,6 +570,8 @@ export class PauseScene extends Phaser.Scene {
         return NAME_BOX_TEXT.pauseItem(this.playerName.load());
       case PauseItem.AttackMode:
         return PAUSE_CONFIG.mobile.attackMode(attackMode.autoFor(this.pauseData.hero));
+      case PauseItem.PadType:
+        return PAD_CHOICE_TEXT.pause(padChoiceName());
       default:
         return T[item as keyof typeof T] as string;
     }

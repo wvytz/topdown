@@ -18,7 +18,9 @@ import type { DeathHeadline } from '@/systems/deathScreen';
 import { formatRunTime } from '@/systems/timeFormat';
 import type { RankedEntry } from '@/systems/Highscores';
 import { lastDevice } from '@/input/lastDevice';
+import type { PadLabels } from '@/systems/gamepadInput';
 import { INPUT_HINTS, type DeviceText, type HintDevice } from '@/config/inputHintConfig';
+import { menuHint } from '@/input/padHints';
 
 const VIGNETTE_TEXTURE = 'death-vignette';
 const BAND_TEXTURE = 'death-band';
@@ -74,6 +76,7 @@ export class DeathScreen {
   private shownFor: DeathSummary | null = null;
   /** Urządzenie, dla którego są teraz podpisy (krok 254). */
   private shownDevice: HintDevice = 'keyboard';
+  private shownLabels: PadLabels = 'xbox';
 
   constructor(private readonly scene: Phaser.Scene) {
     const { width, height } = scene.scale;
@@ -146,7 +149,7 @@ export class DeathScreen {
     }
     if (!this.shownFor) this.start(death, now);
     // Krok 254: gracz sięgnął po pada (albo klawiaturę) już na tym ekranie — podpisy idą za nim.
-    else if (this.shownFor !== death || this.shownDevice !== lastDevice.current) this.fill(death);
+    else if (this.shownFor !== death || this.shownDevice !== lastDevice.current || this.shownLabels !== lastDevice.padLabels) this.fill(death);
     const f = deathFrame(now - (this.startedAt ?? now), ROWS);
 
     this.dim.setAlpha(f.dimAlpha);
@@ -193,6 +196,7 @@ export class DeathScreen {
   private fill(death: DeathSummary): void {
     this.shownFor = death;
     this.shownDevice = lastDevice.current;
+    this.shownLabels = lastDevice.padLabels;
     const unranked = death.source === 'practice' || death.source === 'fromSave' || death.source === 'floorSelect';
     const place = death.nameEntry === null && !unranked ? ` · MIEJSCE ${death.rank}` : '';
     // Na tablicy aren (krok 91a) o miejscu decyduje arena, więc idzie pierwsza.
@@ -205,12 +209,12 @@ export class DeathScreen {
     this.score.setText(`${result}${time}${place}`);
     this.fillRunEnd(death);
     // Wersja mobilna (krok 96): zamiast klawiszy są przyciski dotykowe w tym samym miejscu (pusty napis).
-    this.prompt.setText(promptFor(death)[lastDevice.current]);
+    this.prompt.setText(menuHint(promptFor(death)));
     if (death.nameEntry !== null) {
       this.header.setText('TWOJE IMIĘ NA TABLICY WYNIKÓW');
       const entry = [
         { text: `${death.nameEntry}_`, color: '#d8ccb0' },
-        { text: INPUT_HINTS.deathName[lastDevice.current], color: '#9c8f74' },
+        { text: menuHint(INPUT_HINTS.deathName), color: '#9c8f74' },
       ];
       this.rows.forEach((row, i) => row.setText(entry[i]?.text ?? '').setColor(entry[i]?.color ?? '#9c8f74'));
       this.icons.forEach((icon) => icon.setVisible(false));

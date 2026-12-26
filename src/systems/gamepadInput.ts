@@ -1,5 +1,5 @@
 import type { Vector2 } from '@/core/types';
-import { GAMEPAD_CONFIG, PAD_AXIS, PAD_BUTTON, SWAPPED_XY_PAD } from '@/config/gamepadConfig';
+import { GAMEPAD_CONFIG, PAD_AXIS, PAD_BUTTON, PAD_LABEL_NAMES, SWAPPED_XY_PAD } from '@/config/gamepadConfig';
 import { assistAimDirection, autoAimDirection, type AimTarget } from '@/systems/touchAim';
 
 /**
@@ -7,8 +7,8 @@ import { assistAimDirection, autoAimDirection, type AimTarget } from '@/systems/
  * Warstwa Phasera (`input/`) podaje tylko migawkę stanu pada w danej klatce.
  */
 
-/** Napisy na przyciskach pada (krok 260): jak na Xboxie albo jak na padach Nintendo i większości 8BitDo. */
-export type PadLabels = 'xbox' | 'nintendo';
+/** Napisy na przyciskach pada (krok 260): Xbox, Nintendo i większość 8BitDo albo PlayStation (krok 262). */
+export type PadLabels = 'xbox' | 'nintendo' | 'playstation';
 
 /** Stan pada w jednej klatce: wartości przycisków (0..1) i osi (-1..1) w standardowym układzie. */
 export interface PadSnapshot {
@@ -33,11 +33,19 @@ export function buttonsByLabel(buttons: readonly number[], labels: PadLabels | u
   return labels === 'nintendo' ? buttons.map((index) => LABEL_SWAP[index] ?? index) : buttons;
 }
 
-/** Napis o walce z literami przycisków przełożonymi na obudowę pada: na Nintendo X↔Y i A↔B (RB, LT bez zmian). */
+/**
+ * Napis o walce z przyciskami nazwanymi jak na obudowie pada: Nintendo X↔Y i A↔B, PlayStation symbole i L1/R2.
+ * Wejściem jest zawsze napis „po xboksowemu”.
+ */
 export function padText(text: string, labels: PadLabels): string {
-  if (labels !== 'nintendo') return text;
-  const swapped: Readonly<Record<string, string>> = { A: 'B', B: 'A', X: 'Y', Y: 'X' };
-  return text.replace(/(?<![\p{L}\d])[ABXY](?![\p{L}\d])/gu, (letter) => swapped[letter] ?? letter);
+  if (labels === 'xbox') return text;
+  const names = PAD_LABEL_NAMES[labels];
+  return text.replace(/(?<![\p{L}\d])(START|Start|LB|RB|LT|RT|[ABXY])(?![\p{L}\d])/gu, (name) => names[name] ?? name);
+}
+
+/** Napis o menu: na Nintendo litery już się zgadzają (`buttonsByLabel`), na PlayStation trzeba dać symbole. */
+export function padMenuText(text: string, labels: PadLabels): string {
+  return labels === 'playstation' ? padText(text, labels) : text;
 }
 
 /** Akcje pada w grze — scena składa je z myszą i klawiaturą w `PlayerActions`. */

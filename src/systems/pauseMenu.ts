@@ -45,6 +45,8 @@ export enum PauseItem {
   PlayerName = 'playerName',
   /** Krok 227, telefon: atak automatyczny (tryb arcade) albo ręczny — na stronie „Sterowanie”. */
   AttackMode = 'attackMode',
+  /** Krok 262, PC: typ pada (napisy na przyciskach) — na stronie „Sterowanie”. */
+  PadType = 'padType',
   Back = 'back',
 }
 
@@ -91,7 +93,7 @@ export function pauseItems(page: PausePage, options: PauseMenuOptions): readonly
         PauseItem.Back,
       ];
     case PausePage.Controls:
-      return [...(options.touch ? [PauseItem.AttackMode] : []), PauseItem.Back];
+      return [...(options.touch ? [PauseItem.AttackMode] : [PauseItem.PadType]), PauseItem.Back];
     case PausePage.Items:
       return [PauseItem.Back];
   }

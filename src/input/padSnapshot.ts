@@ -1,11 +1,16 @@
 import { pickActivePad, type PadSnapshot } from '@/systems/gamepadInput';
 import { PadNormalizer } from '@/systems/padLayout';
+import { padChoice } from '@/input/padChoice';
 
 /** Jeden na grę: pamięta, które wejścia pada okazały się osiami gałki (krok 260). */
 const normalizer = new PadNormalizer();
 
-const snapshotOf = (pad: Gamepad): PadSnapshot =>
-  normalizer.read(pad.index, { id: pad.id, mapping: pad.mapping, buttons: pad.buttons.map((button) => button.value), axes: pad.axes }, navigator.userAgent);
+/** Układ standardowy z napisami rozpoznanymi po nazwie pada albo wybranymi w ustawieniach (krok 262). */
+const snapshotOf = (pad: Gamepad): PadSnapshot => {
+  const snapshot = normalizer.read(pad.index, { id: pad.id, mapping: pad.mapping, buttons: pad.buttons.map((button) => button.value), axes: pad.axes }, navigator.userAgent);
+  const choice = padChoice.current;
+  return choice === 'auto' ? snapshot : { ...snapshot, labels: choice };
+};
 
 function connectedPads(): Gamepad[] {
   if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return [];

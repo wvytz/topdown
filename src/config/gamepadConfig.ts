@@ -37,9 +37,31 @@ export const SWAPPED_XY_PAD = { idPrefix: '28de-' } as const;
  */
 export const PAD_MODELS = {
   nintendoVendor: '057e',
+  /** Sony: DualShock i DualSense (krok 262). */
+  sonyVendor: '054c',
   eightBitDoVendor: '2dc8',
   /** Modele 8BitDo z napisami jak na Xboxie: Ultimate 2.4G, Ultimate C, Ultimate 2C. */
   eightBitDoXboxLabels: ['3012', '3106', '301a', '301b'],
+} as const;
+
+/**
+ * Jak nazywać przyciski na padach, które nie są Xboxem (krok 260 i 262): litera z układu Xbox → napis na obudowie
+ * przycisku w tym samym miejscu. Symbole PlayStation ma pikselowa czcionka (`core/pixelFont.ts`).
+ */
+export const PAD_LABEL_NAMES: Readonly<Record<'nintendo' | 'playstation', Readonly<Record<string, string>>>> = {
+  nintendo: { A: 'B', B: 'A', X: 'Y', Y: 'X' },
+  playstation: { A: '✖', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', START: 'OPTIONS', Start: 'OPTIONS' },
+};
+
+/**
+ * Wybór pada w ustawieniach (krok 262): „auto” rozpoznaje po nazwie pada, pozostałe wymuszają napisy — np. gdy Steam
+ * udaje, że pad PlayStation to Xbox. Kolejność to kolejność przełączania.
+ */
+export const PAD_CHOICES = ['auto', 'xbox', 'playstation', 'nintendo'] as const;
+export const PAD_CHOICE_NAMES = { auto: 'AUTOMATYCZNY', xbox: 'XBOX', playstation: 'PLAYSTATION', nintendo: 'NINTENDO / 8BITDO' } as const;
+export const PAD_CHOICE_TEXT = {
+  pause: (choice: string): string => `Pad: ${choice}  ← →`,
+  menu: (choice: string): string => `◂ PAD: ${choice} ▸`,
 } as const;
 
 /**
