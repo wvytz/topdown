@@ -8,6 +8,7 @@ import { SceneKey } from '@/core/types';
 import { HERO_DEFINITIONS, SELECTABLE_HEROES as HERO_ORDER } from '@/config/heroConfig';
 import { INPUT_HINTS } from '@/config/inputHintConfig';
 import { lastDevice } from '@/input/lastDevice';
+import { menuHint } from '@/input/padHints';
 import { attackMode } from '@/input/attackMode';
 import { attackLine } from '@/systems/inputHints';
 import { HERO_SELECT_BOT_TEXT, HERO_SELECT_LAYOUT as L, HERO_SELECT_PALETTE as P } from '@/config/heroSelectConfig';
@@ -260,7 +261,7 @@ export class HeroSelectScene extends Phaser.Scene {
   private hintText(): string {
     // Krok U9c: napis dla urządzenia, którego gracz użył ostatnio (klawiatura, pad, dotyk).
     const noMode = this.mode === RunMode.FloorSelect || this.selectData.bot;
-    return (noMode ? INPUT_HINTS.heroSelectNoMode : INPUT_HINTS.heroSelect)[lastDevice.current];
+    return menuHint(noMode ? INPUT_HINTS.heroSelectNoMode : INPUT_HINTS.heroSelect);
   }
 
   /** Esc — powrót do menu głównego (krok 91), z tym samym seedem i trybem. */

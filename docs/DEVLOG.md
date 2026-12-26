@@ -8093,3 +8093,12 @@ Właściciel 25.12 (po wdrożeniu kroku 255): „Zmień jeszcze przypisanie guzi
 - **Tryb D** (`systems/padLayout.ts`, liczby w `config/gamepadConfig.ts`): surowe przyciski 8BitDo (kolejność jak w bazie SDL_GameControllerDB) przełożone na układ standardowy, prawa gałka i krzyżak czytane z osi (inaczej na Windows i na Linuksie); Firefox na Linuksie udaje układ standardowy, więc ma osobną poprawkę (prawa gałka przychodzi jako spusty).
 - **Napisy jak na obudowie:** pady Nintendo i 8BitDo zatwierdzają w menu przyciskiem z napisem A (prawym), cofają B (dolnym); podpowiedzi o walce (HUD, „Sterowanie”) mówią Y — atak, A — strzał, B — dash, X — kapliczka. 8BitDo Ultimate (napisy jak Xbox) i pady Xbox bez zmian.
 - **Testy i weryfikacja:** `tests/systems/padLayout.test.ts`; przeglądarka z podstawionymi padami w czterech wariantach (tryb D w Chrome na Windows i Linuksie, tryb D w Firefoksie na Linuksie, tryb S). **Nie sprawdzone na prawdziwym padzie** — układ trybu D wynika ze źródeł przeglądarek i bazy SDL. Tylko `lab`; do `main` na słowo właściciela.
+
+## Krok 262 (laboratorium, gałąź `lab`): pady PlayStation i wybór typu pada `#sterowanie` `#ocena` `#decyzja`
+
+- **Prośba właściciela (26.12):** „A co ze sterowaniem padami od PS? Przygotuj ustawienia również pod pady do pleja, w ustawieniach zrobimy wybór”.
+- **Układ:** DualShock i DualSense przeglądarki mapują same, według położenia — ✕ dash i „OK”, ○ drugi atak i „wróć”, □ atak, △ kapliczka i schody. Brakowało napisów: gra mówiła o A, B, X, Y.
+- **Napisy PlayStation** (`PAD_LABEL_NAMES` w `config/gamepadConfig.ts`): ✖ ○ □ △, L1/R1, L2/R2, OPTIONS; duże symbole w pikselowej czcionce. Menu i ekrany między grą przez `menuHint` (`input/padHints.ts`), napisy o walce przez `padText`.
+- **Wybór pada** (`input/padChoice.ts`, zapamiętany w przeglądarce): Automatyczny / Xbox / PlayStation / Nintendo (8BitDo). W menu głównym na zębatce i w pauzie → Sterowanie; zmienia się strzałkami ← → (pad: krzyżak albo gałka) lub kliknięciem. Zatwierdzenie go nie zmienia, bo przy „Nintendo” przycisk zatwierdzający zamienia się z cofającym. Przydaje się, gdy Steam udaje, że pad PlayStation to Xbox.
+- Przy okazji: komentarz klasy `PauseScene` wrócił nad klasę (jak w kroku 261 na `main`).
+- **Testy i weryfikacja:** `tests/systems/padLayout.test.ts`, `pauseMenu.test.ts`; `npm run build`; przeglądarka z podstawionym DualSense (menu, HUD, pauza, przełączanie wyboru); `npm run smoke`. **Nie sprawdzone na prawdziwym padzie.** Tylko `lab`; do `main` na słowo właściciela.

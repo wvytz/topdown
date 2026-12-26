@@ -22,6 +22,8 @@ import { MenuCommand, PadMenuReader, menuCommandFromKey } from '@/systems/gamepa
 import { readAllPadSnapshots } from '@/input/padSnapshot';
 import { openMainMenu } from '@/scenes/BootScene';
 import { diag } from '@/diagnostics/DiagnosticsHub';
+import { padMenuText } from '@/systems/gamepadInput';
+import { lastDevice } from '@/input/lastDevice';
 
 interface Card {
   readonly hero: HeroId;
@@ -78,7 +80,7 @@ export class CoopSelectScene extends Phaser.Scene {
       const x = L.centerX + (seat === 0 ? -1 : 1) * 220;
       this.seatTexts.push(uiTextFromStyle(this, x, L.mode.y + 6, '', { ...style, fontSize: '13px', align: 'center' }).setOrigin(0.5));
     }
-    uiTextFromStyle(this, L.centerX, L.hint.y, T.hint, { ...style, fontSize: `${L.hint.fontSize}px`, color: P.hint }).setOrigin(0.5).setLetterSpacing(L.hint.letterSpacing);
+    uiTextFromStyle(this, L.centerX, L.hint.y, padMenuText(T.hint, lastDevice.padLabels), { ...style, fontSize: `${L.hint.fontSize}px`, color: P.hint }).setOrigin(0.5).setLetterSpacing(L.hint.letterSpacing);
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       if (event.repeat) return;

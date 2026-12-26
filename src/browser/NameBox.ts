@@ -2,6 +2,8 @@ import { HIGHSCORE_CONFIG } from '@/config/lootConfig';
 import { NAME_BOX_TEXT, NAME_FILTER_CONFIG } from '@/config/nameFilterConfig';
 import { isNameAllowed } from '@/systems/NameFilter';
 import { sanitizePlayerName } from '@/systems/Highscores';
+import { padMenuText } from '@/systems/gamepadInput';
+import { lastDevice } from '@/input/lastDevice';
 
 const BACKDROP =
   'position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(5,5,10,.55);';
@@ -76,7 +78,7 @@ export class NameBox {
     cancel.setAttribute('style', BUTTON);
     cancel.addEventListener('click', () => this.close());
     const hint = document.createElement('span');
-    hint.textContent = NAME_BOX_TEXT.padHint;
+    hint.textContent = padMenuText(NAME_BOX_TEXT.padHint, lastDevice.padLabels);
     hint.setAttribute('style', `color:${COLORS.dim};font-size:12px;`);
     buttons.append(save, cancel, hint);
 

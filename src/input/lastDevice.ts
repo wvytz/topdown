@@ -2,6 +2,7 @@ import type { HintDevice } from '@/config/inputHintConfig';
 import { PAD_ACTIVITY_THRESHOLD } from '@/config/inputHintConfig';
 import { currentPlatform } from '@/core/platform';
 import { hintDevice, padActive } from '@/systems/inputHints';
+import { padChoice } from '@/input/padChoice';
 import type { PadLabels, PadSnapshot } from '@/systems/gamepadInput';
 
 type PcDevice = Exclude<HintDevice, 'touch'>;
@@ -20,9 +21,10 @@ class LastDevice {
     return hintDevice(currentPlatform() === 'mobile', this.pc);
   }
 
-  /** Napisy na obudowie ostatnio używanego pada (krok 260) — do napisów o walce (`padText`). */
+  /** Napisy na obudowie: z ustawień (krok 262) albo ostatnio używanego pada — do `padText`. */
   get padLabels(): PadLabels {
-    return this.labels;
+    const choice = padChoice.current;
+    return choice === 'auto' ? this.labels : choice;
   }
 
   use(device: PcDevice, labels: PadLabels = this.labels): void {

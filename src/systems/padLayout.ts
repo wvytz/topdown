@@ -1,4 +1,4 @@
-import { EIGHTBITDO_FIREFOX_LINUX, EIGHTBITDO_RAW, PAD_AXIS, PAD_BUTTON, PAD_MODELS } from '@/config/gamepadConfig';
+import { EIGHTBITDO_FIREFOX_LINUX, EIGHTBITDO_RAW, PAD_AXIS, PAD_BUTTON, PAD_CHOICES, PAD_MODELS } from '@/config/gamepadConfig';
 import { orderedButtons, type PadLabels, type PadSnapshot } from '@/systems/gamepadInput';
 
 /**
@@ -29,9 +29,19 @@ export function padModel(id: string): PadModel | null {
 
 const xboxLabelled8BitDo = (model: PadModel): boolean => (PAD_MODELS.eightBitDoXboxLabels as readonly string[]).includes(model.product);
 
+/** Wybór z ustawień (krok 262): rozpoznawanie samo albo wymuszone napisy. */
+export type PadChoice = (typeof PAD_CHOICES)[number];
+
+export const parsePadChoice = (stored: string | null): PadChoice => PAD_CHOICES.find((choice) => choice === stored) ?? 'auto';
+
+export function cyclePadChoice(current: PadChoice, step: 1 | -1): PadChoice {
+  return PAD_CHOICES[(PAD_CHOICES.indexOf(current) + step + PAD_CHOICES.length) % PAD_CHOICES.length]!;
+}
+
 export function padLabels(id: string): PadLabels {
   const model = padModel(id);
   if (model?.vendor === PAD_MODELS.nintendoVendor) return 'nintendo';
+  if (model?.vendor === PAD_MODELS.sonyVendor) return 'playstation';
   return model?.vendor === PAD_MODELS.eightBitDoVendor && !xboxLabelled8BitDo(model) ? 'nintendo' : 'xbox';
 }
 

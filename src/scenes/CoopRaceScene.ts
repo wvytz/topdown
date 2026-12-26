@@ -9,6 +9,8 @@ import { raceHeadline } from '@/systems/CoopScore';
 import { MenuCommand } from '@/systems/gamepadInput';
 import { uiText } from '@/ui/UiText';
 import { drawFrame } from '@/ui/UiFrame';
+import { padMenuText } from '@/systems/gamepadInput';
+import { lastDevice } from '@/input/lastDevice';
 
 export interface CoopRaceData {
   /** Podpisy graczy („P1”, „P2” albo „BOT”). */
@@ -73,7 +75,7 @@ export class CoopRaceScene extends Phaser.Scene {
     const hint = uiText(this, width / 2, top + panelHeight + 24, '…', { color: DIM }).setOrigin(0.5);
     this.time.delayedCall(COOP_RACE_CONFIG.armDelayMs, () => {
       this.armed = true;
-      hint.setText('ENTER / KLIK / A — DALEJ DO NAGRODY').setColor(PLAIN);
+      hint.setText(padMenuText('ENTER / KLIK / A — DALEJ DO NAGRODY', lastDevice.padLabels)).setColor(PLAIN);
     });
 
     // Liczy się pełne wciśnięcie po uzbrojeniu — puszczenie klawisza trzymanego z walki nic nie robi.

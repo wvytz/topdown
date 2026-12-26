@@ -34,6 +34,9 @@ import { StartScoresPanel } from '@/effects/StartScoresPanel';
 import { MenuCommand, menuCommandFromKey, padText } from '@/systems/gamepadInput';
 import { isMenuEntrySpaceSafe, spaceConfirms } from '@/systems/spaceConfirm';
 import { bindPadMenu } from '@/input/PadMenuInput';
+import { PAD_CHOICE_TEXT } from '@/config/gamepadConfig';
+import { padChoice } from '@/input/padChoice';
+import { menuHint, padChoiceName } from '@/input/padHints';
 import { UiText, uiText } from '@/ui/UiText';
 import { drawFrame } from '@/ui/UiFrame';
 import { UI_PALETTE } from '@/config/uiConfig';
@@ -81,6 +84,7 @@ export class MenuScene extends Phaser.Scene {
   /** Krok 254: „przytrzymaj ≡” na Steam Decku w trybie pulpitu. */
   private deckHint!: UiText;
   private gear!: GearButton;
+  private padButton!: UiText;
   private fade!: Phaser.GameObjects.Rectangle;
   private scoresPanel!: StartScoresPanel;
   /** Dotyk (krok U9c): strzałki zmiany piętra po bokach pierwszego wiersza i przycisk usuwania zapisu. */
@@ -132,7 +136,8 @@ export class MenuScene extends Phaser.Scene {
       () => {
         if (this.view !== 'main') this.openMain();
         this.hover(controlsIndex);
-        this.confirm();
+        // Klik w zębatkę tylko pokazuje opis — typ pada zmienia przycisk pod opisem (krok 262).
+        sound.play(SoundCue.UiConfirm);
       },
     );
     // Krok U9c: wybór piętra dotykiem — lewa i prawa część wiersza piętra zmieniają piętro, środek zatwierdza.
@@ -156,6 +161,9 @@ export class MenuScene extends Phaser.Scene {
     // Krok U9c: usuwanie zapisu bez klawiatury (telefon, mysz) — przycisk na dole panelu opisu, dwa stuknięcia.
     this.deleteButton = uiText(this, info.x + info.padX, info.y + info.height - info.padY - 8, `✕ ${INPUT_HINTS.deleteButton}`, { color: P.warn });
     this.deleteButton.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.deleteSlot());
+    // Krok 262: wybór typu pada pod opisem sterowania (mysz); klawiatura i pad — zatwierdzenie na zębatce.
+    this.padButton = uiText(this, info.x + info.padX, info.y + info.height - info.padY - 8, '', { color: P.title });
+    this.padButton.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.changePad(1));
     this.infoBody = uiText(this, info.x + info.padX, info.y + info.padY + 26, '', {
       color: P.text,
       lineSpacing: info.lineSpacing,
@@ -260,9 +268,11 @@ export class MenuScene extends Phaser.Scene {
         break;
       case MenuCommand.Left:
         if (this.view === 'floors') this.stepFloor(-1);
+        if (this.onControls()) this.changePad(-1);
         break;
       case MenuCommand.Right:
         if (this.view === 'floors') this.stepFloor(1);
+        if (this.onControls()) this.changePad(1);
         break;
       case MenuCommand.Back:
         if (this.view !== 'main') {
@@ -355,8 +365,24 @@ export class MenuScene extends Phaser.Scene {
         this.refresh();
         break;
       default:
-      // Sterowanie nie ma akcji — opis widać w prawym panelu.
+      // Sterowanie nie ma akcji — opis widać w prawym panelu; typ pada zmienia ← → (krok 262).
     }
+  }
+
+  /** Kursor na zębatce („Sterowanie”). */
+  private onControls(): boolean {
+    return this.view === 'main' && MENU_ORDER[this.cursor] === MenuEntry.Controls;
+  }
+
+  /**
+   * Krok 262: typ pada. Zmienia go ← → (albo klik), nie zatwierdzenie — przy „Nintendo” przycisk zatwierdzający
+   * zamienia się z cofającym, więc ten sam przycisk nie mógłby przełączać dalej.
+   */
+  private changePad(step: 1 | -1): void {
+    if (currentPlatform() === 'mobile') return;
+    padChoice.cycle(step);
+    sound.play(SoundCue.UiMove);
+    this.refresh();
   }
 
   private openMain(): void {
@@ -434,7 +460,8 @@ export class MenuScene extends Phaser.Scene {
     if (this.view === 'main') this.refreshMain();
     else if (this.view === 'floors') this.refreshFloors();
     else this.refreshSlots();
-    this.gear.setSelected(this.view === 'main' && MENU_ORDER[this.cursor] === MenuEntry.Controls);
+    this.gear.setSelected(this.onControls());
+    this.padButton.setVisible(this.onControls() && currentPlatform() !== 'mobile').setText(PAD_CHOICE_TEXT.menu(padChoiceName()));
     this.deckHint.setVisible(steamDeckHintWanted());
   }
 
@@ -454,15 +481,15 @@ export class MenuScene extends Phaser.Scene {
       const accent = entry === MenuEntry.BossRush ? P.arenaMode : P.itemSelected;
       row.text.setText(`${active ? '▸ ' : '  '}${MENU_LABELS[entry]}`).setColor(!enabled ? P.itemDisabled : active ? accent : P.item);
     });
-    this.hint.setText(INPUT_HINTS.menuMain[lastDevice.current]);
+    this.hint.setText(menuHint(INPUT_HINTS.menuMain));
     this.describe(MENU_ORDER[this.cursor] ?? MenuEntry.NewTower);
   }
 
   /** Opis sterowania (zębatka): telefon — dotyk, PC — pad, gdy gracz go używa albo gra na Steam Decku. */
   private controlsLines(): readonly string[] {
     if (currentPlatform() === 'mobile') return T.controlsTouch;
-    if (lastDevice.current === 'pad') return T.controlsPad.map((line) => padText(line, lastDevice.padLabels));
-    return onSteamDeck() ? T.controlsPad : T.controls;
+    const pad = lastDevice.current === 'pad' || onSteamDeck();
+    return pad ? T.controlsPad.map((line) => padText(line, lastDevice.padLabels)) : T.controls;
   }
 
   private describe(entry: MenuEntry): void {
@@ -523,7 +550,7 @@ export class MenuScene extends Phaser.Scene {
         row.text.setText('');
       }
     });
-    this.hint.setText(INPUT_HINTS.menuSub[lastDevice.current]);
+    this.hint.setText(menuHint(INPUT_HINTS.menuSub));
     if (this.slotCursor === SAVE_CONFIG.slotCount) {
       this.setInfo(T.loadTitle, T.load);
       return;
@@ -536,7 +563,7 @@ export class MenuScene extends Phaser.Scene {
     }
     const summary = saveSummary(record);
     const notes = [SAVE_TEXT.checkpointNote, ...(SAVE_CONFIG.manualLoadRanked ? [] : [SAVE_TEXT.unrankedNote])];
-    const deleteLine = (this.pendingDelete === slot ? INPUT_HINTS.slotDeleteConfirm : INPUT_HINTS.slotDelete)[lastDevice.current];
+    const deleteLine = menuHint(this.pendingDelete === slot ? INPUT_HINTS.slotDeleteConfirm : INPUT_HINTS.slotDelete);
     this.setInfo(SAVE_TEXT.slotName(slot), `${summary.title}\n${summary.details}\n\n${notes.join('\n')}\n\n${deleteLine}`);
     if (this.pendingDelete === slot) this.infoBody.setColor(P.warn);
   }
@@ -553,7 +580,7 @@ export class MenuScene extends Phaser.Scene {
       const active = i === this.floorCursor;
       row.text.setText(label === undefined ? '' : `${active ? '▸ ' : '  '}${label}`).setColor(active ? P.itemSelected : P.item);
     });
-    this.hint.setText(INPUT_HINTS.menuFloor[lastDevice.current]);
+    this.hint.setText(menuHint(INPUT_HINTS.menuFloor));
     this.setInfo(info.label, `${info.biome}\nBoss: ${info.boss}\n\n${T.floorSelectNote}`);
   }
 

@@ -20,6 +20,7 @@ import { REWARD_CARD, UI_PALETTE } from '@/config/uiConfig';
 import { REWARD_SCREEN, REWARD_THEMES, type RewardTheme } from '@/config/rewardScreenConfig';
 import { REWARD_TEXTURES, drawCardFrame, drawDivider, drawRule, ensureCleanIcon, ensureRewardTextures } from '@/ui/RewardDecor';
 import { FONT_LINE_HEIGHT } from '@/core/pixelFont';
+import { padMenuText } from '@/systems/gamepadInput';
 
 /** Romb kropki postępu (7×7 pikseli). */
 const PIP_PATTERN = ['...#...', '..###..', '.#####.', '#######', '.#####.', '..###..', '...#...'];
@@ -173,7 +174,8 @@ export class RewardScene extends Phaser.Scene {
 
   private arm(): void {
     this.armed = true;
-    this.hintText.setText(INPUT_HINTS.reward[lastDevice.current]).setColor('#c8c8d8');
+    // Także przy klawiaturze napis wspomina pada — nazwy przycisków jak na obudowie (krok 262).
+    this.hintText.setText(padMenuText(INPUT_HINTS.reward[lastDevice.current], lastDevice.padLabels)).setColor('#c8c8d8');
     for (const card of this.cards) {
       this.tweens.add({ targets: card.box, alpha: 1, duration: 200, ease: 'Quad.easeOut' });
     }
