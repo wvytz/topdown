@@ -1,5 +1,6 @@
 import { SORCERY_COLORS } from '@/config/heroColorConfig';
 import { lastDevice } from '@/input/lastDevice';
+import { padText } from '@/systems/gamepadInput';
 import { readPadSnapshot } from '@/input/padSnapshot';
 import { INPUT_HINTS } from '@/config/inputHintConfig';
 import Phaser from 'phaser';
@@ -87,12 +88,15 @@ function helpLine(sorceress: boolean): string {
   if (device === 'touch') return '';
   const attacks = INPUT_HINTS.hudAttacks[device][sorceress ? 'sorcery' : 'melee'];
   const devHelp = import.meta.env.DEV ? '   [DEV] B — pokonaj bossa' : '';
-  return `${INPUT_HINTS.hud[device].replace('{attacks}', attacks)}${devHelp}`;
+  const line = INPUT_HINTS.hud[device].replace('{attacks}', attacks);
+  return `${device === 'pad' ? padText(line, lastDevice.padLabels) : line}${devHelp}`;
 }
 
-/** „Naciśnij E” — na telefonie przycisk E pojawia się na ekranie dopiero na schodach; pad — Y (krok U9c). */
+/** „Naciśnij E” — na telefonie przycisk E pojawia się na ekranie dopiero na schodach; pad — górny przycisk (krok U9c). */
 function pressE(): string {
-  return INPUT_HINTS.pressInteract[lastDevice.current];
+  const device = lastDevice.current;
+  const text = INPUT_HINTS.pressInteract[device];
+  return device === 'pad' ? padText(text, lastDevice.padLabels) : text;
 }
 
 /**

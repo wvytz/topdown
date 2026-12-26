@@ -7886,3 +7886,9 @@ Właściciel 25.12 (po wdrożeniu kroku 255): „Zmień jeszcze przypisanie guzi
 
 **Weryfikacja:** testy, `npm run build`. Nie sprawdzone na prawdziwym Decku `#ocena`. Gdyby X dalej nie atakował: wiadomość z pauzy („Napisz do autora”) niesie w dzienniku nazwę pada, po niej widać, co przeglądarka zgłasza.
 
+
+## Krok 261: pady 8BitDo w grze testerów `#sterowanie` `#blad` `#ocena` `#decyzja`
+
+- **Decyzja właściciela (26.12):** „I tak to możesz wdrażać. Będę testował za chwilę.” Do gry testerów poszło samo mapowanie padów z kroku 260 (`lab`), bez reszty laboratorium.
+- **Co się zmienia:** pad 8BitDo (tryby S i D) i pady Nintendo mają ten sam układ akcji co Deck i pad Xbox: lewy — atak, prawy — drugi atak, dolny — dash, górny — kapliczka i schody. Napisy nazywają przyciski jak na obudowie, a w menu zatwierdza przycisk z napisem A (prawy). Pady Xbox i Steam Deck bez zmian.
+- **Testy i weryfikacja:** `npm run build`; przeglądarka z podstawionymi padami; `npm run smoke`. **Nie sprawdzone na prawdziwym padzie.**

@@ -10,7 +10,7 @@ import { HighscoreStorage } from '@/persistence/HighscoreStorage';
 import { NameBox } from '@/browser/NameBox';
 import { NAME_BOX_TEXT } from '@/config/nameFilterConfig';
 import { saveSummary } from '@/systems/SaveGame';
-import { MenuCommand } from '@/systems/gamepadInput';
+import { MenuCommand, padText } from '@/systems/gamepadInput';
 import { currentPlatform } from '@/core/platform';
 import type { HeroId } from '@/core/heroTypes';
 import { attackMode } from '@/input/attackMode';
@@ -74,6 +74,12 @@ interface PauseRow {
 const FEEDBACK_CLICK_GUARD_MS = 300;
 
 const COLORS = { item: '#e8e8f0', selected: '#f5c542', dim: '#80809a', hint: '#a0a0b8', ok: '#9be08a', error: '#ff7a6a' } as const;
+
+/** Litery przycisków w części „PAD” jak na obudowie pada gracza (krok 260); klawiatura bez zmian. */
+function padControlLines(lines: readonly string[]): readonly string[] {
+  const header = lines.indexOf('PAD');
+  return lines.map((line, i) => (header >= 0 && i > header ? padText(line, lastDevice.padLabels) : line));
+}
 
 /**
  * Nakładka pauzy (krok 70). GameScene jest w tym czasie wstrzymana, a jej czas zamrożony (PauseClock),
@@ -404,7 +410,7 @@ export class PauseScene extends Phaser.Scene {
     }
     if (page === PausePage.Controls) {
       const mobileLines = attackMode.autoFor(this.pauseData.hero) ? PAUSE_CONFIG.mobile.controls : PAUSE_CONFIG.mobile.manualControls;
-      const lines = this.mobile ? mobileLines : PAUSE_CONFIG.controls;
+      const lines = this.mobile ? mobileLines : padControlLines(PAUSE_CONFIG.controls);
       add(
         uiTextFromStyle(this, cx, L.controlsY, lines.join('\n'), { ...this.style, fontSize: '13px', color: '#c8c8d8', align: 'center', lineSpacing: 4 })
           .setOrigin(0.5, 0),
