@@ -1,9 +1,11 @@
-import { orderedButtons, pickActivePad, type PadSnapshot } from '@/systems/gamepadInput';
+import { pickActivePad, type PadSnapshot } from '@/systems/gamepadInput';
+import { PadNormalizer } from '@/systems/padLayout';
 
-const snapshotOf = (pad: Gamepad): PadSnapshot => ({
-  buttons: orderedButtons(pad.buttons.map((button) => button.value), pad.id, navigator.userAgent),
-  axes: pad.axes,
-});
+/** Jeden na grę: pamięta, które wejścia pada okazały się osiami gałki (krok 260). */
+const normalizer = new PadNormalizer();
+
+const snapshotOf = (pad: Gamepad): PadSnapshot =>
+  normalizer.read(pad.index, { id: pad.id, mapping: pad.mapping, buttons: pad.buttons.map((button) => button.value), axes: pad.axes }, navigator.userAgent);
 
 function connectedPads(): Gamepad[] {
   if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return [];

@@ -8084,3 +8084,12 @@ Właściciel 25.12 (po wdrożeniu kroku 255): „Zmień jeszcze przypisanie guzi
 - Ekran końca runu w co-opie (także z botem) pokazuje **POLEGLIŚCIE**, w solo dalej **POLEGŁEŚ**; ZWYCIĘSTWO bez zmian. Wybór napisu: `deathHeadline` (`systems/deathScreen.ts`), liczby w `COOP_DEATH_SCREEN` (`config/deathScreenConfig.ts`).
 - Przy okazji: podstawiony pad w `tools/smoke.mjs` i `tools/lib/gameHarness.mjs` dostał `id` — bez niego od kroku 254 gra się wywracała, więc `npm run smoke -- --coop` nie mógł działać.
 - **Testy i weryfikacja:** `npm run build`; zrzut ekranu porażki w co-opie w przeglądarce (run testowy); `npm run smoke -- --coop` (1 piętro) bez błędów. Tylko `lab`; do `main` na słowo właściciela.
+
+## Krok 260 (laboratorium, gałąź `lab`): pady 8BitDo `#sterowanie` `#blad` `#ocena`
+
+- **Prośba właściciela (26.12, zdjęcie 8BitDo Lite SE przy laptopie):** „musimy zmapować też sterowanie pod pady 8bit do”.
+- **Przyczyna:** Lite SE ma dwa tryby. **S** udaje Nintendo Switch Pro — przeglądarki znają jego układ, ale A/B i X/Y są na obudowie na odwrót niż na Xboxie, więc napisy gry kłamały, a w menu prawy przycisk „A” cofał. **D** (D-input) to układ, którego przeglądarka nie zna — przyciski trafiały w przypadkowe akcje.
+- **Jeden układ według położenia** (jak Deck i Xbox): lewy — atak, prawy — drugi atak, dolny — dash, górny — kapliczka i schody.
+- **Tryb D** (`systems/padLayout.ts`, liczby w `config/gamepadConfig.ts`): surowe przyciski 8BitDo (kolejność jak w bazie SDL_GameControllerDB) przełożone na układ standardowy, prawa gałka i krzyżak czytane z osi (inaczej na Windows i na Linuksie); Firefox na Linuksie udaje układ standardowy, więc ma osobną poprawkę (prawa gałka przychodzi jako spusty).
+- **Napisy jak na obudowie:** pady Nintendo i 8BitDo zatwierdzają w menu przyciskiem z napisem A (prawym), cofają B (dolnym); podpowiedzi o walce (HUD, „Sterowanie”) mówią Y — atak, A — strzał, B — dash, X — kapliczka. 8BitDo Ultimate (napisy jak Xbox) i pady Xbox bez zmian.
+- **Testy i weryfikacja:** `tests/systems/padLayout.test.ts`; przeglądarka z podstawionymi padami w czterech wariantach (tryb D w Chrome na Windows i Linuksie, tryb D w Firefoksie na Linuksie, tryb S). **Nie sprawdzone na prawdziwym padzie** — układ trybu D wynika ze źródeł przeglądarek i bazy SDL. Tylko `lab`; do `main` na słowo właściciela.

@@ -1,5 +1,5 @@
 import type { PadSnapshot } from '@/systems/gamepadInput';
-import { ButtonEdges } from '@/systems/gamepadInput';
+import { ButtonEdges, buttonsByLabel } from '@/systems/gamepadInput';
 import { GAMEPAD_CONFIG } from '@/config/gamepadConfig';
 
 /**
@@ -132,8 +132,9 @@ export class CoopJoinReader {
       const edges = this.edges.get(index) ?? new ButtonEdges();
       this.edges.set(index, edges);
       const fresh = edges.update(snapshot.buttons.map((value) => value >= GAMEPAD_CONFIG.pressThreshold));
-      if (this.buttons.join.some((b) => fresh.has(b))) requests.push({ action: 'join', device: padDevice(index) });
-      if (this.buttons.leave.some((b) => fresh.has(b))) requests.push({ action: 'leave', device: padDevice(index) });
+      const pressed = (list: readonly number[]): boolean => buttonsByLabel(list, snapshot.labels).some((b) => fresh.has(b));
+      if (pressed(this.buttons.join)) requests.push({ action: 'join', device: padDevice(index) });
+      if (pressed(this.buttons.leave)) requests.push({ action: 'leave', device: padDevice(index) });
     }
     // Odłączony pad zaczyna po powrocie od zapamiętania stanu.
     for (const index of [...this.edges.keys()]) if (!seen.has(index)) this.edges.delete(index);

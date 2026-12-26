@@ -7,10 +7,37 @@ import { assistAimDirection, autoAimDirection, type AimTarget } from '@/systems/
  * Warstwa Phasera (`input/`) podaje tylko migawkę stanu pada w danej klatce.
  */
 
+/** Napisy na przyciskach pada (krok 260): jak na Xboxie albo jak na padach Nintendo i większości 8BitDo. */
+export type PadLabels = 'xbox' | 'nintendo';
+
 /** Stan pada w jednej klatce: wartości przycisków (0..1) i osi (-1..1) w standardowym układzie. */
 export interface PadSnapshot {
   readonly buttons: readonly number[];
   readonly axes: readonly number[];
+  /** Napisy na obudowie; brak — jak na Xboxie. */
+  readonly labels?: PadLabels;
+}
+
+const LABEL_SWAP: Readonly<Record<number, number>> = {
+  [PAD_BUTTON.A]: PAD_BUTTON.B,
+  [PAD_BUTTON.B]: PAD_BUTTON.A,
+  [PAD_BUTTON.X]: PAD_BUTTON.Y,
+  [PAD_BUTTON.Y]: PAD_BUTTON.X,
+};
+
+/**
+ * Przyciski menu według napisów, nie położenia (krok 260): na padzie z układem Nintendo „A” leży po prawej,
+ * więc to ono zatwierdza, a „B” (na dole) cofa. Walka zostaje według położenia — bez tej zamiany.
+ */
+export function buttonsByLabel(buttons: readonly number[], labels: PadLabels | undefined): readonly number[] {
+  return labels === 'nintendo' ? buttons.map((index) => LABEL_SWAP[index] ?? index) : buttons;
+}
+
+/** Napis o walce z literami przycisków przełożonymi na obudowę pada: na Nintendo X↔Y i A↔B (RB, LT bez zmian). */
+export function padText(text: string, labels: PadLabels): string {
+  if (labels !== 'nintendo') return text;
+  const swapped: Readonly<Record<string, string>> = { A: 'B', B: 'A', X: 'Y', Y: 'X' };
+  return text.replace(/(?<![\p{L}\d])[ABXY](?![\p{L}\d])/gu, (letter) => swapped[letter] ?? letter);
 }
 
 /** Akcje pada w grze — scena składa je z myszą i klawiaturą w `PlayerActions`. */
@@ -296,7 +323,7 @@ export class PadMenuReader {
       [pause, MenuCommand.Pause],
     ];
     for (const [indices, command] of buttons) {
-      if (indices.some((index) => fresh.has(index))) commands.push(command);
+      if (buttonsByLabel(indices, snapshot.labels).some((index) => fresh.has(index))) commands.push(command);
     }
     return commands;
   }
