@@ -11,11 +11,12 @@ import { lastDevice } from '@/input/lastDevice';
 export function bindPadMenu(scene: Phaser.Scene, onCommand: (command: MenuCommand) => void): void {
   const reader = new PadMenuReader();
   const tick = (time: number): void => {
-    for (const command of reader.read(readPadSnapshot(), time)) {
+    const snapshot = readPadSnapshot();
+    for (const command of reader.read(snapshot, time)) {
       // Przycisk pada też może odblokować dźwięk (krok 116) — gracz z samym padem nie dotyka klawiatury.
       sound.unlock();
       // Krok U9c: podpowiedzi na ekranach przechodzą na pad.
-      lastDevice.use('pad');
+      lastDevice.use('pad', snapshot?.labels ?? 'xbox');
       onCommand(command);
     }
   };
