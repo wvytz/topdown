@@ -3,7 +3,7 @@ import { UiText, uiText, uiTextFromStyle } from '@/ui/UiText';
 import { ItemSlotView } from '@/ui/ItemSlotView';
 import { ALL_ITEMS } from '@/config/lootConfig';
 import type { DeathSummary } from '@/core/types';
-import { DEATH_HERO_ICON as ICON, DEATH_LAYOUT as L, DEATH_PALETTE as P, DEATH_TITLE_FLOW as FLOW, VICTORY_SCREEN, type DeathTitleFlow } from '@/config/deathScreenConfig';
+import { DEATH_HERO_ICON as ICON, DEATH_LAYOUT as L, DEATH_PALETTE as P, DEATH_TITLE_FLOW as FLOW, VICTORY_SCREEN } from '@/config/deathScreenConfig';
 import { heroIconTexture } from '@/effects/heroIcon';
 import type { HeroId } from '@/core/heroTypes';
 import { HIGHSCORE_CONFIG } from '@/config/lootConfig';
@@ -13,7 +13,8 @@ import { SAVE_TEXT } from '@/config/saveConfig';
 import { FLOOR_SELECT_TEXT } from '@/config/floorSelectConfig';
 import { GLYPH_WIDTH, pixelText } from '@/core/pixelArt';
 import type { PixelText } from '@/core/pixelArt';
-import { deathFrame, flowGroupOf, formatScoreRow, knownHero, titleFlowIndex } from '@/systems/deathScreen';
+import { deathFrame, deathHeadline, flowGroupOf, formatScoreRow, knownHero, titleFlowIndex } from '@/systems/deathScreen';
+import type { DeathHeadline } from '@/systems/deathScreen';
 import { formatRunTime } from '@/systems/timeFormat';
 import type { RankedEntry } from '@/systems/Highscores';
 import { lastDevice } from '@/input/lastDevice';
@@ -57,8 +58,7 @@ export class DeathScreen {
   private titleText: PixelText;
   private titleLeft: number;
   private titleTop: number;
-  private victory = false;
-  private flow: DeathTitleFlow = FLOW;
+  private headline: DeathHeadline = deathHeadline({});
   private readonly score: UiText;
   private readonly ornament: Phaser.GameObjects.Container;
   private readonly header: UiText;
@@ -89,11 +89,11 @@ export class DeathScreen {
     this.band = scene.add.image(width / 2, L.band.top, this.bandTexture(width)).setOrigin(0.5, 0);
     this.glow = scene.add.image(L.centerX, L.title.centerY, this.glowTexture());
     const { unit, gap } = L.title;
-    this.titleText = pixelText('POLEGŁEŚ', gap);
+    this.titleText = pixelText(this.headline.title, gap);
     this.titleLeft = (-this.titleText.width * unit) / 2;
     this.titleTop = (-(this.titleText.height - this.titleText.top) * unit) / 2 - this.titleText.top * unit;
     this.titleFill = scene.add.graphics();
-    this.title = this.buildTitle(P.blood0);
+    this.title = this.buildTitle(this.headline.shadow);
 
     this.score = uiTextFromStyle(scene, L.centerX, L.score.y, '', { ...style, fontSize: `${L.score.fontSize}px`, color: '#9c8f74' })
       .setOrigin(0.5, 0)
@@ -169,24 +169,23 @@ export class DeathScreen {
 
   private start(death: DeathSummary, now: number): void {
     this.startedAt = now;
-    this.setVictory(death.victory === true);
+    this.setHeadline(deathHeadline(death));
     this.root.setVisible(true);
     this.fill(death);
   }
 
-  /** Krok 169: POLEGŁEŚ w czerwieni albo ZWYCIĘSTWO w złocie — napis budowany od nowa tylko przy zmianie. */
-  private setVictory(victory: boolean): void {
-    if (victory === this.victory) return;
-    this.victory = victory;
-    this.flow = victory ? VICTORY_SCREEN.flow : FLOW;
+  /** Krok 169/259: POLEGŁEŚ, POLEGLIŚCIE (co-op) albo ZWYCIĘSTWO — napis budowany od nowa tylko przy zmianie. */
+  private setHeadline(headline: DeathHeadline): void {
+    if (headline === this.headline) return;
+    this.headline = headline;
     const { unit, gap } = L.title;
-    this.titleText = pixelText(victory ? VICTORY_SCREEN.title : 'POLEGŁEŚ', gap);
+    this.titleText = pixelText(headline.title, gap);
     this.titleLeft = (-this.titleText.width * unit) / 2;
     this.titleTop = (-(this.titleText.height - this.titleText.top) * unit) / 2 - this.titleText.top * unit;
     const index = this.root.getIndex(this.title);
     this.title.destroy();
     this.titleFill = this.scene.add.graphics();
-    this.title = this.buildTitle(victory ? VICTORY_SCREEN.shadow : P.blood0);
+    this.title = this.buildTitle(headline.shadow);
     this.root.addAt(this.title, index);
   }
 
@@ -270,7 +269,7 @@ export class DeathScreen {
     this.items.setAlpha(0);
   }
 
-  /** POLEGŁEŚ: cienki obrys w czerni i płytki cień (nieruchome) + lico ze spływającą czerwienią. */
+  /** Napis końca: cienki obrys w czerni i płytki cień (nieruchome) + lico ze spływającą czerwienią. */
   private buildTitle(shadow: number): Phaser.GameObjects.Container {
     const { unit, outline: o } = L.title;
     const g = this.scene.add.graphics();
@@ -292,11 +291,11 @@ export class DeathScreen {
     const top = this.titleText.top * unit;
     const g = this.titleFill.clear();
     for (const { x, y } of this.titleText.cells) {
-      // Każda grupa liter (PO | LEG | ŁEŚ) spływa we własnym tempie.
-      const group = flowGroupOf(Math.floor(x / (GLYPH_WIDTH + L.title.gap)), this.flow);
+      // Każda grupa liter (np. PO | LEG | ŁEŚ) spływa we własnym tempie.
+      const group = flowGroupOf(Math.floor(x / (GLYPH_WIDTH + L.title.gap)), this.headline.flow);
       for (let dy = 0; dy < unit; dy += strip) {
         const py = y * unit + dy;
-        g.fillStyle(this.flow.ramp[titleFlowIndex(py - top, t, this.flow, group.speedPxPerSec, group.offsetPx)] ?? P.eye0);
+        g.fillStyle(this.headline.flow.ramp[titleFlowIndex(py - top, t, this.headline.flow, group.speedPxPerSec, group.offsetPx)] ?? P.eye0);
         g.fillRect(this.titleLeft + x * unit, this.titleTop + py, unit, strip);
       }
     }

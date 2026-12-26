@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEATH_HERO_ICON, DEATH_LAYOUT, DEATH_TIMING as T, DEATH_TITLE_FLOW } from '@/config/deathScreenConfig';
 import { pixelText } from '@/core/pixelArt';
-import { deathFrame, flowGroupOf, formatScoreRow, knownHero, stepParticle, titleFlowIndex } from '@/systems/deathScreen';
+import { deathFrame, deathHeadline, flowGroupOf, formatScoreRow, knownHero, stepParticle, titleFlowIndex } from '@/systems/deathScreen';
 import { HIGHSCORE_CONFIG } from '@/config/lootConfig';
 import { HeroId } from '@/core/heroTypes';
 
@@ -14,6 +14,20 @@ describe('POLEGŁEŚ w foncie pikselowym', () => {
     expect(title.top).toBeLessThan(0);
     expect(title.cells.filter((c) => c.y < 0)).toHaveLength(2);
     expect(title.width * DEATH_LAYOUT.title.unit * T.titleToScale).toBeLessThan(960);
+  });
+});
+
+describe('deathHeadline — napis końca runu (krok 259)', () => {
+  it('porażka: solo w liczbie pojedynczej, co-op w mnogiej; zwycięstwo wspólne', () => {
+    expect(deathHeadline({}).title).toBe('POLEGŁEŚ');
+    expect(deathHeadline({ coop: true }).title).toBe('POLEGLIŚCIE');
+    expect(deathHeadline({ coop: true, victory: true }).title).toBe('ZWYCIĘSTWO');
+  });
+
+  it('POLEGLIŚCIE ma wszystkie litery w foncie, mieści się na ekranie i każda litera ma grupę spływania', () => {
+    const { title: text, flow } = deathHeadline({ coop: true });
+    expect(pixelText(text, DEATH_LAYOUT.title.gap).width * DEATH_LAYOUT.title.unit * T.titleToScale).toBeLessThan(960);
+    expect(flow.groups.reduce((sum, g) => sum + g.letters, 0)).toBe([...text].length);
   });
 });
 

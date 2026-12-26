@@ -82,6 +82,24 @@ export const VICTORY_SCREEN = {
   } satisfies DeathTitleFlow,
 } as const;
 
+/**
+ * Porażka w co-opie (krok 259, decyzja właściciela 26.12): polegli oboje, więc napis jest w liczbie mnogiej.
+ * Ta sama czerwień co w solo.
+ */
+export const COOP_DEATH_SCREEN = {
+  title: 'POLEGLIŚCIE',
+  flow: {
+    ...DEATH_TITLE_FLOW,
+    /** Grupy liter: PO | LEG | LIŚ | CIE. */
+    groups: [
+      { letters: 2, speedPxPerSec: 13, offsetPx: 0 },
+      { letters: 3, speedPxPerSec: 24, offsetPx: 27 },
+      { letters: 3, speedPxPerSec: 17, offsetPx: 46 },
+      { letters: 3, speedPxPerSec: 21, offsetPx: 11 },
+    ],
+  } satisfies DeathTitleFlow,
+} as const;
+
 /** Oś czasu w ms od chwili śmierci — wszystko powoli, bez uderzeń. */
 export const DEATH_TIMING = {
   /** Gra tonie w ciemności. */
