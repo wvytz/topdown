@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TOP DOWN — laboratorium</title>
+<!--
+  Laboratorium (gałąź `lab`, podgląd /topdown/lab/): miejsce na pomysły do ogrania, zanim trafią do gry testerów.
+  Nowy eksperyment dopisuje tu wpis do EXPERIMENTS (nazwa, opis, linki względne, data dodania lub ostatniej zmiany
+  RRRR-MM-DD — przy zmianie próby podbij datę). Wpis nietknięty dłużej niż ARCHIVE_AFTER_DAYS dni trafia sam do
+  zwiniętej sekcji „Archiwum” (linki działają, kod prób zostaje). Podgląd innej daty: ?dzis=RRRR-MM-DD. Wyniki z laboratorium zostają
+  lokalne (bez wspólnych tablic), zapisy mają własny przedrostek. Do `main` idzie tylko to, co właściciel zatwierdzi.
+-->
+<style>
+  :root { color-scheme: dark; --bg: #120d0e; --card: #1f1718; --line: #3a2a2b; --text: #eadfd6; --dim: #9c8c84; --accent: #e0573c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; letter-spacing: 0.08em; margin: 0 0 4px; }
+  p { color: var(--dim); margin: 0 0 18px; }
+  ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  li b { font-weight: 600; }
+  li p { margin: 4px 0 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; text-decoration: none; }
+  .links a:hover { border-color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; color: var(--dim); }
+  button { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--dim); padding: 6px 0; }
+  details ol { margin-top: 8px; }
+  .date { color: var(--dim); font-size: 12px; margin-left: 8px; }
+  button[aria-pressed="true"] { border-color: var(--accent); color: #fff; background: #3a1c17; }
+</style>
+</head>
+<body>
+<main>
+  <h1>LABORATORIUM</h1>
+  <p>Pomysły do ogrania przed wejściem do gry testerów. Każdy link to run testowy — wynik nie trafia na tablicę.</p>
+  <div class="row" id="heroes"><span>Bohater:</span></div>
+  <ol id="list"></ol>
+  <details id="archive" hidden>
+    <summary id="archiveTitle">Archiwum</summary>
+    <ol id="archiveList"></ol>
+  </details>
+  <p style="margin-top:18px">Zasada: wpis nietknięty od 30 dni przechodzi sam do Archiwum (linki nadal działają, kod prób zostaje w grze).</p>
+</main>
+<script>
+  // Próg archiwum: wpis starszy niż tyle dni (od daty dodania lub ostatniej zmiany) ląduje w „Archiwum”.
+  const ARCHIVE_AFTER_DAYS = 30;
+  // [nazwa, opis, [[podpis linku, adres względny z {hero}], …], data dodania/ostatniej zmiany RRRR-MM-DD]
+  // Wpis bez daty nigdy nie trafia do archiwum.
+  const EXPERIMENTS = [
+    ['Pady 8BitDo (krok 260)', 'Układ jak na padzie Xbox: lewy przycisk atakuje, prawy to drugi atak, dolny dash, górny kapliczka i schody. Napisy gry nazywają przyciski tak jak na obudowie 8BitDo, a w menu zatwierdza przycisk A po prawej. Działa w trybie S i D.', [
+      ['menu', './'],
+      ['piętro 1', './?hero=barbarian&floor=1&seed=7'],
+    ], '2026-12-26'],
+    ['Pierwszy boss to Szlamgur (krok 257)', 'Slimer nazywa się teraz Szlamgur, z tytułem „Król Szlamu”. Nazwę widać przy wejściu na arenę, na pasku życia i w rekordach czasu. Dotychczasowe rekordy zostają.', [
+      ['arena Szlamgura', './?hero={hero}&floor=1&boss=1'],
+    ], '2026-12-25'],
+    ['Steam Deck i pad (krok 254)', 'Na Steam Decku w trybie pulpitu przytrzymaj ≡ przez kilka sekund, wtedy gra widzi pada (przypomina o tym napis w menu i pauzie). Enter (A w trybie myszy) nie otwiera już czatu, czat jest pod T. Ekran końca runu i pauza pokazują przyciski pada, a pauza działa też w Komnatach Pułapek i cysternie.', [
+      ['menu', './'],
+      ['piętro 1', './?hero=barbarian&floor=1&seed=7'],
+    ], '2026-12-25'],
+    ['Telefon: mniej gubionych klatek u bossów (krok 253)', 'Sterowanie na ekranie i szlam Szlamgura kosztują teraz dużo mniej, więc walki z bossami powinny być płynniejsze. Wygląd się nie zmienia. Po walce wystarczy zrzut ekranu z licznikiem u góry (lepiej bez nagrywania ekranu, bo ono samo zabiera klatki).', [
+      ['telefon, Szlamgur z licznikiem', './mobile.html?floor=1&boss=1&perf=1'],
+      ['telefon, pająki z licznikiem', './mobile.html?floor=2&boss=1&perf=1'],
+    ], '2026-12-25'],
+    ['Telefon: nowe klawisze pauzy i AUTO, karta modyfikatora piętra (kroki 251–252)', 'Pauza i AUTO to dwa małe kwadratowe klawisze w prawym górnym rogu (AUTO świeci na zielono, gdy atak leci sam). Modyfikator piętra pokazuje się na chwilę jako mała karta z ikoną u góry (od kroku 252 mniejsza), potem zostaje sama ikona pod przedmiotami, a pełny opis jest w pauzie.', [
+      ['telefon, piętro 2', './mobile.html?hero=barbarian&floor=2&seed=12'],
+      ['komputer, piętro 2', './?hero=barbarian&floor=2&seed=12'],
+    ], '2026-12-25'],
+    ['Telefon: czyste kafle i równe klatki (krok 250)', 'Znikają cienkie linie przecinające podłogę i ściany przy ruchu. Na ekranie 120 Hz gra rysuje równe 60 klatek zamiast skakać. Przyciski na ekranie śmierci nie zachodzą już na tabelę. Link z licznikiem pokazuje u góry klatki i ekran telefonu (zrzut ekranu wystarczy, żeby sprawdzić przycinanie).', [
+      ['telefon z licznikiem', './mobile.html?perf=1'],
+      ['telefon z licznikiem, bez limitu klatek', './mobile.html?perf=1&fps=max'],
+      ['piętro luster (test linii)', './mobile.html?hero=archer&floor=6&seed=7&items=auto&perf=1'],
+    ], '2026-12-25'],
+    ['Co-op: para tarcz i znaki bossa (krok 249)', 'Na każdym piętrze jedna elita „Para tarcz”: sama trzyma tarcze, a kto ją uderzy, temu jedna świeci jego barwą — partner musi uderzyć z drugiej strony (tam mruga strzałka), wtedy obie pękają na 4 s. Bossowie przy 2/3 i 1/3 życia osłaniają się i stawiają dwa znaki w barwach graczy: każdy bije swój, a drugi trzeba rozbić w 3 s, bo pierwszy odrasta. Gdy partner leży, jeden gracz daje radę sam.', [
+      ['co-op na dwa urządzenia', './?hero=barbarian&coop=archer&floor=1&seed=7'],
+      ['od razu do bossa (znaki)', './?hero=barbarian&coop=archer&floor=1&seed=7&boss=1&items=auto'],
+      ['wszystkie elity z tarczami', './?hero=barbarian&coop=archer&floor=2&seed=7&items=auto&tarcze=1'],
+      ['z botem', './?hero={hero}&bot=1&floor=1&seed=7&tarcze=1'],
+    ], '2026-12-25'],
+    ['Co-op: combo, ratunek pod presją i „kto więcej” (krok 248)', 'Gdy jeden bohater spowolni albo podpali wroga, drugi zadaje mu dwa razy więcej (boss: 1,6×) — błyska „COMBO!”. W co-opie drugi atak (rzut, salwa, promień) sam spowalnia, więc działa od 1. piętra. Każde kolejne powalenie tego samego bohatera na piętrze to dłuższe podnoszenie i mniej HP. Po bossie ekran pokazuje, kto zadał więcej, kto kogo podniósł i kto częściej padał.', [
+      ['co-op na dwa urządzenia', './?hero=barbarian&coop=archer&floor=1&seed=7'],
+      ['od razu do bossa (ekran po walce)', './?hero=barbarian&coop=archer&floor=1&seed=7&boss=1&items=auto'],
+      ['z botem', './?hero={hero}&bot=1&floor=1&seed=7'],
+    ], '2026-12-25'],
+    ['Czasy walk z bossami i czas przy wyniku (krok 247)', 'Pod paskiem bossa leci stoper, po walce widać czas nad kartami, na ekranie końca i w menu stoi czas runu h:mm:ss. Środek menu przełącza się co 10 s między wynikami a czasami bossów (albo po kliknięciu), w obu solo na górze i co-op na dole (krok 258). Rekordy zapisują się tylko w zwykłym runie z menu; linki prosto na bossa pokazują sam stoper. W laboratorium rekordy są lokalne.', [
+      ['zwykła gra (zapisuje rekordy)', './'],
+      ['prosto na pierwszego bossa (sam stoper)', './?hero={hero}&floor=1&seed=7&boss=1'],
+      ['na telefonie', './mobile.html'],
+    ], '2026-12-25'],
+    ['Galarety, trudniejsze 2. piętro i gęstszy co-op (krok 246)', 'Na każdym piętrze leżą galarety w innym kolorze. Śpią płasko, aż w nie wejdziesz albo uderzysz; potem pełzną, biją wręcz i spowalniają każdego, kto stoi w środku (dash przez nie przelatuje). Piętro 2 ma więcej wrogów i większe fale, a co-op dużo gęstszy tłum.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&items=auto'],
+      ['piętro 2 w co-opie z botem', './?hero={hero}&bot=1&floor=2&seed=7&items=auto'],
+      ['od piętra 1', './?hero={hero}&floor=1&seed=7'],
+      ['na telefonie', './mobile.html?hero={hero}&floor=2&seed=7&items=auto'],
+    ], '2026-12-25'],
+    ['Ikony statusów nad postaciami (krok 238)', 'Nad napisem z cechami elity stoi rząd ikon: najpierw cechy z napisu (w tej samej kolejności), po odstępie sposób walki i to, co dają ataki. Nad Twoją postacią: pasek HP i pulsujące efekty, które na Ciebie działają (trucizna, spowolnienie…); ikony przedmiotów są na razie wyłączone. Barwa ramki to kategoria: czerwona atak, fioletowa kontrola, stalowa obrona, błękitna ruch, zielona życie. Pasek i ikony wyłączysz w pauzie → „Dźwięk i obraz”. Pod każdym przedmiotem w „Moje przedmioty” jest jego ikona z nazwą.', [
+      ['piętro 1 z kompletem przedmiotów', './?hero={hero}&floor=1&seed=7&items=auto'],
+      ['piętro 3 — więcej cech i trucizna', './?hero={hero}&floor=3&seed=7&items=auto'],
+      ['na telefonie', './mobile.html?hero={hero}&floor=3&seed=7&items=auto'],
+      ['co-op z botem', './?hero={hero}&bot=1&floor=3&seed=7&items=auto'],
+    ], '2026-12-24'],
+    ['Poziomy przedmiotów +1…+5 i pięć miejsc (krok 236)', 'Kopia przedmiotu to teraz jego poziom: +1, +2, przemiana na +3, potem +4 i +5. Nosisz najwyżej 5 różnych przedmiotów (relikwie bossów osobno). Gdy miejsca są pełne, łupy i karty dają już tylko ulepszenia tego, co masz. Po pokonaniu bossa zobaczysz karty „+N → +N+1”; w pauzie → „Moje przedmioty” są poziomy i zajęte miejsca.', [
+      ['pierwszy boss z pełnymi miejscami (po walce karty)', './?hero={hero}&floor=1&seed=7&boss=1&items=blade*2,heart*4,boots,frost-shard*2,shuriken*5'],
+      ['piętro 4 z zestawem jak po przejściu', './?hero={hero}&floor=4&seed=7&items=auto'],
+      ['na telefonie', './mobile.html?hero={hero}&floor=4&seed=7&items=auto'],
+      ['gra od menu', './'],
+    ], '2026-12-24'],
+    ['Płynność na telefonie i w co-opie (krok 233)', 'Wygląd bez zmian, mniej pracy dla karty graficznej. Dopisek perf=1 pokazuje w rogu licznik: FPS, najdłuższe klatki i liczbę wrogów. Porównaj z grą testerów pod tym samym adresem bez „lab”.', [
+      ['telefon z licznikiem, piętro 4', './mobile.html?hero=archer&floor=4&seed=7&items=auto&perf=1'],
+      ['telefon z licznikiem, piętro 7', './mobile.html?hero=archer&floor=7&seed=7&items=auto&perf=1'],
+      ['co-op z licznikiem (dwa urządzenia)', './?hero=barbarian&coop=archer&floor=4&seed=7&items=auto&perf=1'],
+      ['co-op z botem i licznikiem', './?hero=barbarian&bot=1&floor=4&seed=7&items=auto&perf=1'],
+    ], '2026-12-24'],
+    ['Zatopione toalety i Komnaty Pułapek (kroki 232–235, 243 i 244)', 'NOWE: nagrody po biomach stoją na rzymskich kolumnach w normalnym rozmiarze; w gabinecie złola na środku sali artefakt za zapadniami (losowy przedmiot), a [E] przy eksponatach otwiera ich opisy. Na końcu każdego podziemnego biomu osobna sala — w toaletach biuro klozetowej za regipsem, w komnatach gabinet złola z dębowym biurkiem, artefaktami i zbroją. Skorpiony, meduzy, strażników i drobne stworki można teraz bić (atak i umiejętność). ZATOPIONE TOALETY BIUROWCA (dawniej cysterna): własne kafelki, kabiny, umywalki z pękniętymi lustrami, pisuary, sedesy (podpłyń — któryś uniesie deskę), biurka, kserokopiarka, wózek sprzątaczki, ławice ryb, żaby i gumowe kaczki. KOMNATY PUŁAPEK: szkielet olbrzymiego węża, kamienna dłoń z kulą, sarkofagi, posągi szakali na filarach, kosze z ogniem, dywany, malowidła, obóz poprzedniego śmiałka, sypiący się piasek, skarabeusze i węże.', [
+      ['zatopione toalety — od razu pod wodą', './?hero={hero}&floor=2&seed=7&flooded=1'],
+      ['Komnaty Pułapek — od razu w krypcie', './?hero={hero}&floor=2&seed=7&trapvault=1'],
+      ['zatopione toalety na telefonie', './mobile.html?hero={hero}&floor=2&seed=7&flooded=1'],
+      ['Komnaty Pułapek na telefonie', './mobile.html?hero={hero}&floor=2&seed=7&trapvault=1'],
+    ], '2026-12-25'],
+    ['Czcionka na lata 80 (krok 230)', 'Cała gra pisze teraz krojem z salonów gier (grube litery z pełnymi polskimi znakami). Zajrzyj do menu, na wybór bohatera, pauzę i karty za bossa. Działa w każdym eksperymencie z tej strony.', [
+      ['gra od menu', './'],
+      ['gra na telefonie od menu', './mobile.html'],
+      ['arena pierwszego bossa', './?hero={hero}&floor=1&seed=7&boss=1'],
+    ], '2026-12-24'],
+    ['Telefon: tryb arcade, naprawy dotyku i guziki z ikonami (kroki 227–231)', 'Otwórz na telefonie albo tablecie, poziomo. Od kroku 231 pod PAUZĄ jest suwak AUTO: włącza i wyłącza atak automatyczny, osobno dla każdej postaci. Od kroku 228 przyciski to guziki automatu z ikonami zamiast napisów. Atak leci sam w cel ze złotym pierścieniem, więc zostają trzy przyciski: ZRYW (duży, pod kciukiem), umiejętność (STRZAŁ / WYRWA / SALWA: stuknij — celuje sam, przeciągnij od miejsca dotyku — celujesz) i ultimate. ZRYW bez ruszania lewą gałką ucieka od wroga. Obrót do pionu pauzuje grę.', [
+      ['gra na telefonie od menu', './mobile.html'],
+      ['od razu piętro 1 (bohater z przycisków u góry)', './mobile.html?hero={hero}&floor=1&seed=7'],
+      ['od razu piętro 2', './mobile.html?hero={hero}&floor=2&seed=7'],
+      ['arena pierwszego bossa', './mobile.html?hero={hero}&floor=1&seed=7&boss=1'],
+    ], '2026-12-24'],
+    ['Komnaty Pułapek — piętro niżej po próbie ruchomych ścian (krok 226)', 'Kto zaliczy ołtarz zgniatacza, nie ma spokoju: pod ekipą pęka posadzka, otwiera się klapa i wszyscy spadają do Komnat Pułapek. Sale pełne pułapek (2–3 w sali, więcej bliżej końca): RUCHOME ŚCIANY (czerwony pas i drżenie 0,8 s przed ruchem, w części sal prawie wszystkie mury, w części losowe; odpychają, a pod ścianą za plecami zgniatają), KRUSZĄCE SIĘ PŁYTY (jasne płyty z rysami: nadepnięta pęka, pęknięcie przeskakuje na sąsiadki, po chwili wpadasz w dziurę; na nich leżą skrzynie ze złotem, a droga przez salę jest z trwałego kamienia), RUCHOME PIASKI (spowolnienie i wciąganie do środka — dash wyrywa), ZAPADNIE (pas desek z nitami: nadepnięta drży 0,45 s i otwiera się — nie zatrzymuj się, biegnij albo dashuj) i STRZAŁKI (linia strzału błyska 0,65 s). Pułapki ranią naprawdę (upadek 10–12, strzałka 9, zgniecenie 20); pod ziemią nie ma walki — chód i dash — ale są mobki z telegrafem (skorpiony skaczące w czerwony pas i ogłuszane po uderzeniu w mur, szkielety-strażnicy z zamachem kością) oraz filary i wystające cegły; piaszczysta krypta ma własne kafle. Cel: drabina w ostatniej sali (minimapa pokaże ją po odkryciu) — wspinasz się na to samo piętro, które jest dokładnie takie, jakie zostawiono (nagroda z ołtarza czeka na ziemi), a pod północnym murem pokoju stoi komnata wyboru: pięć przedmiotów, każdy gracz bierze jeden ([E]). Co-op: obaj spadają i wspinają się razem; bot idzie za graczem.', [
+      ['od razu klapa i komnaty (test, bohater z przycisków u góry)', './?hero={hero}&floor=2&seed=7&trapvault=1'],
+      ['prawdziwa droga: zgniatacz → zaliczysz → klapa', './?hero={hero}&floor=2&seed=7&crusher=1'],
+      ['komnaty z botem-partnerem', './?hero={hero}&floor=2&seed=7&trapvault=1&bot=1'],
+      ['inna mapa komnat (seed 3, piętro 3)', './?hero={hero}&floor=3&seed=3&trapvault=1'],
+    ], '2026-12-21'],
+    ['Zatopiona cysterna — podwodny biom po porażce w próbie wody (kroki 222–225)', 'Kto wpadnie do wody w Zalewanej komnacie (od kroku 219 bez straty HP — życie tracisz dopiero pod wodą), spada pod nią do zalanej cysterny. Pod wodą nie walczysz (broń za ciężka): pływasz i dashujesz. Na końcu, w osuszonej komnacie, stoi komnata wyboru: 5 przedmiotów, każdy bohater bierze jeden ([E] przy piedestale). Tlen opada w wodzie, a w bańkach powietrza (jasne kopuły) szybko wraca; pusty tlen to utonięcie. Prądy pomagają albo spychają (smugi miętowe — z prądem, pomarańczowe — pod prąd), meduzy dryfują po torach i parzą, radioaktywne ośmiornice (zielone, od kroku 221) łapią mackami i przyciągają do siebie — odpłyń, gdy macka celuje, a z uścisku wyrwie cię dash (spacja); dno ma koralowce, wodorosty, wraki i kości. Utonięcie pokazuje POLEGŁEŚ na tle cysterny. Skrzynie z wraków w bocznych salach dają złoto. Cel: wyrwa w stropie (słup światła i bąble; na minimapie pojawia się po odkryciu) — wynurzasz się w środku osuszonej komnaty, a piętro (wrogowie, łupy, mapa) jest dokładnie takie, jakie zostawiono. Co-op: obaj spadają, każdy ma własny tlen; bot płynie za graczem. Drugi link zrzuca od razu pod wodę (bez próby), trzeci to prawdziwa droga: uruchom ołtarz [E] i zejdź z płyt w wodę.', [
+      ['od razu pod wodą (test, bohater z przycisków u góry)', './?hero={hero}&floor=2&seed=7&flooded=1'],
+      ['prawdziwa droga: Zalewana komnata → wpadnij do wody', './?hero={hero}&floor=2&seed=7&flood=1'],
+      ['pod wodą z botem-partnerem', './?hero={hero}&floor=2&seed=7&flooded=1&bot=1'],
+    ], '2026-12-21'],
+    ['Ekran nagrody za bossa (kroki 216–229)', 'Ekran „BOSS POKONANY — wybierz nagrodę”, surowo i ponuro: ciemne tło, matowe ramki w barwach rzadkości (bazowa — stal, efekt broni — bursztyn, karta rozwoju — zieleń, przemiana — matowe złoto, relikwia — karmazyn), prosty nagłówek z krzyżem, krótkie wejście kart, bez promieni, iskier i gwiazdek (krok 218 zdjął „świętowanie”). Krok 219: tło jeszcze bardziej ascetyczne. Krok 229: przemiana jako podgląd na samej karcie — ikona wiruje, zmienia się ze starej formy w nową i wraca; po wybraniu karty jeszcze jeden obrót i nowa forma zostaje. Naprawione tytuły kart (były pod ramką) i nachodzenie „PRZEMIANA” na kropki poziomu. Test: wejdź na arenę bossa i naciśnij B (tryb dev pokonuje bossa).', [
+      ['arena bossa piętra 4 → B pokonuje bossa (bohater z przycisków u góry)', './?hero={hero}&floor=4&seed=7&boss=1'],
+      ['piętro 6, relikwia sprzątaczek (po B)', './?hero={hero}&floor=6&seed=1&boss=1'],
+      ['piętro 7, relikwia Wiedźmy (po B)', './?hero={hero}&floor=7&seed=1&boss=1'],
+    ], '2026-12-24'],
+    ['Upgrade wizualny bossów — paczki 1–2 (kroki 214–215)', 'Wszyscy bossowie wspinaczki (Szlamgur, pajęczy duet, Pożeracz, Palacz, Baron Dymu, sprzątaczki, Brudna Wiedźma) dostają oprawę: aura z cząstek (bąble szlamu, zarodniki, jedwab), poświata na posadzce, pierścień pyłu przy wejściu i bogatsza śmierć (pierścienie i odłamki). Bez zmian mechaniki. Trzeci link wyłącza oprawę do porównania.', [
+      ['Szlamgur (piętro 1)', './?hero={hero}&floor=1&seed=7&boss=1'],
+      ['pajęczy duet (piętro 2)', './?hero={hero}&floor=2&seed=7&boss=1'],
+      ['Grzybowy Pożeracz (piętro 3)', './?hero={hero}&floor=3&seed=7&boss=1'],
+      ['Szlamgur BEZ oprawy (do porównania)', './?hero={hero}&floor=1&seed=7&boss=1&bossFx=0'],
+      ['Palacz (piętro 4)', './?hero={hero}&floor=4&seed=7&boss=1'],
+      ['Baron Dymu (piętro 5)', './?hero={hero}&floor=5&seed=7&boss=1'],
+      ['sprzątaczki (piętro 6)', './?hero={hero}&floor=6&seed=7&boss=1'],
+      ['Brudna Wiedźma (piętro 7)', './?hero={hero}&floor=7&seed=7&boss=1'],
+    ], '2026-12-21'],
+    ['Wir miotły sprzątaczek (krok 213)', 'Sprzątaczki (piętro 6, Lustrzana komnata) kręcą się wokół siebie z miotłą: czerwony krąg świeci od zamachu przez 0,95 s (czas na odskok poza krąg), potem 2 obroty co 0,45 s, każdy o 14 px szerszy (we wściekłości 3). Duże obrażenia na dużym obszarze (ok. 20 HP na piętrze 6), ramię miotły obraca się razem z postacią. Po wirze 0,85 s „zawrotu głowy” — okno na kontratak. Wir to 1 z 3–4 ataków ze wzoru; okrzyki „Wirówka!”, „Zakręcę ci w głowie!”. Drugi link wyłącza wir do porównania.', [
+      ['arena sprzątaczek (bohater z przycisków u góry)', './?hero={hero}&floor=6&seed=1&boss=1'],
+      ['arena sprzątaczek BEZ wiru (do porównania)', './?hero={hero}&floor=6&seed=1&boss=1&spin=0'],
+      ['z botem-partnerem (wir trafia też jego)', './?hero={hero}&floor=6&seed=1&boss=1&bot=1'],
+    ], '2026-12-21'],
+    ['Test dasha (kroki 210–211)', 'Pomiar skuteczności i precyzji dasha: puste pole, krzyżyk startu i zielony cel w odległości dasha. 20 prób (8 kierunków po osi i skosie × 2, 4 „przerzuty” klawisza) — na sygnał wciskasz wskazane klawisze i Spację. Na końcu wynik w procentach i pikselach oraz podział winy: SPRZĘT (klawisz nie doszedł do przeglądarki), KOLEJNOŚĆ (drugi klawisz skosu po Spacji) albo GRA. Wyniki zostają w przeglądarce do porównań (klawiatury, bohaterowie): H — inny bohater, R — powtórz, C — skopiuj. Od kroku 211 gra czeka 30 ms z wyborem kierunku dasha (łapie drugi klawisz skosu wciśnięty tuż po Spacji); drugi link wyłącza to opóźnienie do porównania.', [
+      ['test dasha (bohater z przycisków u góry)', './?hero={hero}&dashtest=1'],
+      ['test dasha BEZ opóźnienia kierunku (do porównania)', './?hero={hero}&dashtest=1&settle=0'],
+      ['zwykła gra (opóźnienie kierunku 30 ms)', './?hero={hero}&floor=1&seed=7'],
+      ['surowa nakładka diagnostyczna wejścia', './?hero={hero}&floor=1&seed=7&input=1'],
+    ], '2026-12-21'],
+    ['Czarodziejka: słabszy promień i nowa Supernowa (krok 201)', 'Po przejściu gry Czarodziejką z 22 przedmiotami: była za mocna, a R niewidoczne. Promień: Ostrze rośnie z Wyrwą tylko ×2 (nie ×4), Rękawice przyspieszają go o połowę słabiej, podstawa 6 → 5 (w pojedynkę ok. 75–80% barbarzyńcy, wcześniej ok. 100–110%). Supernowa (R): rozbieg 0,45 s (zapadający się pierścień, już nietykalna), potem 3 fale 90/140/200 px (50+55+65 obrażeń), fioletowy błysk, silniejszy wstrząs, pociski wrogów w zasięgu znikają; potem 3 s Przeciążenia — promień bez blokady i limitu, Wyrwa startuje od 55%, jaśniejsza otoczka promienia i łuki wokół niej. Tarcza 3 s po wybuchu zostaje. Przycisk R (pad Y, telefon: przycisk ultimate); pasek mocy pełny na starcie piętra.', [
+      ['arena bossa, piętro 3 (zestaw jak po 2 piętrach)', './?hero=sorceress&floor=3&seed=7&boss=1'],
+      ['arena bossa, piętro 7 (zestaw jak po 6 piętrach)', './?hero=sorceress&floor=7&seed=7&boss=1'],
+      ['zwykłe piętro 3 z nawałą', './?hero=sorceress&floor=3&seed=7'],
+      ['mocny zestaw: Ostrze ×5, Rękawice ×3', './?hero=sorceress&floor=5&seed=7&boss=1&items=blade*5,gloves*3,heart*3'],
+    ], '2026-12-20'],
+    ['Wahadła (krok 199)', 'Zabójcza próba rytmu: [E] przy ołtarzu z czaszką zamyka kraty, a w poprzek pokoju kołyszą się belki (wahadła i kosy) na trzech pasach — trzeba przejść na drugi koniec, do zielonego cokołu. Czerwone strefy i pulsujące pasy pokazują rytm, każde skrajne wychylenie belki „tyka”; tempo rośnie z 3,0 do 1,75 s na wahnięcie. Trafienie = zostaje 25 HP i koniec próby bez nagrody; meta — 2 przedmioty i złoto. W co-opie płytki na podłodze wstrzymują belkę pasa na 2 s (stań na niej, a partner przejdzie); bot-partner przechodzi pasy sam.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&pendulums=1'],
+      ['piętro 3 (pokój pionowy)', './?hero={hero}&floor=3&seed=3&pendulums=1'],
+      ['z botem (płytki w co-opie)', './?hero={hero}&floor=2&seed=7&pendulums=1&bot=1'],
+    ], '2026-12-16'],
+    ['Ołtarz zgniatacza — poziomy (krok 195)', 'Zabójcza próba: ściany jadą z góry i z dołu zamiast z boków. Ta sama zasada: [E] zamyka kraty, stare mury kruszą się w luki (4–6 wolnych płytek), kto nie stoi w luce, zostaje z 25 HP i ląduje w luce. Ściany jadą coraz szybciej (ok. 6 s), z czół i sufitu sypie się tynk. Nagroda: 2 przedmioty i dużo złota.', [
+      ['piętro 2, poziomy', './?hero={hero}&floor=2&seed=7&crusher=v'],
+      ['piętro 2, z botem', './?hero={hero}&floor=2&seed=7&crusher=v&bot=1'],
+      ['piętro 3', './?hero={hero}&floor=3&seed=3&crusher=v'],
+    ], '2026-12-20'],
+    ['Ołtarz zgniatacza — z boków (kroki 193–194)', 'Zabójcza próba: pusty pokój z ołtarzem (czaszka). [E] zamyka kraty, ściany jadą do siebie z lewej i prawej (ok. 6 s, coraz szybciej, z sypiącym się tynkiem), stare mury kruszą się w luki. Kara: zostaje 25 HP; nagroda: 2 przedmioty i dużo złota.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&crusher=h'],
+      ['piętro 4', './?hero={hero}&floor=4&crusher=h'],
+      ['z botem', './?hero={hero}&floor=2&seed=7&crusher=h&bot=1'],
+    ], '2026-12-20'],
+    ['Memory (krok 195)', 'Zabójcza próba: [E] przy ołtarzu, runy na płytkach w pokoju zapalają się po kolei (każda płytka ma własny znak), a ty wchodzisz na nie w tej samej kolejności — 2 s na krok. Płytki stoją daleko od siebie, żeby nie wejść na żadną przypadkiem. Cztery rundy po 3, 4, 5 i 6 znaków (każda dłuższa o jeden). Pomyłka albo spóźnienie to porażenie (zostaje 25 HP) i koniec próby bez nagrody; komplet rund — 2 przedmioty i złoto. W co-opie płytki są podzielone barwami między bohaterów: płytkę zalicza tylko jej właściciel (bot-partner robi swoje kroki sam).', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&memory=1'],
+      ['piętro 3', './?hero={hero}&floor=3&seed=3&memory=1'],
+      ['z botem (co-op, podział płytek)', './?hero={hero}&floor=2&seed=7&memory=1&bot=1'],
+    ], '2026-12-20'],
+    ['Pochodnie (krok 197)', 'Zabójcza próba światła: [E] przy ołtarzu gasi światło w pokoju, a wzdłuż ścian stoją zgaszone pochodnie. Niesiesz iskrę — wystarczy podejść do pochodni, żeby ją zapalić. Trzeba, żeby paliły się wszystkie naraz w ciągu 20 s, ale każda wypala się po ok. 2–3 s (te dalej od ołtarza szybciej), więc biegnij po obwodzie, tnij rogi, użyj dasha. Zgasłą można zapalić od nowa. Porażka zostawia 25 HP i kończy próbę bez nagrody; komplet — 2 przedmioty i złoto. W co-opie iskry i pochodnie mają dwie barwy na przemian (niebieska, pomarańczowa) — pochodnię zapala tylko ten, kogo jest barwa; bot-partner zapala swoje sam.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&torches=1'],
+      ['piętro 3', './?hero={hero}&floor=3&seed=3&torches=1'],
+      ['z botem (co-op, dwie barwy)', './?hero={hero}&floor=2&seed=7&torches=1&bot=1'],
+    ], '2026-12-20'],
+    ['Zalewana komnata (kroki 198, 204–208)', 'Zabójcza próba wody: pokój to wielki lej z otworem pośrodku (tarasy schodzą ku dziurze). [E] przy ołtarzu na jednej z kamiennych płyt zamyka kraty, z otworu tryska woda i zalewa lej od środka ku murom, zostają same wypiętrzone płyty (siatka 3×2 do 3×3, przerwa 24 px, dash z środka płyty ląduje w głębi sąsiedniej). Potem płyty toną turami w losowej kolejności — każda zapowiada się pęknięciami i zielonym naciekiem (1,5 s wcześniej) — a trzeba ratować się dashem z płyty na płytę, aż zostanie ostatnia; jeszcze chwila na niej i wygrana. Tura 1: jedna płyta, tura 2: dwie naraz, od tury 3 odstęp i zapowiedź są o połowę krótsze (ok. 1 s i 0,75 s). Z tonącej płyty zawsze jest skok na płytę, która zostaje. Między sąsiednimi płytami są wąskie mostki (ok. 12 px pasa) — w ostateczności da się nimi przebiec „na farcie”, gdy dash jest w odnowieniu; znikają razem z płytą. Kolejność zatonięć losuje się od nowa przy każdym [E], więc po pierwszym podejściu nie znasz trasy (test). Brnięcie w wodzie jest wolne i kończy się utonięciem: zostaje 25 HP i koniec próby bez nagrody; wygrana daje 2 przedmioty i złoto. Ołtarz ma aurę: mroczną obwódkę z energią, która co kilka sekund wybucha bez szkody (ta sama aura jest przy ołtarzu zgniatacza, Memory i Pochodni). W co-opie porażka jednego kończy próbę dla obu, a bot-partner skacze po płytach sam.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&flood=1'],
+      ['piętro 3', './?hero={hero}&floor=3&seed=3&flood=1'],
+      ['z botem (co-op)', './?hero={hero}&floor=2&seed=7&flood=1&bot=1'],
+      ['bez asysty dasha (porównanie)', './?hero={hero}&floor=2&seed=7&flood=1&floodAssist=0'],
+    ], '2026-12-20'],
+    ['Zabójcze próby — losowo (krok 195)', 'Kategoria: czerwona czaszka, najwyżej jedna na piętro, zawsze z wyboru gracza. Ten link losuje dowolną próbę (ołtarz zgniatacza w obu kierunkach, Memory, Pochodnie, Zalewana komnata albo Wahadła) na każdym piętrze z pasującym pokojem.', [
+      ['piętro 2', './?hero={hero}&floor=2&seed=7&trial=1'],
+      ['piętro 5', './?hero={hero}&floor=5&seed=11&trial=1'],
+    ], '2026-12-16'],
+  ];
+  const heroes = [['barbarian', 'Barbarzyńca'], ['archer', 'Łucznik'], ['sorceress', 'Czarodziejka']];
+  let hero = 'barbarian';
+  const list = document.getElementById('list');
+  const archive = document.getElementById('archive');
+  const archiveList = document.getElementById('archiveList');
+  const DAY_MS = 86400000;
+  // „Dziś” z ?dzis=RRRR-MM-DD (do podglądu archiwum), inaczej bieżąca data.
+  function today() {
+    const q = new URLSearchParams(location.search).get('dzis');
+    const t = q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? Date.parse(q) : NaN;
+    return Number.isNaN(t) ? Date.now() : t;
+  }
+  function isArchived(date, now) {
+    const t = date ? Date.parse(date) : NaN;
+    return !Number.isNaN(t) && (now - t) / DAY_MS > ARCHIVE_AFTER_DAYS;
+  }
+  function entryElement([name, text, links, date]) {
+    const li = document.createElement('li');
+    li.innerHTML = `<b></b><span class="date"></span><p></p><div class="links"></div>`;
+    li.querySelector('b').textContent = name;
+    li.querySelector('.date').textContent = date || '';
+    li.querySelector('p').textContent = text;
+    for (const [label, href] of links) {
+      const a = document.createElement('a');
+      a.textContent = label;
+      a.href = href.replace('{hero}', hero);
+      li.querySelector('.links').appendChild(a);
+    }
+    return li;
+  }
+  function render() {
+    list.innerHTML = '';
+    archiveList.innerHTML = '';
+    const now = today();
+    let archived = 0;
+    for (const entry of EXPERIMENTS) {
+      if (isArchived(entry[3], now)) { archiveList.appendChild(entryElement(entry)); archived++; }
+      else list.appendChild(entryElement(entry));
+    }
+    archive.hidden = archived === 0;
+    document.getElementById('archiveTitle').textContent = `Archiwum (${archived})`;
+  }
+  const row = document.getElementById('heroes');
+  for (const [id, label] of heroes) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(id === hero));
+    b.onclick = () => { hero = id; row.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); render(); };
+    row.appendChild(b);
+  }
+  render();
+</script>
+</body>
+</html>
