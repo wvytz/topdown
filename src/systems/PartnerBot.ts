@@ -63,8 +63,11 @@ export function botRewardPick(
   return best;
 }
 
-/** Partner z zapisu (krok U9a): run z botem wraca z botem, zwykły co-op — P1 klawiatura z myszą, P2 pad. */
-export function coopFromSave(partner: CoopPartnerSnapshot): CoopSceneData {
+/**
+ * Partner z zapisu (krok U9a): run z botem wraca z botem. Zwykły co-op — na urządzeniach, które poda menu
+ * (krok 263: z ostatniej gry albo z ekranu dołączania); bez nich P1 klawiatura z myszą, P2 pad.
+ */
+export function coopFromSave(partner: CoopPartnerSnapshot, devices: CoopSceneData['devices'] = DEFAULT_COOP_DEVICES): CoopSceneData {
   const { bot, ...snapshot } = partner;
-  return { partner: snapshot, devices: bot ? [SOLO_DEVICES, BOT_DEVICES] : DEFAULT_COOP_DEVICES };
+  return { partner: snapshot, devices: bot ? [SOLO_DEVICES, BOT_DEVICES] : devices };
 }

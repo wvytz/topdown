@@ -74,6 +74,15 @@ export interface HeroSelectData {
 export interface CoopSelectData {
   readonly runSeed: number;
   readonly practice?: boolean;
+  /** Wznowienie zapisu (krok 263): bohaterowie są z zapisu, gracze tylko dołączają swoimi urządzeniami. */
+  readonly resume?: CoopResumeData;
+}
+
+/** Run co-op z zapisu, któremu brakuje tylko urządzeń graczy. */
+export interface CoopResumeData {
+  /** Piętro i run P1 — bez `coop`. */
+  readonly floor: Omit<FloorSceneData, 'coop'>;
+  readonly partner: CoopPartnerSnapshot;
 }
 
 export interface FloorSceneData {

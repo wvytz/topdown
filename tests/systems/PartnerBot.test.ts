@@ -75,5 +75,7 @@ describe('coopFromSave (krok U9a)', () => {
     expect(isBotCoop({ coop: withBotSave })).toBe(true);
     expect(withBotSave.partner).toEqual({ hero: HeroId.Archer, items: [], hp: null });
     expect(coopFromSave({ hero: HeroId.Archer, items: [], hp: null }).devices).toBe(DEFAULT_COOP_DEVICES);
+    const devices = [DEFAULT_COOP_DEVICES[1]!, DEFAULT_COOP_DEVICES[0]!];
+    expect(coopFromSave({ hero: HeroId.Archer, items: [], hp: null }, devices).devices).toBe(devices);
   });
 });

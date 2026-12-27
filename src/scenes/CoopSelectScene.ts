@@ -18,6 +18,8 @@ import { newRun } from '@/systems/RunState';
 import { KEYBOARD_MOUSE, padDevice } from '@/systems/coopDevices';
 import type { InputDevice } from '@/systems/coopDevices';
 import { CoopLobby } from '@/systems/coopLobby';
+import type { LobbySeat } from '@/systems/coopLobby';
+import { coopFromSave } from '@/systems/PartnerBot';
 import { MenuCommand, PadMenuReader, menuCommandFromKey } from '@/systems/gamepadInput';
 import { readAllPadSnapshots } from '@/input/padSnapshot';
 import { openMainMenu } from '@/scenes/BootScene';
@@ -42,9 +44,13 @@ const SEAT_CSS = ['#3ddc84', '#6ec6ff'] as const;
  * Ekran co-opu (etap C5, decyzja właściciela: lokalny co-op dla dwóch): każdy gracz dołącza swoim urządzeniem
  * (Enter na klawiaturze albo A na padzie), wybiera innego bohatera (← →) i potwierdza gotowość. Gdy obaj są gotowi,
  * zaczyna się wspinaczka (tylko domyślny tryb). Esc / B — wstecz; bez graczy wraca do menu.
+ * Krok 263: także „Kontynuuj”, gdy nie wiadomo, kto na czym grał — wtedy do wyboru są tylko dwaj bohaterowie
+ * z zapisu, a P1 i P2 wynikają z bohatera.
  */
 export class CoopSelectScene extends Phaser.Scene {
   private selectData!: CoopSelectData;
+  /** Bohaterowie na kartach: wszyscy do wyboru albo dwaj z zapisu (P1, P2). */
+  private heroes: readonly HeroId[] = HERO_ORDER;
   private lobby!: CoopLobby;
   private cards: Card[] = [];
   private seatTexts: UiText[] = [];
@@ -58,7 +64,9 @@ export class CoopSelectScene extends Phaser.Scene {
 
   init(data: CoopSelectData): void {
     this.selectData = data;
-    this.lobby = new CoopLobby(HERO_ORDER.length, COOP_CONFIG.maxPlayers);
+    const resume = data.resume;
+    this.heroes = resume ? [resume.floor.run.hero, resume.partner.hero] : HERO_ORDER;
+    this.lobby = new CoopLobby(this.heroes.length, COOP_CONFIG.maxPlayers);
     this.cards = [];
     this.seatTexts = [];
     this.padReaders.clear();
@@ -68,11 +76,11 @@ export class CoopSelectScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(P.background);
     const style: Phaser.Types.GameObjects.Text.TextStyle = { fontFamily: 'monospace', color: P.text };
-    uiTextFromStyle(this, L.centerX, L.title.y, T.title, { ...style, fontSize: `${L.title.fontSize}px`, color: P.title }).setOrigin(0.5).setLetterSpacing(L.title.letterSpacing);
+    uiTextFromStyle(this, L.centerX, L.title.y, this.selectData.resume ? T.resumeTitle : T.title, { ...style, fontSize: `${L.title.fontSize}px`, color: P.title }).setOrigin(0.5).setLetterSpacing(L.title.letterSpacing);
 
     const { width, gap, top } = L.card;
-    const totalWidth = HERO_ORDER.length * width + (HERO_ORDER.length - 1) * gap;
-    HERO_ORDER.forEach((hero, i) => {
+    const totalWidth = this.heroes.length * width + (this.heroes.length - 1) * gap;
+    this.heroes.forEach((hero, i) => {
       const left = L.centerX - totalWidth / 2 + i * (width + gap);
       this.cards.push(this.buildCard(hero, left + width / 2, top, style));
     });
@@ -125,7 +133,8 @@ export class CoopSelectScene extends Phaser.Scene {
     const slot = this.lobby.slotOf(device);
     if (slot < 0) {
       if (command === MenuCommand.Confirm) {
-        const preferred = this.lobby.all.length === 0 ? initialIndex(HERO_ORDER, this.lastHero.load()) : 0;
+        // Wznowienie: pierwszemu podsuwamy bohatera P1 z zapisu.
+        const preferred = this.lobby.all.length === 0 && !this.selectData.resume ? initialIndex(HERO_ORDER, this.lastHero.load()) : 0;
         const seat = this.lobby.join(device, preferred);
         if (seat >= 0) diag.note('coop-join', { seat: seat + 1, device: device.kind });
       } else if (command === MenuCommand.Back && this.lobby.all.length === 0) {
@@ -140,29 +149,35 @@ export class CoopSelectScene extends Phaser.Scene {
     if (this.lobby.canStart) this.start();
   }
 
+  /** Miejsce gracza P1 (0) albo P2 (1): kolejność dołączania, a przy wznowieniu — kto wybrał jego bohatera. */
+  private seatOfPlayer(player: number): LobbySeat | undefined {
+    return this.selectData.resume ? this.lobby.all.find((seat) => seat.hero === player) : this.lobby.all[player];
+  }
+
   private refresh(): void {
-    const seats = this.lobby.all;
+    const players = [0, 1] as const;
     this.cards.forEach((card, i) => {
-      const owner = seats.findIndex((seat) => seat.hero === i);
-      const seat = seats[owner];
-      const color = owner >= 0 ? SEAT_COLORS[owner as 0 | 1] : P.border;
+      const owner = players.find((player) => this.seatOfPlayer(player)?.hero === i);
+      const seat = owner === undefined ? undefined : this.seatOfPlayer(owner);
+      const color = owner === undefined ? P.border : SEAT_COLORS[owner];
       card.frame.setFillStyle(seat ? P.cardSelected : P.card).setStrokeStyle(L.card.borderWidth, color);
       const visual = HERO_VISUALS[card.hero];
       card.sprite.play(animationKey(visual.sheet, seat ? visual.move : visual.idle, L.facing), true).setAlpha(seat ? 1 : 0.6);
       // Krok 181: imię w barwie klasy (ramka zostaje w kolorze gracza P1/P2).
       card.name.setColor(seat ? HERO_COLORS[card.hero].css : HERO_COLORS[card.hero].dimCss);
-      card.tag.setText(seat ? `P${owner + 1}${seat.ready ? ` · ${T.ready}` : ''}` : '').setColor(SEAT_CSS[owner as 0 | 1] ?? P.text);
+      card.tag.setText(seat ? `P${owner! + 1}${seat.ready ? ` · ${T.ready}` : ''}` : '').setColor(owner === undefined ? P.text : SEAT_CSS[owner]);
       for (const text of card.texts) text.setColor(seat ? P.text : P.textDim);
     });
     this.seatTexts.forEach((text, i) => {
-      const seat = seats[i];
+      const player = i as 0 | 1;
+      const seat = this.seatOfPlayer(player);
       if (!seat) {
         text.setText(`P${i + 1}\n${T.join}`).setColor(P.hint);
         return;
       }
       const device = seat.device.kind === 'keyboardMouse' ? T.keyboard : T.pad(seat.device.index + 1);
-      const hero = HERO_DEFINITIONS[HERO_ORDER[seat.hero]!].name;
-      text.setText(`P${i + 1} · ${device}\n${hero} — ${seat.ready ? T.ready : T.choosing}`).setColor(SEAT_CSS[i as 0 | 1] ?? P.text);
+      const hero = HERO_DEFINITIONS[this.heroes[seat.hero]!].name;
+      text.setText(`P${i + 1} · ${device}\n${hero} — ${seat.ready ? T.ready : T.choosing}`).setColor(SEAT_CSS[player]);
     });
   }
 
@@ -176,6 +191,12 @@ export class CoopSelectScene extends Phaser.Scene {
 
   private start(): void {
     this.starting = true;
+    const resume = this.selectData.resume;
+    if (resume) {
+      diag.note('coop-resume', { floor: resume.floor.floor });
+      this.go({ ...resume.floor, coop: coopFromSave(resume.partner, this.lobby.devicesByHero()) });
+      return;
+    }
     const [p1, p2] = this.lobby.all;
     if (!p1 || !p2) return;
     const hero = HERO_ORDER[p1.hero]!;
@@ -188,6 +209,11 @@ export class CoopSelectScene extends Phaser.Scene {
       run: newRun(hero, this.selectData.practice ?? false, RunMode.Tower, 1),
       coop: { partner: { hero: partner, items: [], hp: null }, devices: this.lobby.playerDevices() },
     };
+    this.go(start);
+  }
+
+  /** Chwila na „GOTOWY”, wygaszenie i piętro. */
+  private go(start: FloorSceneData): void {
     this.time.delayedCall(400, () => {
       this.cameras.main.fadeOut(L.fadeMs, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(SceneKey.Game, start));

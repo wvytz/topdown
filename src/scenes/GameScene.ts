@@ -159,6 +159,7 @@ import { hasLineOfSight } from '@/dungeon/lineOfSight';
 import { BotPartnerInput } from '@/input/BotPartnerInput';
 import type { BotTarget } from '@/ai/PartnerBotBrain';
 import { botRewardPick, isBotCoop, parseBotParam, withPartnerBot } from '@/systems/PartnerBot';
+import { COOP_DEVICES_KEY } from '@/systems/coopResume';
 import { PARTNER_BOT_CONFIG } from '@/config/partnerBotConfig';
 import { bindPadMenu } from '@/input/PadMenuInput';
 import { MenuCommand } from '@/systems/gamepadInput';
@@ -698,6 +699,8 @@ export class GameScene extends Phaser.Scene implements HudSource {
     this.stairsGlow = new StairsGlow(this, this.dungeon.stairs, tileset.colors.ash.map(hexColor));
     this.inputController = createPlayerInput(this, this.coop?.devices[0]);
     this.partnerInput = this.coop && this.partner ? this.createPartnerInput(this.coop, this.partner) : null;
+    // Krok 263: „Kontynuuj” w tej sesji wraca na te same urządzenia (zapis ich nie pamięta).
+    if (this.coop && !isBotCoop({ coop: this.coop })) this.registry.set(COOP_DEVICES_KEY, this.coop.devices);
     this.setupCamera();
     this.setupDebugKeys();
     this.setupPause();

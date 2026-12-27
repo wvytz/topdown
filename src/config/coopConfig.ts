@@ -122,6 +122,8 @@ export const COOP_BOARD_HEADERS = {
 /** Napisy ekranu co-opu (etap C5). */
 export const COOP_SELECT_TEXT = {
   title: 'CO-OP · DWÓCH GRACZY',
+  /** Wznowienie zapisu (krok 263). */
+  resumeTitle: 'CO-OP · WRACAMY DO GRY',
   join: 'Enter (klawiatura) albo A (pad) — dołącz',
   keyboard: 'klawiatura + mysz',
   pad: (n: number): string => `pad ${n}`,
