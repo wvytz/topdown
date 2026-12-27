@@ -8102,3 +8102,10 @@ Właściciel 25.12 (po wdrożeniu kroku 255): „Zmień jeszcze przypisanie guzi
 - **Wybór pada** (`input/padChoice.ts`, zapamiętany w przeglądarce): Automatyczny / Xbox / PlayStation / Nintendo (8BitDo). W menu głównym na zębatce i w pauzie → Sterowanie; zmienia się strzałkami ← → (pad: krzyżak albo gałka) lub kliknięciem. Zatwierdzenie go nie zmienia, bo przy „Nintendo” przycisk zatwierdzający zamienia się z cofającym. Przydaje się, gdy Steam udaje, że pad PlayStation to Xbox.
 - Przy okazji: komentarz klasy `PauseScene` wrócił nad klasę (jak w kroku 261 na `main`).
 - **Testy i weryfikacja:** `tests/systems/padLayout.test.ts`, `pauseMenu.test.ts`; `npm run build`; przeglądarka z podstawionym DualSense (menu, HUD, pauza, przełączanie wyboru); `npm run smoke`. **Nie sprawdzone na prawdziwym padzie.** Tylko `lab`; do `main` na słowo właściciela.
+
+## Krok 263 (laboratorium, gałąź `lab`): w co-opie „Kontynuuj” nie zamienia sterowania `#coop` `#sterowanie` `#blad` `#ocena`
+
+- **Zgłoszenie właściciela (27.12):** po zajrzeniu w przedmioty w co-opie i wyjściu do menu, po wznowieniu jego postać się nie ruszała — sterowanie przeskoczyło z pada na klawiaturę.
+- **Przyczyna:** zapis pamięta partnera, ale nie urządzenia, a „Kontynuuj” zawsze dawało P1 klawiaturę z myszą i P2 pada (`coopFromSave`). Same „Moje przedmioty” i „Wznów” z pauzy działały dobrze (sprawdzone).
+- **Teraz:** gra pamięta urządzenia z ostatniego co-opu, dopóki karta przeglądarki jest otwarta (`systems/coopResume.ts`). Po odświeżeniu strony albo odłączeniu pada „Kontynuuj” pokazuje ekran „WRACAMY DO GRY”: dwaj bohaterowie z zapisu, każdy dołącza swoim urządzeniem; kto wybierze bohatera P1, jest P1. Run z botem bez zmian.
+- **Testy i weryfikacja:** `tests/systems/coopResume.test.ts`; `npm run build`; przeglądarka z podstawionym padem (pauza → przedmioty → wznów, menu → Kontynuuj, odświeżenie → ekran dołączania); `npm run smoke -- --coop` (2 piętra) bez błędów. Tylko `lab`; do `main` na słowo właściciela.

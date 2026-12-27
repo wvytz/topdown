@@ -76,6 +76,14 @@ export class CoopLobby {
     return this.seats.map((seat) => devicesFor(seat.device));
   }
 
+  /**
+   * Urządzenia w kolejności bohaterów, nie dołączania (wznowienie runu, krok 263): tam bohater 0 to P1 z zapisu,
+   * więc kto go wybrał, steruje P1 — nawet gdy dołączył drugi.
+   */
+  devicesByHero(): PlayerDevices[] {
+    return [...this.seats].sort((a, b) => a.hero - b.hero).map((seat) => devicesFor(seat.device));
+  }
+
   private update(slot: number, change: Partial<LobbySeat>): void {
     this.seats = this.seats.map((seat, i) => (i === slot ? { ...seat, ...change } : seat));
   }

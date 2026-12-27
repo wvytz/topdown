@@ -6,6 +6,9 @@ import Phaser from 'phaser';
 import type { CoopSelectData, FloorSceneData, HeroSelectData } from '@/core/types';
 import { currentPlatform } from '@/core/platform';
 import { coopFromSave } from '@/systems/PartnerBot';
+import { COOP_DEVICES_KEY, resumableDevices } from '@/systems/coopResume';
+import { readAllPadSnapshots } from '@/input/padSnapshot';
+import type { PlayerDevices } from '@/systems/coopDevices';
 import { SceneKey } from '@/core/types';
 import { RunMode } from '@/core/runMode';
 import { GAME_WIDTH, GAME_HEIGHT } from '@/config/gameConfig';
@@ -418,10 +421,17 @@ export class MenuScene extends Phaser.Scene {
     if (!record) return;
     const data = loadFromRecord(record, slot === 'auto' ? 'auto' : 'slot', SAVE_CONFIG.manualLoadRanked);
     diag.note('save-loaded', { slot, floor: data.floor, hero: data.run.hero, mode: data.run.mode ?? null, fromSave: data.run.fromSave ?? false });
-    // Co-op (etap C7): zapis pamięta partnera; urządzenia jak w trybie testowym — P1 klawiatura z myszą, P2 pad.
+    // Co-op (etap C7): zapis pamięta partnera. Krok U9a: run z botem wraca z botem.
     const { coop, ...solo } = data;
-    // Krok U9a: run z botem wraca z botem.
-    const start: FloorSceneData = { ...solo, ...(coop && { coop: coopFromSave(coop) }) };
+    // Krok 263: urządzenia z ostatniej gry w tej sesji; gdy ich nie znamy, gracze dołączają od nowa.
+    const pads = readAllPadSnapshots().map((pad) => pad.index);
+    const devices = resumableDevices(this.registry.get(COOP_DEVICES_KEY) as readonly PlayerDevices[] | undefined, pads);
+    if (coop && !coop.bot && !devices) {
+      const select: CoopSelectData = { runSeed: data.runSeed, practice: data.run.practice ?? false, resume: { floor: solo, partner: coop } };
+      this.leave(() => this.scene.start(SceneKey.CoopSelect, select));
+      return;
+    }
+    const start: FloorSceneData = { ...solo, ...(coop && { coop: coopFromSave(coop, devices ?? undefined) }) };
     this.leave(() => this.scene.start(SceneKey.Game, start));
   }
 
